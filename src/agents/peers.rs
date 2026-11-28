@@ -49,23 +49,47 @@ pub fn refresh(ws: &Path, runner: Runner, agent: &str) -> Result<(), String> {
     }
 }
 
+fn claude_injected_path(ws: &Path, agent: &str) -> std::path::PathBuf {
+    claude_mcp_path(ws, agent).with_file_name(format!(".swarm-peers.{agent}.json"))
+}
+
 fn claude(ws: &Path, agent: &str) -> Result<(), String> {
+    let mcp_path = claude_mcp_path(ws, agent);
+    let injected_path = claude_injected_path(ws, agent);
+    let prev_injected: HashSet<String> = read_json(&injected_path)
+        .and_then(|doc| doc.as_array().cloned())
+        .map(|names| names.iter().filter_map(Value::as_str).map(String::from).collect())
+        .unwrap_or_default();
+    let existing_mcp: Map<String, Value> = read_json(&mcp_path)
+        .and_then(|doc| doc.get("mcpServers").and_then(Value::as_object).cloned())
+        .unwrap_or_default();
+
     let settings = read_json(&claude_settings_path(ws, agent)).unwrap_or(Value::Null);
     let global = global_mcp_servers(ws);
-    let persistent: Map<String, Value> =
+    let mut persistent: Map<String, Value> =
         match settings.get("enabledMcpjsonServers").and_then(Value::as_array) {
             Some(names) => names
                 .iter()
                 .filter_map(Value::as_str)
                 .filter_map(|name| global.get(name).map(|cfg| (name.to_string(), cfg.clone())))
                 .collect(),
-            None => global,
+            None => global.clone(),
         };
-    let mut servers = pairs::merged(&persistent, agent);
-    if let Some((name, cfg)) = memory_server(agent) {
-        servers.entry(name).or_insert(cfg);
+    for (k, v) in existing_mcp {
+        if !prev_injected.contains(&k) && !global.contains_key(&k) {
+            persistent.entry(k).or_insert(v);
+        }
     }
-    write_json_atomic(&claude_mcp_path(ws, agent), &json!({ "mcpServers": servers })).map_err(io)
+    let mut added = Vec::new();
+    for (name, cfg) in pairs::servers(agent).into_iter().chain(memory_server(agent)) {
+        if persistent.contains_key(&name) {
+            continue;
+        }
+        persistent.insert(name.clone(), cfg);
+        added.push(name);
+    }
+    write_json_atomic(&injected_path, &json!(added)).map_err(io)?;
+    write_json_atomic(&mcp_path, &json!({ "mcpServers": persistent })).map_err(io)
 }
 
 fn hermes(_ws: &Path, agent: &str) -> Result<(), String> {
@@ -208,6 +232,46 @@ mod tests {
         refresh(&ws, Runner::Claude, &agent).unwrap();
         let doc = read_json(&claude_mcp_path(&ws, &agent)).unwrap();
         assert_eq!(doc["mcpServers"]["memory"]["url"], json!("http://127.0.0.1:4000/mcp"));
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn direct_agent_mcp_servers_survive_refresh_while_stale_peers_are_removed() {
+        let (ws, agent, file) = announced("direct", std::process::id());
+        let mcp_path = claude_mcp_path(&ws, &agent);
+        std::fs::write(
+            &mcp_path,
+            r#"{"mcpServers":{"serveur_discord":{"command":"mcp-control","args":["bridge","--url","http://127.0.0.1:5090/mcp/s/discord"]}}}"#,
+        )
+        .unwrap();
+
+        refresh(&ws, Runner::Claude, &agent).unwrap();
+        let doc = read_json(&mcp_path).unwrap();
+        assert_eq!(
+            doc["mcpServers"]["serveur_discord"]["command"],
+            json!("mcp-control"),
+            "le serveur câblé dans .mcp.<agent>.json survit au refresh"
+        );
+        assert_eq!(
+            doc["mcpServers"]["memory"]["url"],
+            json!("http://127.0.0.1:23099/mcp"),
+            "le serveur mémoire vivant est injecté en parallèle"
+        );
+
+        std::fs::write(
+            &file,
+            format!(r#"{{"name":"swarm-{agent}","addr":"127.0.0.1:23099","port":23099,"pid":3000000201}}"#),
+        )
+        .unwrap();
+        refresh(&ws, Runner::Claude, &agent).unwrap();
+        let doc = read_json(&mcp_path).unwrap();
+        assert!(doc["mcpServers"].get("memory").is_none(), "pair mort retiré");
+        assert!(
+            doc["mcpServers"].get("serveur_discord").is_some(),
+            "le serveur utilisateur direct survit toujours au retrait des pairs"
+        );
+
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir_all(&ws);
     }

@@ -1,0 +1,9 @@
+{
+  "name": "trading",
+  "description": "Agent d'analyse de marchés et TradingView : suit les niveaux techniques, les tendances, la volatilité et la gestion du risque.",
+  "class": "trading",
+  "promptFile": "trading.md",
+  "expectedMcpServers": [],
+  "requiredVars": [],
+  "defaults": { "runner": "claude", "executable": false, "unit": false }
+}

@@ -34,6 +34,7 @@ struct Args {
     name: String,
     prompt: Option<String>,
     template: Option<String>,
+    class: Option<String>,
     runner: Option<String>,
     model: Option<String>,
     copy_env_from: Option<String>,
@@ -71,6 +72,13 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
             ),
         )
         .opt("runner", runner_opt())
+        .opt(
+            "class",
+            zod::describe(
+                "Classe / logo de l'agent (défaut: celle du modèle)",
+                zod::enumeration(&crate::agents::logo::CLASSES),
+            ),
+        )
         .opt("model", zod::describe("Modèle ou surnom (voir model-aliases.json)", zod::string().min(1)))
         .opt("copyEnvFrom", zod::describe("Claude : settings.json existant dont copier env + serveurs MCP", zod::string().min(1)))
         .opt("cloneFrom", zod::describe("Hermes : profil existant dont copier config, .env, SOUL, skills (les credentials sont par profil)", zod::string().min(1)))
@@ -181,25 +189,31 @@ fn handle(a: Args) -> ToolResult {
     // La marque (template + classe + port de pont conseillé) ne bloque jamais la
     // création : signalée sinon. L'application du port au lancement (défaut de --bridge)
     // est une autre vague : elle lira templates::bridge_port_of.
+    let effective_class = a.class.as_deref().or_else(|| loaded.as_ref().and_then(|l| l.class()));
     if let (Some(name), Some(l)) = (a.template.as_deref(), loaded.as_ref()) {
         match templates::stamp_with_port(
             &ws,
             &a.name,
             runner,
             name,
-            l.class(),
+            effective_class,
             l.template.defaults.bridge_port,
         ) {
             Ok(()) => {
                 out["template"] = json!({
                     "name": l.template.name,
-                    "class": l.template.class,
+                    "class": effective_class,
                     "source": l.source.as_str(),
                     "expectedMcpServers": l.template.expected_mcp_servers,
                     "bridgePort": l.template.defaults.bridge_port,
                 });
             }
             Err(e) => out["templateError"] = json!(e),
+        }
+    } else if let Some(cls) = a.class.as_deref() {
+        match templates::set_class(&ws, &a.name, runner, Some(cls)) {
+            Ok(()) => out["class"] = json!(cls),
+            Err(e) => out["classError"] = json!(e),
         }
     }
     if executable_wanted || unit_wanted {
@@ -218,12 +232,7 @@ fn handle(a: Args) -> ToolResult {
         match install_binary(
             &ws,
             &a.name,
-            &compile_args(
-                &a,
-                &prompt,
-                runner,
-                loaded.as_ref().and_then(|l| l.class()).unwrap_or("custom"),
-            ),
+            &compile_args(&a, &prompt, runner, effective_class.unwrap_or("custom")),
         ) {
             Ok(build) => out["build"] = build,
             Err(message) => out["executableError"] = json!(message),

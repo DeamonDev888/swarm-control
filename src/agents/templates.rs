@@ -63,6 +63,11 @@ const BUILT_INS: &[(&str, &str, &str)] = &[
         include_str!("../../assets/templates/monitor.md"),
     ),
     (
+        "trading",
+        include_str!("../../assets/templates/trading.json"),
+        include_str!("../../assets/templates/trading.md"),
+    ),
+    (
         "verifier",
         include_str!("../../assets/templates/verifier.json"),
         include_str!("../../assets/templates/verifier.md"),
@@ -339,6 +344,50 @@ pub fn missing_servers(ws: &Path, template: &Template) -> Vec<String> {
     template.expected_mcp_servers.iter().filter(|s| !declared.contains(*s)).cloned().collect()
 }
 
+/// Pose, modifie ou retire la classe affichable (`class`) dans la définition d'un agent
+/// sans perdre `template`, `bridgePort` ni les variables d'environnement existantes.
+pub fn set_class(ws: &Path, name: &str, runner: Runner, class: Option<&str>) -> Result<(), String> {
+    match runner {
+        Runner::Hermes => {
+            let dir = hermes_profile_dir(name);
+            std::fs::create_dir_all(&dir).map_err(io)?;
+            let path = dir.join("swarm.json");
+            let mut doc = read_json(&path).unwrap_or_else(|| json!({}));
+            if let Some(obj) = doc.as_object_mut() {
+                match class {
+                    Some(c) => {
+                        obj.insert("class".into(), json!(c));
+                    }
+                    None => {
+                        obj.remove("class");
+                    }
+                }
+            }
+            write_json_atomic(&path, &doc).map_err(io)
+        }
+        Runner::Claude | Runner::Antigravity => {
+            let path = match runner {
+                Runner::Claude => claude_settings_path(ws, name),
+                _ => antigravity_settings_path(ws, name),
+            };
+            let mut doc = read_json(&path).ok_or_else(|| {
+                format!("définition de '{name}' introuvable ({})", path.display())
+            })?;
+            if let Some(obj) = doc.as_object_mut() {
+                match class {
+                    Some(c) => {
+                        obj.insert("class".into(), json!(c));
+                    }
+                    None => {
+                        obj.remove("class");
+                    }
+                }
+            }
+            write_json_atomic(&path, &doc).map_err(io)
+        }
+    }
+}
+
 /// Marque le modèle et sa classe dans la définition de l'agent, juste après sa création :
 /// `settings_<nom>.json` (Claude, Antigravity) ou `swarm.json` dans le profil (Hermes).
 /// Un échec n'annule pas la création : l'appelant le signale en avertissement.
@@ -476,8 +525,8 @@ mod tests {
         }
     }
 
-    /// Les 11 slugs de classe alignés sur les logos de MCP Control (PLAN §4.1).
-    const CLASSES: [&str; 11] = [
+    /// Les 12 slugs de classe alignés sur les logos de MCP Control (PLAN §4.1).
+    const CLASSES: [&str; 12] = [
         "discord",
         "whatsapp",
         "x",
@@ -488,6 +537,7 @@ mod tests {
         "explorer",
         "coordinator",
         "monitor",
+        "trading",
         "verifier",
     ];
 
@@ -497,7 +547,7 @@ mod tests {
         (&'static str, &'static [&'static str], &'static [&'static str], bool, Option<u16>);
 
     /// Schéma attendu par modèle intégré (`unit` toujours false, runner toujours claude).
-    const ATTENDUS: [Attendu; 11] = [
+    const ATTENDUS: [Attendu; 12] = [
         ("browser", &["serveur_navigateur"], &[], false, None),
         ("coder", &[], &[], false, None),
         ("coordinator", &[], &[], false, None),
@@ -506,6 +556,7 @@ mod tests {
         ("explorer", &[], &[], false, None),
         ("google", &["serveur_google"], &["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], true, None),
         ("monitor", &[], &[], false, None),
+        ("trading", &[], &[], false, None),
         ("verifier", &[], &[], false, None),
         ("whatsapp", &["serveur_whatsapp"], &[], true, Some(3012)),
         ("x", &["serveur_x"], &["X_API_TOKEN"], true, None),
@@ -514,10 +565,10 @@ mod tests {
     #[test]
     fn les_modeles_integres_se_chargent_et_valident_leur_schema() {
         let ws = TempWs::new("integres");
-        // Les 11 intégrés sont listés, tous en builtin.
+        // Les 12 intégrés sont listés, tous en builtin.
         let listed = list(&ws.0);
         let names: Vec<&str> = listed.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names.len(), 11, "{names:?}");
+        assert_eq!(names.len(), 12, "{names:?}");
         assert!(listed.iter().all(|t| t.source == Source::BuiltIn), "{names:?}");
         // Chaque modèle intégré se charge et valide son schéma complet.
         for (name, servers, vars, executable, port) in ATTENDUS.iter() {
@@ -554,7 +605,7 @@ mod tests {
             assert_eq!(t.prompt_file.as_deref().unwrap_or(name), format!("{name}.md"));
             assert!(!md.is_empty());
         }
-        assert_eq!(BUILT_INS.len(), 11);
+        assert_eq!(BUILT_INS.len(), 12);
     }
 
     #[test]
@@ -662,5 +713,23 @@ mod tests {
         assert_eq!(class_of(&ws.0, "alice", Runner::Claude).as_deref(), Some("discord"));
         // Marquer une définition absente échoue (create écrit toujours les settings avant).
         assert!(stamp(&ws.0, "ghost", Runner::Claude, "coder", None).is_err());
+    }
+
+    #[test]
+    fn set_class_pose_modifie_et_efface_sans_perdre_le_template() {
+        let ws = TempWs::new("set_class");
+        let path = claude_settings_path(&ws.0, "alice");
+        write_json_atomic(&path, &json!({ "env": {}, "runner": "claude" })).unwrap();
+        stamp_with_port(&ws.0, "alice", Runner::Claude, "discord", Some("discord"), Some(3011))
+            .unwrap();
+        super::set_class(&ws.0, "alice", Runner::Claude, Some("trading")).unwrap();
+        assert_eq!(class_of(&ws.0, "alice", Runner::Claude).as_deref(), Some("trading"));
+        assert_eq!(template_of(&ws.0, "alice", Runner::Claude).as_deref(), Some("discord"));
+        assert_eq!(bridge_port_of(&ws.0, "alice", Runner::Claude), Some(3011));
+
+        super::set_class(&ws.0, "alice", Runner::Claude, None).unwrap();
+        assert_eq!(class_of(&ws.0, "alice", Runner::Claude), None);
+        assert_eq!(template_of(&ws.0, "alice", Runner::Claude).as_deref(), Some("discord"));
+        assert_eq!(bridge_port_of(&ws.0, "alice", Runner::Claude), Some(3011));
     }
 }
