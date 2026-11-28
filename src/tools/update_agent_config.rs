@@ -52,6 +52,9 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
 }
 
 fn handle(a: Args) -> ToolResult {
+    // `.env` du workspace relu à chaud (simple comparaison de dates) : un identifiant
+    // ajouté pendant que l'instance tourne est vu sans redémarrage.
+    crate::config::reload_env();
     let ws = config::workspace_for(a.config.as_deref());
     let file = match (a.file, a.content) {
         (Some(f), Some(c)) => Some((f, c)),

@@ -14,8 +14,10 @@ use std::path::Path;
 pub fn run(options: &Options, ws: &Path) -> Result<(), String> {
     let list = agents::list(ws);
     if options.json {
-        let rows: Vec<Value> =
-            list.iter().map(|agent| row(agent, peers::find(&agent.name).as_ref())).collect();
+        let rows: Vec<Value> = list
+            .iter()
+            .map(|agent| row(agent, class(ws, agent).as_deref(), peers::find(&agent.name).as_ref()))
+            .collect();
         output::json(&Value::Array(rows));
         return Ok(());
     }
@@ -23,16 +25,27 @@ pub fn run(options: &Options, ws: &Path) -> Result<(), String> {
         println!("aucun agent dans {}.", ws.display());
         return Ok(());
     }
-    let rows: Vec<Vec<String>> =
-        list.iter().map(|agent| cells(agent, peers::find(&agent.name).as_ref())).collect();
-    print!("{}", output::table(&["AGENT", "RUNNER", "MODÈLE", "MCP", "RÉSIDENT", "URL"], &rows));
+    let rows: Vec<Vec<String>> = list
+        .iter()
+        .map(|agent| cells(agent, class(ws, agent).as_deref(), peers::find(&agent.name).as_ref()))
+        .collect();
+    print!(
+        "{}",
+        output::table(&["AGENT", "CLASSE", "RUNNER", "MODÈLE", "MCP", "RÉSIDENT", "URL"], &rows)
+    );
     Ok(())
 }
 
-fn row(agent: &AgentInfo, peer: Option<&Peer>) -> Value {
+/// Classe posée à la création (`create_agent {class|template}`), comme `list_agents`.
+fn class(ws: &Path, agent: &AgentInfo) -> Option<String> {
+    agents::class_of(ws, &agent.name, agent.runner)
+}
+
+fn row(agent: &AgentInfo, class: Option<&str>, peer: Option<&Peer>) -> Value {
     let resident = peer.is_some_and(|peer| peer.alive);
     json!({
         "agent": agent.name,
+        "class": class,
         "runner": agent.runner.as_str(),
         "model": agent.model,
         "mcpServers": agent.mcp_servers,
@@ -43,10 +56,12 @@ fn row(agent: &AgentInfo, peer: Option<&Peer>) -> Value {
     })
 }
 
-fn cells(agent: &AgentInfo, peer: Option<&Peer>) -> Vec<String> {
+/// Ligne du tableau ; sans classe posée, l'agent s'affiche `custom` (même repli que le logo).
+fn cells(agent: &AgentInfo, class: Option<&str>, peer: Option<&Peer>) -> Vec<String> {
     let (resident, url) = residence(peer);
     vec![
         agent.name.clone(),
+        class.unwrap_or("custom").to_string(),
         agent.runner.as_str().to_string(),
         label(&agent.model),
         agent.mcp_servers.len().to_string(),
@@ -111,7 +126,13 @@ mod tests {
 
     #[test]
     fn the_row_shows_every_column() {
-        let row = cells(&agent(), None);
-        assert_eq!(row, ["discord", "claude", "-", "2", "non", "-"]);
+        let row = cells(&agent(), Some("discord"), None);
+        assert_eq!(row, ["discord", "discord", "claude", "-", "2", "non", "-"]);
+    }
+
+    #[test]
+    fn sans_classe_posee_l_agent_s_affiche_custom() {
+        let row = cells(&agent(), None, None);
+        assert_eq!(row[1], "custom");
     }
 }

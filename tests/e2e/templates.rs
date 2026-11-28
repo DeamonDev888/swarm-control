@@ -252,3 +252,15 @@ fn doctor_reports_missing_variables_and_agents_without_a_template() {
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stdout).contains("introuvable"));
 }
+
+/// Un identifiant ajouté au `.env` du workspace **pendant** que l'instance tourne est vu par
+/// `create_agent` sans redémarrage : le `.env` est relu à chaud (comparaison de dates).
+#[test]
+fn a_variable_added_to_the_workspace_env_is_seen_without_restart() {
+    let h = start(&[]); // pas de DISCORD_BOT_TOKEN au démarrage
+    let (err, msg) = call(&h, "create_agent", json!({ "name": "canal", "template": "discord" }));
+    assert!(err, "{msg}");
+    std::fs::write(h.ws.join(".env"), "DISCORD_BOT_TOKEN=jeton-de-test\n").unwrap();
+    let r = ok(&h, "create_agent", json!({ "name": "canal", "template": "discord" }));
+    assert_eq!(r["template"]["class"], "discord", "{r}");
+}

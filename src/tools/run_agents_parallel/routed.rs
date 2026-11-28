@@ -46,6 +46,7 @@ fn on_demand(req: &RunRequest, cancel: Option<&CancelToken>, started: Instant) -
     match runners::prepare(req) {
         Ok(live) => {
             let result = runners::execute(req, &live, cancel);
+            crate::tools::journal::record(req, &result, started.elapsed());
             (result_json(req, &result, started.elapsed()), result.error.is_none())
         }
         Err(refused) => {

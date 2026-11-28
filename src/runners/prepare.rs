@@ -9,6 +9,8 @@ use std::sync::Arc;
 /// de l'agent (jamais bloquant). Les erreurs d'agent (nom, existence,
 /// occupé) sont rendues ici, avant tout lancement.
 pub fn prepare(req: &RunRequest) -> Result<Arc<LiveRun>, RunResult> {
+    // Même relecture que pour un tour de résident : chaque tour voit le `.env` à jour.
+    crate::config::reload_env();
     if req.prompt.trim().is_empty() {
         return Err(RunResult::err("INVALID_PROMPT: prompt vide."));
     }

@@ -11,7 +11,7 @@ use crate::store::write_json_atomic;
 use serde_json::json;
 use std::path::Path;
 
-const DEFAULT_MODEL: &str = "claude-sonnet-4-6";
+const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
 
 pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
     let model = args

@@ -112,6 +112,9 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
 }
 
 fn handle(a: Args) -> ToolResult {
+    // `.env` du workspace relu à chaud (simple comparaison de dates) : un identifiant
+    // ajouté pendant que l'instance tourne est vu sans redémarrage.
+    crate::config::reload_env();
     let ws = config::workspace_for(a.config.as_deref());
     // Le modèle se charge avant toute écriture : une erreur ne crée rien.
     let loaded = match a.template.as_deref() {

@@ -68,6 +68,7 @@ fn handle(args: RunArgs) -> ToolResult {
         let cancel = litemcp::cancel::token();
         let result =
             with_archetype(archetype.as_deref(), || runners::execute(&req, &live, cancel.as_ref()));
+        super::journal::record(&req, &result, started.elapsed());
         let mut out = result_json(&req, &result, started.elapsed());
         if verify {
             annotate_verified(
@@ -97,7 +98,10 @@ fn spawn_background(req: RunRequest, live: Arc<LiveRun>, archetype: Option<Strin
     let for_thread = Arc::clone(&live);
     let spawned =
         std::thread::Builder::new().name(format!("swarm-run-{}", live.run_id)).spawn(move || {
-            with_archetype(archetype.as_deref(), || runners::execute(&req, &for_thread, None));
+            let started = Instant::now();
+            let result =
+                with_archetype(archetype.as_deref(), || runners::execute(&req, &for_thread, None));
+            super::journal::record(&req, &result, started.elapsed());
         });
     if let Err(e) = spawned {
         // Sans cela le run resterait « running » à jamais, et son bail avec lui.

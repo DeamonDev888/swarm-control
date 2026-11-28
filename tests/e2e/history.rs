@@ -117,3 +117,33 @@ fn the_journal_rotates_at_the_configured_size() {
     assert_eq!(entries[0]["prompt"].as_str().unwrap(), format!("{long} 2"));
     assert_eq!(entries[1]["prompt"].as_str().unwrap(), format!("{long} 3"));
 }
+
+/// Un tour `run_agent` d'agent nommé, exécuté par l'instance (attendu ou en arrière-plan),
+/// est journalisé comme un tour de résident ; un tour jetable ne crée aucun journal.
+#[test]
+fn instance_turns_of_a_named_agent_are_journaled() {
+    let h = start(&[]);
+    ok(&h, "create_agent", json!({"name": "bea", "prompt": "p"}));
+    ok(&h, "run_agent", json!({"runner": "claude", "agentName": "bea", "prompt": "attendu"}));
+    let fond = ok(
+        &h,
+        "run_agent",
+        json!({"runner": "claude", "agentName": "bea", "prompt": "de fond", "background": true}),
+    );
+    let run_id = fond["runId"].as_str().expect("runId").to_string();
+    ok(&h, "agent_control", json!({"action": "wait", "runId": run_id}));
+    ok(&h, "run_agent", json!({"runner": "claude", "prompt": "jetable"}));
+
+    let file = h.ws.join("bridge").join("history").join("claude-bea.jsonl");
+    let lines: Vec<Value> = std::fs::read_to_string(&file)
+        .unwrap_or_else(|e| panic!("journal absent ({}): {e}", file.display()))
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let prompts: Vec<&str> = lines.iter().map(|e| e["prompt"].as_str().unwrap()).collect();
+    assert_eq!(prompts, ["attendu", "de fond"]);
+    assert!(lines[0]["reply"].as_str().unwrap().contains("echo:attendu"));
+    assert!(lines[0]["from"].as_str().unwrap().starts_with("swarm-control"), "{}", lines[0]);
+    let journaux = std::fs::read_dir(h.ws.join("bridge").join("history")).unwrap().count();
+    assert_eq!(journaux, 1, "le tour jetable ne doit pas avoir de journal");
+}

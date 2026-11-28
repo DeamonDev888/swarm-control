@@ -77,6 +77,7 @@ fn start_one(
             let result = with_archetype(archetype.as_deref(), || {
                 runners::execute(&req, &for_thread, cancel.as_ref())
             });
+            crate::tools::journal::record(&req, &result, started.elapsed());
             let mut json = result_json(&req, &result, started.elapsed());
             if verify {
                 annotate_verified(&mut json, run_verifier(&ws, &prompt, &result.result));

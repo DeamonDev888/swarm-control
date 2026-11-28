@@ -7,8 +7,20 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+### Modifié
+
+- Modèle par défaut d'un agent Claude créé sans modèle : `claude-sonnet-5-5` (au lieu de
+  `claude-sonnet-4-6`). `ANTHROPIC_MODEL` et `model` gardent la priorité.
+- `swarm-control agents` affiche la **classe** de chaque agent (colonne `CLASSE`, `custom` si
+  aucune n'est posée) ; `--json` ajoute le champ `class`.
+
 ### Corrigé
 
+- Les tours `run_agent` et `run_agents_parallel` d'un agent nommé, exécutés par l'instance
+  (attendus ou en arrière-plan), sont journalisés dans `bridge/history/` comme ceux d'un
+  résident. Un tour jetable n'a toujours pas de journal.
+- Le `.env` du workspace est relu à chaud par `create_agent`, `update_agent_config` et avant chaque
+  tour : un identifiant ajouté pendant que l'instance tourne est vu sans la redémarrer.
 - Résolution du runner d'un agent : un nom refusé (vide, `..`, séparateur) n'est plus jamais pris
   pour un agent, aucun chemin n'est construit avec lui (il pouvait viser le dossier des profils
   Hermes lui-même).

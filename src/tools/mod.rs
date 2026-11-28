@@ -23,6 +23,7 @@ mod create_agent;
 mod delete_agent;
 mod errors;
 mod get_agent_configs;
+mod journal;
 mod list_agents;
 mod run_agent;
 mod run_agents_parallel;
