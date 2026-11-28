@@ -101,11 +101,11 @@ mod tests {
     fn reads_a_litemcp_announcement() {
         let file = write(
             "alice",
-            r#"{"name":"swarm-alice","addr":"127.0.0.1:23082","port":23082,"pid":4242}"#,
+            r#"{"name":"swarm-alice","addr":"127.0.0.1:23082","port":23082,"pid":2000000000}"#,
         );
         let p = peer(&file).expect("annonce lisible");
         assert_eq!((p.agent.as_str(), p.url.as_str()), ("alice", "http://127.0.0.1:23082/mcp"));
-        // Un PID certainement mort (sous Windows, tasklist ne le connaît pas).
+        // Un PID impossible (au-delà de `pid_max` Linux) : jamais vivant, quel que soit le runner.
         assert!(!p.alive);
         let _ = std::fs::remove_file(file);
     }
