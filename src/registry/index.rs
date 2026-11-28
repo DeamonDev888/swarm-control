@@ -166,6 +166,15 @@ mod tests {
 
     static SEQ: AtomicU32 = AtomicU32::new(0);
 
+    /// L'index est global au process : `prune_finished` avec une heure future (test d'oubli)
+    /// effacerait les runs terminés des tests voisins. Les tests qui terminent un run puis
+    /// le relisent, et celui qui avance l'horloge, passent donc un par un.
+    static INDEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn exclusif() -> std::sync::MutexGuard<'static, ()> {
+        INDEX.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Nom unique dans le process : l'index est global et les tests tournent en parallèle.
     fn nom() -> String {
         format!("index-{}-{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed))
@@ -203,6 +212,7 @@ mod tests {
 
     #[test]
     fn un_run_ouvert_est_trouvable_par_agent_et_par_identifiant() {
+        let _verrou = exclusif();
         let ws = TempWs::new("ouvert");
         let agent = nom();
         let run = begin("claude", Some(&agent), &ws.0).unwrap();
@@ -230,6 +240,7 @@ mod tests {
 
     #[test]
     fn un_agent_ne_peut_pas_avoir_deux_runs_vivants_ici() {
+        let _verrou = exclusif();
         let ws = TempWs::new("occupe");
         let agent = nom();
         let premier = begin("claude", Some(&agent), &ws.0).unwrap();
@@ -251,6 +262,7 @@ mod tests {
 
     #[test]
     fn sans_agent_les_runs_sont_anonymes_et_independants() {
+        let _verrou = exclusif();
         let ws = TempWs::new("anonymes");
         let un = begin("claude", None, &ws.0).unwrap();
         let deux = begin("claude", None, &ws.0).unwrap();
@@ -270,6 +282,7 @@ mod tests {
 
     #[test]
     fn sans_runner_le_run_le_plus_recent_est_rendu() {
+        let _verrou = exclusif();
         let ws = TempWs::new("recent");
         let agent = nom();
         let ancien = begin("claude", Some(&agent), &ws.0).unwrap();
@@ -294,6 +307,7 @@ mod tests {
 
     #[test]
     fn les_runs_termines_depuis_une_heure_sont_oublies_les_autres_gardes() {
+        let _verrou = exclusif();
         let ws = TempWs::new("oublis");
         let vivant = begin("claude", Some(&nom()), &ws.0).unwrap();
         vivant.set_pid(4242);
@@ -443,6 +457,7 @@ mod tests {
 
     #[test]
     fn un_run_remplace_disparait_de_l_index_et_le_pid_d_un_run_fini_n_est_plus_suivi() {
+        let _verrou = exclusif();
         let ws = TempWs::new("remplace");
         let agent = nom();
         let pid = 900_000 + SEQ.fetch_add(1, Ordering::Relaxed);
@@ -466,6 +481,7 @@ mod tests {
 
     #[test]
     fn le_battement_de_l_index_rafraichit_les_baux_des_runs_vivants_uniquement() {
+        let _verrou = exclusif();
         let ws = TempWs::new("battement");
         let agent = nom();
         let run = begin("claude", Some(&agent), &ws.0).unwrap();
