@@ -199,8 +199,9 @@ jobs:
             ARCHIVE="$NAME.zip"
           else
             cp "target/${{ matrix.target }}/release/swarm-control" "$NAME/"
-            cp "target/${{ matrix.target }}/release/swarm-control" "$NAME"
-            EXE="$NAME"
+            # Le dossier d'archive porte déjà $NAME : l'exécutable nu prend l'extension .bin.
+            cp "target/${{ matrix.target }}/release/swarm-control" "$NAME.bin"
+            EXE="$NAME.bin"
             tar -czf "$NAME.tar.gz" "$NAME"
             ARCHIVE="$NAME.tar.gz"
           fi
