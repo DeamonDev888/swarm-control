@@ -26,10 +26,11 @@ pub fn text() -> String {
          \x20 reload               relit à chaud les .env du workspace (hébergé ici, ou pair vivant)\n\n\
          Commandes d'instance :\n\
          \x20 agents               agents du workspace et leur résidence\n\
+         \x20 templates            modèles d'agents disponibles (intégrés + surcharges du workspace)\n\
          \x20 run <agent> \"<prompt>\"  un tour d'agent (à son hôte s'il est résident ailleurs)\n\
          \x20 runs                 dernier run de chaque agent (fichiers d'état)\n\
-         \x20 build <agent>        recompile le binaire dédié de l'agent (cargo build --release ;\n\
-         \x20                      journal dans <workspace>/logs/build-<agent>.log)\n\
+         \x20 build <agent>        recompile le binaire dédié de l'agent (compilation cargo en\n\
+         \x20                      mode release ; journal dans <workspace>/logs/build-<agent>.log)\n\
          \x20 doctor               diagnostics non destructifs du workspace\n\n\
          --port N              port d'écoute (défaut: premier libre de 23080..=23099)\n\
          --host H              adresse d'écoute (défaut 127.0.0.1)\n\
@@ -40,6 +41,7 @@ pub fn text() -> String {
          \x20                     refusé par un binaire compilé, qui ne sert que son agent)\n\
          --bridge N            mode agent : pont HTTP parlant le dialecte Discord sur le port N\n\
          \x20                     (POST /send, POST /reset, GET /status, GET /health)\n\
+         --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)\n\
          --runner R            claude | hermes | antigravity (si l'agent existe sous plusieurs)\n\
          --model M             modèle imposé au tour (`ask`, `run`)\n\
          --timeout-ms MS       attente maximale d'un tour (défaut 3600000)\n\

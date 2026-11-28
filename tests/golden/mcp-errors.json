@@ -15,5 +15,10 @@
     "case": "unknown agent",
     "code": "INVALID_AGENT",
     "isError": true
+  },
+  {
+    "case": "agent busy",
+    "code": "AGENT_BUSY",
+    "isError": true
   }
 ]
