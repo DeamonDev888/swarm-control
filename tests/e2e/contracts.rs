@@ -209,6 +209,9 @@ fn exit_codes_are_zero_one_two() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Une ligne de cas : (commande, arguments du cas `1`, arguments du cas `2`, usage invalide).
+type Cas<'a> = (&'a str, Option<&'a [&'a str]>, Option<&'a [&'a str]>, &'a [&'a str]);
+
 /// Un cas par commande (TODO-TESTS §1) : `0` succès, `1` échec d'exécution, `2` usage
 /// invalide. `None` quand l'issue n'est pas atteignable en un test court (un `serve` qui
 /// tourne, une vraie compilation) ou n'existe pas (`agents`, `templates`, `runs` lisent le
@@ -221,7 +224,7 @@ fn chaque_commande_rend_zero_succes_un_echec_deux_usage() {
     // `erin` est hébergé ici : `reload` a un sens pour elle, pas pour `fay`.
     let _agent = start_agent(&h, &agent_exe(&h, "erin"), &[]);
     let port = h.port.to_string();
-    let cas: &[(&str, Option<&[&str]>, Option<&[&str]>, &[&str])] = &[
+    let cas: &[Cas] = &[
         // `--instance 1` : le numéro est tenu par le serveur du harnais (même `TEMP`).
         ("serve", None, Some(&["--instance", "1"]), &["serve", "x"]),
         (
