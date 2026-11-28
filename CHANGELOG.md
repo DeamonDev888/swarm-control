@@ -7,6 +7,27 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+### Ajouté
+
+- **Modèle `trading`** (analyse de marchés et TradingView) et sa classe `trading` : 12 modèles
+  intégrés, 12 classes (logo `hornet-pixel-trading.svg`).
+- `class` dans `create_agent` (énumération des classes, défaut : celle du modèle) et dans
+  `update_agent_config` (chaîne vide ou `"auto"` pour effacer) ; la classe se pose, se modifie ou
+  se retire sans perdre `template`, `bridgePort` ni les variables d'environnement.
+- Contrats publics étendus : l'aide et le parseur s'accordent dans les deux sens, un cas
+  `0` / `1` / `2` par commande (les 15, `serve` compris), « agent occupé » (`AGENT_BUSY`) figé
+  dans `mcp-errors.json`.
+
+### Corrigé
+
+- **Pairs Claude** : les serveurs MCP câblés directement dans `.mcp.<agent>.json` survivent au
+  `refresh` — les pairs injectés sont suivis à part (`.swarm-peers.<agent>.json`) et seuls les
+  pairs obsolètes sont retirés ; `list_agents {details:true}` remonte aussi ces serveurs directs.
+- `--help` documente `templates` et `--bridge-dialect`, que le parseur acceptait sans les
+  annoncer ; la ligne `build` ne montre plus `--release` (option de cargo, pas de swarm-control).
+- `--instance N` : un numéro demandé mais en cours de réservation par une autre instance est
+  refusé en le nommant, au lieu de « aucun numéro d'instance libre (1..=999) ».
+
 ## [0.2.0] - 2026-11-28
 
 Version à **ruptures** : lire « Modifié » et « Retiré » avant de mettre à jour.
