@@ -42,6 +42,13 @@ fn claim_in(dir: &Path, requested: Option<u32>) -> Result<u32, String> {
                     h.instance, h.pid
                 ));
             }
+            // Un numéro explicitement demandé, en cours de réservation ailleurs : c'est lui
+            // seul qui est en cause, l'erreur le nomme (et non la plage entière).
+            Err(Busy::Pending) if requested.is_some() => {
+                return Err(format!(
+                    "--instance {n}: en cours de réservation par une autre instance, réessaie dans un instant."
+                ));
+            }
             Err(Busy::Io(e)) => return Err(format!("numéro d'instance: {e}")),
             Err(_) => {}
         }
@@ -155,14 +162,19 @@ mod tests {
         let _ = std::fs::remove_file(&d);
     }
 
+    /// Un numéro **explicitement demandé** mais en cours de réservation ailleurs (fichier
+    /// jeune, contenu pas encore écrit) : refusé en le nommant, comme un numéro pris — pas
+    /// par « aucun numéro libre », qui ferait croire que toute la plage est occupée.
     #[test]
-    #[ignore = "libellé trompeur : un numéro explicitement demandé mais en cours de réservation est refusé avec « aucun numéro d'instance libre (1..=999) » (claim_in avale Busy::Pending par `Err(_) => {}`) : voir work/end/ut-reg.md"]
     fn un_numero_demande_en_cours_de_reservation_est_refuse_en_le_nommant() {
         let d = temp("jeune-explicite");
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("5.json"), b"").unwrap();
         let refus = claim_in(&d, Some(5)).unwrap_err();
         assert!(!refus.contains("aucun numéro"), "le numéro 5 est seul en cause : {refus}");
+        assert!(refus.starts_with("--instance 5: en cours de réservation"), "{refus}");
+        // Le fichier de l'autre instance n'a pas été touché.
+        assert!(d.join("5.json").is_file(), "rien d'effacé");
         let _ = std::fs::remove_dir_all(&d);
     }
 }
