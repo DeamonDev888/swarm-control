@@ -119,4 +119,34 @@ mod tests {
         let _ = std::fs::remove_file(other);
         let _ = std::fs::remove_file(broken);
     }
+
+    /// Témoins de la 0.1.2 (TODO-TESTS §2) : LiteMCP annonce `{name, addr, port, pid,
+    /// instance, exe, args, cwd, ts, version}` ; `peer` en lit le nom, le port et le PID,
+    /// et ignore le reste (chemins de la machine, arguments…).
+    #[test]
+    fn une_annonce_de_la_0_1_2_est_lue_nom_port_et_pid() {
+        for (fichier, agent, port, pid) in
+            [("swarm-alice.json", "alice", 23081, 28936), ("swarm-bob.json", "bob", 23082, 28936)]
+        {
+            let p = peer(&crate::temoins::path(&format!("litemcp-registry/{fichier}")))
+                .unwrap_or_else(|| panic!("annonce {fichier} lisible"));
+            assert_eq!(p.name, format!("swarm-{agent}"));
+            assert_eq!(p.agent, agent);
+            assert_eq!(p.url, format!("http://127.0.0.1:{port}/mcp"), "depuis `port`");
+            assert_eq!(p.pid, pid);
+            assert!(!p.is_instance(), "un agent, pas une instance");
+        }
+        // L'instance d'administration, annoncée sous `swarm-control-N`.
+        let instance =
+            peer(&crate::temoins::path("litemcp-registry/swarm-control-1.json")).unwrap();
+        assert_eq!(instance.name, "swarm-control-1");
+        assert!(instance.is_instance());
+        assert_eq!(instance.url, "http://127.0.0.1:57522/mcp");
+        // Le champ `addr` n'est pas lu : un port nul ou absent rend l'annonce illisible,
+        // même avec une adresse.
+        let sans_port =
+            write("sans-port", r#"{"name":"swarm-alice","addr":"127.0.0.1:23081","pid":1}"#);
+        assert!(peer(&sans_port).is_none());
+        let _ = std::fs::remove_file(sans_port);
+    }
 }

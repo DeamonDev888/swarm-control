@@ -59,6 +59,11 @@ mod state;
 mod store;
 mod tools;
 
+/// Fichiers témoins des versions publiées (`tests/fixtures/`), relus par les tests
+/// unitaires des modules qui écrivent ces formats (TODO-TESTS §2).
+#[cfg(test)]
+mod temoins;
+
 #[cfg(feature = "tui")]
 mod tui;
 

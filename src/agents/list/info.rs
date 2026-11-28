@@ -2,6 +2,7 @@
 
 use crate::agents::Runner;
 
+#[derive(Debug)]
 pub struct AgentInfo {
     pub name: String,
     pub runner: Runner,

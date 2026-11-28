@@ -6,17 +6,16 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 `instance`, `server`, `config`). Plan et feuille de route : [PLAN.md](PLAN.md) ·
 [TODO.md](TODO.md).*
 
-## État au 2026-11-28
+## État au 2026-11-28, après la 0.2.1
 
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-L'arbre compile de nouveau. Mesuré le 2026-11-28 : `cargo test --all-features` → **558 tests de la
-bibliothèque + 81 tests e2e, 0 échec** (1 + 2 tests `#[ignore]` : vraie compilation, lente) ;
-`cargo fmt --check` et `cargo clippy --all-targets --all-features -- -D warnings` propres. Les
-références golden existent dans `tests/golden/`. Rien n'est commité : zwork travaille encore dans
-l'arbre. Les 🟡 passent en `[x]` dès que le travail est commité et qu'on a relu chaque item contre
-son test ; `tests/e2e/tools_merge.rs` et `publish_guard.rs` restent à remplir.
+Sur `main` : `cargo test --all-features` → **576 tests de la bibliothèque + 82 e2e, 0 échec**
+(2 `#[ignore]` : vraie compilation, lente). `fmt`, `clippy -D warnings` (avec et sans la TUI),
+`cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
+relus (§2). Restent : `tests/e2e/tools_merge.rs` et `publish_guard.rs` vides, le profil Hermes
+témoin, la relecture item par item des 🟡, l'essentiel de §3 et §6.
 
 ## Règles
 
@@ -54,19 +53,22 @@ son test ; `tests/e2e/tools_merge.rs` et `publish_guard.rs` restent à remplir.
 ## 2. Formats sur disque (relecture de la 0.1.2)
 
 *Fichiers témoins posés dans `tests/fixtures/0.1.2/` (state, hosts, annonces LiteMCP, profils
-Claude / Hermes / Antigravity) + `0.1.2-files.txt` et `0.1.2-tools.json` ; **aucun test ne les
-lit encore**. Manquent : `owners/`, `history/*.jsonl`.*
+Claude / Hermes / Antigravity, `owners/`, `history/*.jsonl`) + `0.1.2-files.txt` et
+`0.1.2-tools.json`. Ils sont relus par les tests unitaires via `src/temoins.rs` (copie dans un
+dossier temporaire, jamais modifiés). Seul le profil Hermes (`hermes-home/`) n'est relu par aucun
+test.*
 
-- [ ] `bridge/state/<runner>-<agent>.json` : session `{id, ts}` (TTL 30 j), `lastRun`.
-- [ ] `bridge/owners/` (bail de run) et `bridge/hosts/` (bail d'hébergement) : lecture, bail
+- [x] `bridge/state/<runner>-<agent>.json` : session `{id, ts}` (TTL 30 j), `lastRun` —
+      `sessions/tests.rs` (témoins `claude-alice`, `hermes-bob`, TTL à la limite).
+- [x] `bridge/owners/` (bail de run) et `bridge/hosts/` (bail d'hébergement) : lecture, bail
       périmé (âge testé avant le PID — C2), PID hors bornes Unix (`0`, `> i32::MAX`).
-- [ ] `bridge/history/*.jsonl` : 11 champs, champs vides omis, rotation à 5 Mio, ligne corrompue
+- [x] `bridge/history/*.jsonl` : 11 champs, champs vides omis, rotation à 5 Mio, ligne corrompue
       ignorée sans faire échouer `history`.
 - [ ] 🟡 `bridge/memory/*.jsonl` (mémoire native) : relecture, compaction, ligne corrompue ignorée.
-- [ ] Annonce LiteMCP `%TEMP%/litemcp-registry/swarm-<agent>.json` : ce que `peers::discover`
+- [x] Annonce LiteMCP `%TEMP%/litemcp-registry/swarm-<agent>.json` : ce que `peers::discover`
       en lit (nom, adresse, PID, instance).
-- [ ] Profils d'agents : `.claude/agents/<n>.md`, `settings_<n>.json`, `.mcp.<n>.json`, profil
-      Hermes, `.antigravity/` — création puis relecture par `list_agents`.
+- [ ] Profils d'agents : `.claude/` et `.antigravity/` de la 0.1.2 relus par `agents::list` et
+      `agents::lookup` (fait) ; reste le profil Hermes (`hermes-home/profiles/bob`).
 - [ ] `.swarm-peers.json` (trace des pairs injectés) et serveurs MCP de l'utilisateur jamais
       écrasés.
 

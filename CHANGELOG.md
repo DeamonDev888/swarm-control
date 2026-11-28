@@ -7,6 +7,18 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+### Corrigé
+
+- Résolution du runner d'un agent : un nom refusé (vide, `..`, séparateur) n'est plus jamais pris
+  pour un agent, aucun chemin n'est construit avec lui (il pouvait viser le dossier des profils
+  Hermes lui-même).
+
+### Tests
+
+- Fichiers témoins de la 0.1.2 relus (état, baux, historique, annonces LiteMCP, profils Claude et
+  Antigravity) ; tests unitaires pour `agents::list`, `agents::lookup`, `sessions`, `owners`,
+  `history` et `peers::discover`.
+
 ## [0.2.1] - 2026-11-28
 
 ### Ajouté

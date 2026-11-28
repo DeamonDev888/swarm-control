@@ -84,3 +84,75 @@ fn describe(ws: &Path, name: String, prompt_bytes: u64) -> AgentInfo {
         missing_config: settings.is_none(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::scan;
+    use crate::agents::Runner;
+    use crate::temoins;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+
+    fn ws(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "swarm-list-agy-{tag}-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn ecrire(file: &PathBuf, contenu: &str) {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, contenu).unwrap();
+    }
+
+    /// Témoin de la 0.1.2 (TODO-TESTS §2) : `trade` est inventoriée, sans modèle posé.
+    #[test]
+    fn les_agents_de_la_0_1_2_sont_inventories() {
+        let ws = ws("temoins");
+        temoins::copy_tree(".antigravity", &ws.join(".antigravity"));
+        let listed = scan(&ws);
+        assert_eq!(listed.len(), 1, "{:?}", listed);
+        let trade = &listed[0];
+        assert_eq!((trade.name.as_str(), trade.runner), ("trade", Runner::Antigravity));
+        assert_eq!(trade.model, "default", "pas de modèle dans les settings");
+        assert!(trade.mcp_servers.is_empty());
+        assert!(!trade.missing_config);
+        assert_eq!(
+            trade.prompt_bytes,
+            std::fs::metadata(temoins::path(".antigravity/agents/trade.md")).unwrap().len()
+        );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    /// Le modèle se lit dans `model`, sinon `env.AGY_MODEL` / `env.ANTIGRAVITY_MODEL` ; un
+    /// agent sans settings est signalé ; un nom refusé n'est pas un agent.
+    #[test]
+    fn le_modele_se_lit_dans_le_settings_et_un_agent_sans_settings_est_signale() {
+        let ws = ws("formes");
+        let agents = ws.join(".antigravity").join("agents");
+        ecrire(&agents.join("alpha.md"), "Alpha");
+        ecrire(&agents.join("beta.md"), "Beta");
+        ecrire(&agents.join("gamma.md"), "Gamma");
+        ecrire(&agents.join("mauvais nom.md"), "refusé");
+        ecrire(&ws.join(".antigravity").join("settings_alpha.json"), r#"{"model":"gemini"}"#);
+        ecrire(
+            &ws.join(".antigravity").join("settings_beta.json"),
+            r#"{"env":{"AGY_MODEL":"agy-pro"}}"#,
+        );
+        let listed = scan(&ws);
+        assert_eq!(listed.len(), 3, "{:?}", listed);
+        let par =
+            |nom: &str| listed.iter().find(|a| a.name == nom).unwrap_or_else(|| panic!("{nom}"));
+        let (alpha, beta, gamma) = (par("alpha"), par("beta"), par("gamma"));
+        assert_eq!(alpha.model, "gemini");
+        assert_eq!(beta.model, "agy-pro");
+        assert_eq!(gamma.model, "default");
+        assert!(gamma.missing_config && !alpha.missing_config);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+}

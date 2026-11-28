@@ -1,6 +1,9 @@
-//! Tests du journal : écriture, relecture, filtre et rotation.
+//! Tests du journal : écriture, relecture, filtre, rotation et relecture du témoin.
 
 use super::{Entry, append, fingerprint, path, read};
+use crate::temoins;
+use serde_json::Value;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 fn ws(name: &str) -> PathBuf {
@@ -145,5 +148,88 @@ fn rotation_preserves_the_previous_generation_across_reads() {
     // Le filtre `before` s'applique aux deux générations.
     let before = read(&ws, "claude", "alice", 10, Some(2)).unwrap();
     assert_eq!(before.iter().map(|e| e.ts).collect::<Vec<_>>(), [1]);
+    let _ = std::fs::remove_dir_all(&ws);
+}
+
+/// La rotation a lieu à 5 Mio (la taille documentée), sauf `SWARM_HISTORY_MAX` (tests e2e).
+#[test]
+fn le_journal_tourne_a_cinq_mio() {
+    assert_eq!(super::write::MAX_BYTES, 5 * 1024 * 1024);
+}
+
+/// Témoin `bridge/history/claude-alice.jsonl` (TODO-TESTS §2) : onze champs au total, les
+/// champs vides omis, la ligne ratée porte `error` sans `sessionId`, et il se relit page par
+/// page comme un journal écrit aujourd'hui.
+#[test]
+fn le_temoin_du_journal_se_relit_avec_ses_onze_champs() {
+    let ws = ws("temoin");
+    let file = path(&ws, "claude", "alice");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::copy(temoins::path("bridge/history/claude-alice.jsonl"), &file).unwrap();
+    // Chaque ligne est un objet JSON ; l'union de leurs clés fait exactement les onze champs.
+    let lignes: Vec<Value> = temoins::text("bridge/history/claude-alice.jsonl")
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("ligne JSON"))
+        .collect();
+    assert_eq!(lignes.len(), 5);
+    let mut champs: BTreeSet<String> = BTreeSet::new();
+    for ligne in &lignes {
+        champs.extend(ligne.as_object().unwrap().keys().cloned());
+    }
+    let attendus: BTreeSet<String> = [
+        "ts",
+        "from",
+        "via",
+        "prompt",
+        "reply",
+        "error",
+        "sessionId",
+        "durationMs",
+        "queuedMs",
+        "runner",
+        "agent",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    assert_eq!(champs, attendus, "onze champs, en camelCase");
+    assert_eq!(champs.len(), 11);
+    // Champs vides omis : ni `via` ni `error` sur la première ligne, pas de `sessionId` sur
+    // la ligne ratée.
+    assert!(lignes[0].get("via").is_none() && lignes[0].get("error").is_none());
+    assert!(lignes[4].get("sessionId").is_none());
+    assert_eq!(lignes[2]["via"], serde_json::json!(["bob"]));
+
+    let back = read(&ws, "claude", "alice", 10, None).unwrap();
+    let prompts: Vec<&str> = back.iter().map(|e| e.prompt.as_str()).collect();
+    assert_eq!(
+        prompts,
+        ["bonjour", "SLOW tour trop long", "et la suite ?", "en local", "SLEEP sans reponse"]
+    );
+    assert_eq!(back[0].from.as_deref(), Some("swarm-control-1"));
+    assert!(
+        back[0].session_id.as_deref().is_some_and(|s| back[1].session_id.as_deref() == Some(s)),
+        "les tours du résident suivent la même session"
+    );
+    assert!(
+        back[3].from.as_deref().is_some_and(|f| f.starts_with("swarm-control@")),
+        "tour local : demandé par la CLI, nommée d'après son pid"
+    );
+    assert_eq!(back[3].queued_ms, 0, "tour local : pas de file");
+    let rate = &back[4];
+    assert!(!rate.ok());
+    assert_eq!(
+        rate.error.as_deref(),
+        Some("pas de réponse après 1000 ms : le run est interrompu.")
+    );
+    assert_eq!((rate.reply.as_str(), rate.session_id.as_ref()), ("", None));
+    // Pagination : les deux derniers, puis ceux d'avant le deuxième.
+    let derniers = read(&ws, "claude", "alice", 2, None).unwrap();
+    assert_eq!(
+        derniers.iter().map(|e| e.prompt.as_str()).collect::<Vec<_>>(),
+        ["en local", "SLEEP sans reponse"]
+    );
+    let avant = read(&ws, "claude", "alice", 10, Some(back[1].ts)).unwrap();
+    assert_eq!(avant.iter().map(|e| e.prompt.as_str()).collect::<Vec<_>>(), ["bonjour"]);
     let _ = std::fs::remove_dir_all(&ws);
 }

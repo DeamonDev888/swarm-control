@@ -239,8 +239,8 @@ la CI n'est pas revérifiée.
       (`TestBackend`).
 - [ ] `tests/e2e/compiled.rs`, `tests/e2e/tools_merge.rs`, `tests/e2e/publish_guard.rs` : vides
       (3 lignes de commentaire) ; les remplir avec §4.7, §4.8 et le garde-fou de publication.
-- [ ] `docs/TODO-TESTS.md` §2 : relire les fichiers témoins `tests/fixtures/0.1.2/` (aucun test ne
-      les lit encore) ; manquent `owners/` et `history/*.jsonl`.
+- [x] `docs/TODO-TESTS.md` §2 : fichiers témoins `tests/fixtures/0.1.2/` relus par les tests
+      (`src/temoins.rs`), `owners/` et `history/*.jsonl` ajoutés ; reste le profil Hermes.
 - [ ] `docs/TODO-TESTS.md` §3 : tests fonctionnels listés (sessions, résidents, pont, CLI, TUI,
       sécurité).
 - [x] CI : `cargo clippy -- -D warnings` (clippy et deny verts au 2026-11-28) (19 avertissements de code mort aujourd'hui) et

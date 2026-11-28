@@ -2,8 +2,10 @@
 //! même temps — frais ou laissé par un mort — un seul réussit.
 
 use super::holder::{Holder, STALE_MS};
+use super::inspect::{holder_of, host_of};
 use super::{acquire, path};
 use crate::store::now_ms;
+use crate::temoins;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Barrier};
 // Utilisés seulement par les tests `#[cfg(windows)]` ci-dessous (sondes tasklist) :
@@ -82,6 +84,74 @@ fn an_expired_lease_is_taken_over_even_if_its_pid_lives() {
     std::fs::write(path::file(&ws, "claude", "alice"), serde_json::to_vec(&silent).unwrap())
         .unwrap();
     assert_eq!(race(&ws), 1);
+    let _ = std::fs::remove_dir_all(&ws);
+}
+
+/// Témoins de la 0.1.2 (TODO-TESTS §2) : un bail d'hébergement porte l'agent, le runner et
+/// l'URL du serveur ; un bail de run, ni l'un ni l'autre. Les champs supplémentaires d'une
+/// annonce ne gênent pas, et les champs facultatifs absents se lisent `None`.
+#[test]
+fn les_baux_de_la_0_1_2_se_lisent_avec_leurs_champs() {
+    let alice = super::holder::read(&temoins::path("bridge/hosts/claude-alice.json"))
+        .expect("bail d'hébergement de la 0.1.2 lisible");
+    assert_eq!(
+        (alice.instance.as_str(), alice.run_id.as_str(), alice.pid, alice.ts),
+        ("swarm-control-1", "host-28936-0", 28936, 1795833773632)
+    );
+    assert_eq!(
+        (alice.agent.as_deref(), alice.runner.as_deref(), alice.url.as_deref()),
+        (Some("alice"), Some("claude"), Some("http://127.0.0.1:23081/mcp"))
+    );
+    let bob = super::holder::read(&temoins::path("bridge/hosts/hermes-bob.json")).unwrap();
+    assert_eq!(
+        (bob.agent.as_deref(), bob.runner.as_deref(), bob.url.as_deref()),
+        (Some("bob"), Some("hermes"), Some("http://127.0.0.1:23082/mcp"))
+    );
+    // Bail de run : `{instance, pid, run_id, ts}`, rien sur l'agent ni l'URL.
+    let texte = temoins::text("bridge/owners/claude-alice.json");
+    let run: Holder = serde_json::from_str(&texte).unwrap();
+    assert_eq!(run.instance, "swarm-control-1");
+    assert!(run.run_id.starts_with("run-"), "{}", run.run_id);
+    assert!(run.pid > 0);
+    assert!(run.ts > 1_700_000_000_000);
+    assert_eq!((run.url, run.agent, run.runner), (None, None, None));
+    // Un bail de run s'écrit compact, sans les champs facultatifs.
+    assert!(!texte.contains("url") && !texte.contains("agent"), "{texte}");
+}
+
+/// Les témoins ont vieilli : périmés par l'âge (sans interroger le système), ils ne gênent
+/// personne — ni `host_of` ni `holder_of` ne les rendent, et un run reprend le bail laissé
+/// par la 0.1.2. Un PID hors des bornes d'Unix (`0`, au-delà de `i32::MAX`) est toujours mort.
+#[test]
+fn un_bail_temoin_perime_ne_gene_personne_et_un_pid_hors_bornes_est_mort() {
+    let ws = temp_ws("temoins");
+    temoins::copy("bridge/hosts/claude-alice.json", &path::host_file(&ws, "claude", "alice"));
+    temoins::copy("bridge/owners/claude-alice.json", &path::file(&ws, "claude", "alice"));
+    assert!(host_of(&ws, "claude", "alice").is_none(), "bail d'hébergement périmé");
+    assert!(holder_of(&ws, "claude", "alice").is_none(), "bail de run périmé");
+    // Le bail de run de la 0.1.2 est repris : le tour peut démarrer.
+    let bail = acquire(&ws, "claude", "alice", "run-moi").expect("bail repris");
+    drop(bail);
+    assert!(!path::file(&ws, "claude", "alice").exists());
+    // Un bail d'hébergement frais tenu par un PID mort ou hors bornes : périmé.
+    for pid in [0u32, i32::MAX as u32 + 1, u32::MAX] {
+        let mut mort =
+            super::holder::read(&temoins::path("bridge/hosts/claude-alice.json")).unwrap();
+        mort.ts = now_ms();
+        mort.pid = pid;
+        assert!(mort.is_stale(now_ms()), "pid {pid} jamais vivant");
+    }
+    // Frais et vivant (ce process) : pas périmé, et rendu par `host_of`.
+    let mut vif = super::holder::read(&temoins::path("bridge/hosts/claude-alice.json")).unwrap();
+    vif.ts = now_ms();
+    vif.pid = std::process::id();
+    assert!(!vif.is_stale(now_ms()));
+    std::fs::write(path::host_file(&ws, "claude", "alice"), serde_json::to_vec(&vif).unwrap())
+        .unwrap();
+    assert_eq!(
+        host_of(&ws, "claude", "alice").as_ref().map(|h| h.url.as_deref()),
+        Some(Some("http://127.0.0.1:23081/mcp"))
+    );
     let _ = std::fs::remove_dir_all(&ws);
 }
 
