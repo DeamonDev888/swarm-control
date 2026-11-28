@@ -7,6 +7,8 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
 ### Ajouté
 
 - **Modèle `trading`** (analyse de marchés et TradingView) et sa classe `trading` : 12 modèles
