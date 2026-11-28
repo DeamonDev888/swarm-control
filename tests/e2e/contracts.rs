@@ -224,6 +224,10 @@ fn chaque_commande_rend_zero_succes_un_echec_deux_usage() {
     // `erin` est hébergé ici : `reload` a un sens pour elle, pas pour `fay`.
     let _agent = start_agent(&h, &agent_exe(&h, "erin"), &[]);
     let port = h.port.to_string();
+    // Liaisons nommées : un littéral de tableau non constant dans la tranche est un temporaire
+    // que rustc 1.85 (MSRV) refuse d'emprunter au-delà de l'instruction (E0716).
+    let schema_run_agent = ["schema", "run_agent", "--port", port.as_str()];
+    let schema_ask = ["schema", "ask", "--port", port.as_str()];
     let cas: &[Cas] = &[
         // `--instance 1` : le numéro est tenu par le serveur du harnais (même `TEMP`).
         ("serve", None, Some(&["--instance", "1"]), &["serve", "x"]),
@@ -257,12 +261,7 @@ fn chaque_commande_rend_zero_succes_un_echec_deux_usage() {
             Some(&["--agent", "ghost", "config"]),
             &["config"],
         ),
-        (
-            "schema",
-            Some(&["schema", "run_agent", "--port", &port]),
-            Some(&["schema", "ask", "--port", &port]),
-            &["schema"],
-        ),
+        ("schema", Some(&schema_run_agent[..]), Some(&schema_ask[..]), &["schema"]),
         ("agents", Some(&["agents", "--json"]), None, &["agents", "x"]),
         ("templates", Some(&["templates"]), None, &["templates", "x"]),
         ("run", Some(&["run", "erin", "coucou"]), Some(&["run", "ghost", "bof"]), &["run", "erin"]),
