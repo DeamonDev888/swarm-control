@@ -797,4 +797,143 @@ mod tests {
             _ => panic!("ask attendu"),
         }
     }
+
+    /// Les commandes et les options longues de `--help` sont exactement celles du parseur,
+    /// dans les deux sens (TODO-TESTS §1) : rien d'annoncé que la ligne de commande refuse,
+    /// rien d'accepté que l'aide tait. Les formes courtes ne sont vérifiées que dans le sens
+    /// « documenté ⇒ accepté » : seules quelques-unes (`-n`) sont documentées.
+    #[test]
+    fn l_aide_et_le_parseur_annoncent_les_memes_commandes_et_les_memes_options_longues() {
+        let help = crate::cli::help::text();
+
+        // Les lignes «   <commande>  description » des deux sections : la commande est le
+        // premier mot d'une ligne commençant par exactement deux espaces (une suite de
+        // description commence plus loin).
+        let mut dans_les_commandes = false;
+        let mut documentees: Vec<String> = Vec::new();
+        for ligne in help.lines() {
+            if ligne.starts_with("Commandes d'") {
+                dans_les_commandes = true;
+                continue;
+            }
+            if !dans_les_commandes {
+                continue;
+            }
+            if ligne.trim().is_empty() {
+                dans_les_commandes = false;
+                continue;
+            }
+            let Some(reste) = ligne.strip_prefix("  ") else { continue };
+            if reste.starts_with(' ') {
+                continue;
+            }
+            documentees.push(reste.split_whitespace().next().unwrap().to_string());
+        }
+        let commandes = [
+            "serve",
+            "ask",
+            "status",
+            "history",
+            "reset",
+            "config",
+            "schema",
+            "memory",
+            "reload",
+            "agents",
+            "templates",
+            "run",
+            "runs",
+            "build",
+            "doctor",
+        ];
+        let mut triees = documentees.clone();
+        triees.sort();
+        let mut attendues: Vec<&str> = commandes.to_vec();
+        attendues.sort();
+        assert_eq!(triees, attendues, "commandes de l'aide ≠ commandes du parseur");
+        // Chaque commande documentée est lue par le parseur (un mot inconnu ne l'est pas) :
+        // selon la commande, un positionnel est accepté (`ask`, `schema`, `build`, `memory`)
+        // ou refuse (« argument inattendu ») — jamais « commande inconnue ».
+        assert!(run(&["voler"]).unwrap_err().contains("commande inconnue"));
+        for commande in &documentees {
+            let inconnue = match run(&[commande.as_str(), "inattendu"]) {
+                Ok(_) => false,
+                Err(erreur) => erreur.contains("commande inconnue"),
+            };
+            assert!(!inconnue, "{commande} : commande de l'aide non lue par le parseur");
+        }
+
+        // Options longues : tout `--nom` écrit dans l'aide (ligne d'option ou description).
+        let mut options: Vec<String> = Vec::new();
+        let mut reste = help.as_str();
+        while let Some((_, apres)) = reste.split_once("--") {
+            let nom: String =
+                apres.chars().take_while(|c| c.is_ascii_lowercase() || *c == '-').collect();
+            let nom = nom.trim_end_matches('-').to_string();
+            if !nom.is_empty() && !options.contains(&nom) {
+                options.push(nom.clone());
+            }
+            reste = &apres[nom.len().max(1)..];
+        }
+        options.sort();
+        // Options longues lues par `parse` (les formes courtes `-p`, `-w`… sont leurs alias).
+        let mut attendues: Vec<&str> = vec![
+            "agent",
+            "before",
+            "bridge",
+            "bridge-dialect",
+            "debug",
+            "every",
+            "file",
+            "headless",
+            "help",
+            "host",
+            "instance",
+            "json",
+            "model",
+            "offline",
+            "port",
+            "resident",
+            "runner",
+            "swarm",
+            "tags",
+            "timeout-ms",
+            "version",
+            "window",
+            "workspace",
+        ];
+        attendues.sort();
+        assert_eq!(options, attendues, "options de l'aide ≠ options longues du parseur");
+        // Chacune est acceptée (un drapeau seul rend `Parsed`, une option à valeur réclame
+        // sa valeur) ; une option inconnue, jamais.
+        for nom in &options {
+            let long = format!("--{nom}");
+            match run(&[long.as_str()]) {
+                Ok(_) => {}
+                Err(erreur) => assert!(!erreur.contains("option inconnue"), "{long} : {erreur}"),
+            }
+        }
+
+        // Formes courtes documentées (`history [-n N]`, `memory search … [-n N]`) : acceptées.
+        let lettres: Vec<char> = help.chars().collect();
+        let mut courtes: Vec<String> = Vec::new();
+        for i in 1..lettres.len().saturating_sub(1) {
+            let (avant, c, apres) = (lettres[i - 1], lettres[i], lettres[i + 1]);
+            if c == '-'
+                && apres.is_ascii_alphabetic()
+                && matches!(avant, ' ' | '[')
+                && !lettres.get(i + 2).is_some_and(|s| s.is_ascii_alphanumeric() || *s == '-')
+                && !courtes.iter().any(|t| t.ends_with(apres))
+            {
+                courtes.push(format!("-{apres}"));
+            }
+        }
+        assert_eq!(courtes, ["-n"], "formes courtes documentées");
+        for courte in &courtes {
+            let Err(erreur) = run(&[courte.as_str()]) else {
+                continue;
+            };
+            assert!(!erreur.contains("option inconnue"), "{courte} : {erreur}");
+        }
+    }
 }

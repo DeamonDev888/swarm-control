@@ -1,6 +1,6 @@
 //! Correspondance classes d'agents ↔ logos (PLAN/TODO §4.1).
 //!
-//! Les 11 classes d'agent reprennent les slugs des logos de MCP Control
+//! Les 12 classes d'agent reprennent les slugs des logos de MCP Control
 //! (`mcp-command-center`, onglet Swarm, `/swarm-logo/<classe>.svg`) — les mêmes fichiers
 //! que `assets/classes/hornet-pixel-<classe>.svg` ici. Le slug se déduit du champ
 //! **`class`** publié par `status` / `list_agents` / `/status` du pont, jamais du nom de
@@ -11,8 +11,8 @@
 // les tests ci-dessous : pas encore appelé dans la lib, gardé comme contrat §4.1.
 #![allow(dead_code)]
 
-/// Les 11 classes d'agent, alignées sur les logos de `assets/classes/`.
-pub const CLASSES: [&str; 11] = [
+/// Les 12 classes d'agent, alignées sur les logos de `assets/classes/`.
+pub const CLASSES: [&str; 12] = [
     "discord",
     "whatsapp",
     "x",
@@ -23,11 +23,12 @@ pub const CLASSES: [&str; 11] = [
     "explorer",
     "coordinator",
     "monitor",
+    "trading",
     "verifier",
 ];
 
 /// Les slugs de logo reconnus par MCP Control (`logo` = visuel générique de l'onglet Swarm).
-pub const CONTROL_SLUGS: [&str; 12] = [
+pub const CONTROL_SLUGS: [&str; 13] = [
     "logo",
     "coordinator",
     "coder",
@@ -39,6 +40,7 @@ pub const CONTROL_SLUGS: [&str; 12] = [
     "google",
     "whatsapp",
     "x",
+    "trading",
     "custom",
 ];
 

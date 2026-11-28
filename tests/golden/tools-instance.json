@@ -160,6 +160,27 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "class": {
+          "description": "Classe / logo de l'agent (défaut: celle du modèle)",
+          "enum": [
+            "discord",
+            "whatsapp",
+            "x",
+            "google",
+            "custom",
+            "coder",
+            "browser",
+            "explorer",
+            "coordinator",
+            "monitor",
+            "trading",
+            "verifier"
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "cloneFrom": {
           "description": "Hermes : profil existant dont copier config, .env, SOUL, skills (les credentials sont par profil)",
           "minLength": 1,
@@ -594,10 +615,17 @@
     "name": "run_agents_parallel"
   },
   {
-    "description": "Modifie un agent : model, mcpServers, env (clé→valeur), prompt — ou réécrit un fichier entier (file: prompt.md | settings.json | .mcp.json | skill.md, avec content).",
+    "description": "Modifie un agent : model, class, mcpServers, env (clé→valeur), prompt — ou réécrit un fichier entier (file: prompt.md | settings.json | .mcp.json | skill.md, avec content).",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "class": {
+          "description": "Classe / logo de l'agent (chaîne vide ou \"auto\" pour effacer)",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "config": {
           "description": "Racine du workspace (défaut: workspace global)",
           "minLength": 1,

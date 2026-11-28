@@ -8,9 +8,9 @@
 //! d'environnement, codes d'erreur MCP.
 
 use crate::golden::{check, check_json, digits};
-use crate::harness::{agent_exe, start, start_agent};
+use crate::harness::{agent_exe, cli as harness_cli, start, start_agent};
 use crate::resident::eventually;
-use crate::rpc::{call, ok, ok_at, rpc_at};
+use crate::rpc::{call, call_at, lease_file, ok, ok_at, rpc_at};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -209,6 +209,104 @@ fn exit_codes_are_zero_one_two() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Une ligne de cas : (commande, arguments du cas `1`, arguments du cas `2`, usage invalide).
+type Cas<'a> = (&'a str, Option<&'a [&'a str]>, Option<&'a [&'a str]>, &'a [&'a str]);
+
+/// Un cas par commande (TODO-TESTS §1) : `0` succès, `1` échec d'exécution, `2` usage
+/// invalide. `None` quand l'issue n'est pas atteignable en un test court (un `serve` qui
+/// tourne, une vraie compilation) ou n'existe pas (`agents`, `templates`, `runs` lisent le
+/// disque et ne peuvent qu réussir).
+#[test]
+fn chaque_commande_rend_zero_succes_un_echec_deux_usage() {
+    let h = start(&[]);
+    ok(&h, "create_agent", json!({ "name": "erin", "prompt": "Tu es Erin." }));
+    ok(&h, "create_agent", json!({ "name": "fay", "prompt": "Tu es Fay." }));
+    // `erin` est hébergé ici : `reload` a un sens pour elle, pas pour `fay`.
+    let _agent = start_agent(&h, &agent_exe(&h, "erin"), &[]);
+    let port = h.port.to_string();
+    let cas: &[Cas] = &[
+        // `--instance 1` : le numéro est tenu par le serveur du harnais (même `TEMP`).
+        ("serve", None, Some(&["--instance", "1"]), &["serve", "x"]),
+        (
+            "ask",
+            Some(&["--agent", "erin", "ask", "bonjour"]),
+            Some(&["--agent", "ghost", "ask", "bof"]),
+            &["ask", "salut"],
+        ),
+        (
+            "status",
+            Some(&["--agent", "erin", "status", "--json"]),
+            Some(&["--agent", "ghost", "status"]),
+            &["status"],
+        ),
+        (
+            "history",
+            Some(&["--agent", "erin", "history", "-n", "3"]),
+            Some(&["--agent", "ghost", "history"]),
+            &["history", "x"],
+        ),
+        (
+            "reset",
+            Some(&["--agent", "erin", "reset"]),
+            Some(&["--agent", "ghost", "reset"]),
+            &["reset"],
+        ),
+        (
+            "config",
+            Some(&["--agent", "erin", "config", "--file", "settings"]),
+            Some(&["--agent", "ghost", "config"]),
+            &["config"],
+        ),
+        (
+            "schema",
+            Some(&["schema", "run_agent", "--port", &port]),
+            Some(&["schema", "ask", "--port", &port]),
+            &["schema"],
+        ),
+        ("agents", Some(&["agents", "--json"]), None, &["agents", "x"]),
+        ("templates", Some(&["templates"]), None, &["templates", "x"]),
+        ("run", Some(&["run", "erin", "coucou"]), Some(&["run", "ghost", "bof"]), &["run", "erin"]),
+        ("runs", Some(&["runs", "--json"]), None, &["runs", "x"]),
+        ("build", None, Some(&["build", "jamais"]), &["build"]),
+        (
+            "memory",
+            Some(&["--agent", "erin", "memory", "add", "un souvenir de test"]),
+            Some(&["--agent", "erin", "memory", "list"]),
+            &["memory", "search", "x"],
+        ),
+        (
+            "reload",
+            Some(&["--agent", "erin", "reload"]),
+            Some(&["--agent", "fay", "reload"]),
+            &["reload"],
+        ),
+        ("doctor", Some(&["doctor"]), None, &["doctor", "x"]),
+    ];
+    assert_eq!(cas.len(), 15, "une ligne par commande (dont `serve`)");
+    for (commande, succes, echec, usage) in cas {
+        if let Some(args) = succes {
+            let (code, _, err) = harness_cli(&h, args);
+            assert_eq!(code, 0, "{commande} succès {args:?} : {err}");
+        }
+        if let Some(args) = echec {
+            let (code, _, err) = harness_cli(&h, args);
+            assert_eq!(code, 1, "{commande} échec {args:?} : {err}");
+            assert!(!err.trim().is_empty(), "{commande} : un échec s'explique sur stderr");
+        }
+        let (code, _, err) = harness_cli(&h, usage);
+        assert_eq!(code, 2, "{commande} usage {usage:?} : {err}");
+        assert!(err.contains(commande), "{commande} : l'erreur d'usage nomme la commande : {err}");
+    }
+    // `doctor` échoue (code 1) quand un contrôle **indispensable** tombe : `bridge/` n'est
+    // pas inscriptible (un fichier à la place du dossier).
+    let casse = start(&[]);
+    std::fs::write(casse.ws.join("bridge"), b"").unwrap();
+    let (code, out, err) = harness_cli(&casse, &["doctor"]);
+    assert_eq!(code, 1, "{out}\n{err}");
+    assert!(out.contains("✗ bridge"), "{out}");
+    assert!(err.contains("indispensable"), "{err}");
+}
+
 // --- Variables d'environnement ----------------------------------------------------
 
 /// Noms des variables d'environnement que le code lit ou pose : les noms `SWARM_*` écrits
@@ -384,6 +482,31 @@ fn mcp_errors_are_frozen() {
     assert!(is_error, "{payload}");
     assert!(payload.to_string().contains("INVALID_AGENT"), "{payload}");
     cases.push(json!({ "case": "unknown agent", "isError": is_error, "code": "INVALID_AGENT" }));
+    // Agent occupé : un second `run_agent` pendant un tour lent rend `isError` et le code
+    // `AGENT_BUSY` (le message, lui, nomme le run en cours : il n'est pas figé).
+    ok(&h, "create_agent", json!({ "name": "alice", "prompt": "Tu es Alice." }));
+    let port = h.port;
+    let lent = std::thread::spawn(move || {
+        call_at(
+            port,
+            "run_agent",
+            json!({ "runner": "claude", "agentName": "alice", "prompt": "SLOW tour occupé" }),
+        )
+    });
+    assert!(
+        eventually(15, || lease_file(&h.ws, "claude", "alice").is_file()),
+        "le bail de run du tour lent n'a jamais été pris"
+    );
+    let (is_error, payload) = call(
+        &h,
+        "run_agent",
+        json!({ "runner": "claude", "agentName": "alice", "prompt": "trop tôt" }),
+    );
+    assert!(is_error, "{payload}");
+    assert!(payload.to_string().contains("AGENT_BUSY"), "{payload}");
+    cases.push(json!({ "case": "agent busy", "isError": is_error, "code": "AGENT_BUSY" }));
+    let (_, lent) = lent.join().unwrap();
+    assert!(lent.to_string().contains("echo:SLOW tour occupé"), "{lent}");
     check_json("mcp-errors", &Value::Array(cases));
 }
 

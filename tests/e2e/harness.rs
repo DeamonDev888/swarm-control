@@ -113,6 +113,26 @@ fn command_for(exe: &Path, root: &Path, ws: &Path, hermes_home: &Path) -> Comman
     cmd
 }
 
+/// Commande `swarm-control` pour une **sous-commande** (elle n'écoute pas : pas de
+/// `--port`), le workspace du harnais posé, dans son environnement isolé (faux CLI, même
+/// `TEMP` que le serveur de `h` : annonces LiteMCP et numéros d'instance partagés).
+pub fn subcommand(h: &Harness) -> Command {
+    let mut cmd =
+        command_for(Path::new(env!("CARGO_BIN_EXE_swarm-control")), &h.root, &h.ws, &h.hermes_home);
+    cmd.arg("--workspace").arg(&h.ws);
+    cmd
+}
+
+/// Exécute une sous-commande et rend `(code de sortie, stdout, stderr)`.
+pub fn cli(h: &Harness, args: &[&str]) -> (i32, String, String) {
+    let out = subcommand(h).args(args).output().expect("lancement de la CLI");
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
 fn launch(
     root: PathBuf,
     ws: PathBuf,
