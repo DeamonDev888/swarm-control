@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Anti double-encodage UTF-8 sur tous les *.md suivis par git.
+# Anti double-encodage UTF-8 sur tous les *.md suivis par git, ou sur les
+# fichiers passés en argument (auto-test CI, contrôle ciblé hors index).
 #
 # Un texte UTF-8 ré-encodé par erreur via CP1252/Latin-1 laisse des artefacts
 # caractéristiques :
@@ -10,23 +11,43 @@
 #
 # Sortie : fichier:ligne + extrait. Code 1 dès qu'un fichier est sale.
 set -euo pipefail
-cd "$(dirname "$0")/.."
 
 export LC_ALL=C
 
 status=0
 count=0
-while IFS= read -r -d '' f; do
+
+verifier_fichier() {
+  local f="$1"
+  if [ ! -f "$f" ]; then
+    printf 'ERREUR fichier introuvable : %s\n' "$f" >&2
+    status=1
+    return
+  fi
   count=$((count + 1))
+  local hits
   hits="$(grep -aFn -e 'Ã' -e 'â€' -e 'Â' -- "$f" || true)"
   if [ -n "$hits" ]; then
     status=1
     printf 'DOUBLE-ENCODAGE %s\n' "$f"
     printf '%s\n' "$hits"
   fi
-done < <(git ls-files -z -- '*.md')
+}
+
+if [ "$#" -eq 0 ]; then
+  cd "$(dirname "$0")/.."
+  while IFS= read -r -d '' f; do
+    verifier_fichier "$f"
+  done < <(git ls-files -z -- '*.md')
+  cible='fichier(s) *.md'
+else
+  for f in "$@"; do
+    verifier_fichier "$f"
+  done
+  cible='fichier(s)'
+fi
 
 if [ "$status" -eq 0 ]; then
-  printf 'encodage OK : %d fichier(s) *.md contrôlé(s), aucun artefact de double encodage\n' "$count"
+  printf 'encodage OK : %d %s contrôlé(s), aucun artefact de double encodage\n' "$count" "$cible"
 fi
 exit "$status"

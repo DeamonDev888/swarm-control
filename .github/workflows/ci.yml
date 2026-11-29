@@ -32,6 +32,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Clippy (sans TUI / --no-default-features)
+        run: cargo clippy --all-targets --no-default-features --locked -- -D warnings
       - name: Doc (rustdoc strict)
         env:
           RUSTDOCFLAGS: -D warnings
@@ -96,6 +98,18 @@ jobs:
         run: for f in scripts/*.sh; do bash -n "$f"; done
       - name: Encodage markdown (anti double-encodage UTF-8)
         run: bash scripts/check-encoding.sh
+      - name: Auto-test de scripts/check-encoding.sh
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf 'Texte UTF-8 propre : café, œuvre.\n' > "$tmp/propre.md"
+          bash scripts/check-encoding.sh "$tmp/propre.md"
+          printf 'Double encodage : caf\xc3\x83\xc2\xa9.\n' > "$tmp/sale.md"
+          if bash scripts/check-encoding.sh "$tmp/sale.md"; then
+            echo "::error::check-encoding.sh aurait dû échouer sur un fichier doublement encodé"
+            exit 1
+          fi
       - name: Cohérence des versions (Cargo.toml ↔ Cargo.lock ↔ CHANGELOG)
         run: bash scripts/release-check.sh
 
@@ -131,3 +145,28 @@ jobs:
             exit 1
           fi
           echo "aucune attribution IA dans $(printf '%s\n' "$commits" | wc -l) commit(s)"
+
+  # 8. Couverture de code (cargo-llvm-cov).
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@98b24ef8830c90613ec3b57343df3abde2b66e56 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov
+      - name: Couverture (cargo-llvm-cov)
+        run: |
+          set -euo pipefail
+          rapport="$(mktemp)"
+          trap 'rm -f "$rapport"' EXIT
+          cargo llvm-cov --all-features --locked --summary-only | tee "$rapport"
+          {
+            echo "### Couverture de code (cargo-llvm-cov)"
+            echo '```'
+            cat "$rapport"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

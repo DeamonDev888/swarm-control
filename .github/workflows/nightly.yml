@@ -1,0 +1,63 @@
+# CI nocturne : détection de flakiness (3 OS × 3 passages) et couverture de code.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # 1. Stabilité : 3 exécutions consécutives sur les trois systèmes + variante sans TUI.
+  stability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Tests complets × 3 (--all-features)
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            echo "=== Passage $i/3 ==="
+            cargo test --all-features --locked
+          done
+      - name: Tests sans TUI (--no-default-features)
+        run: cargo test --no-default-features --locked
+
+  # 2. Couverture de code (cargo-llvm-cov).
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@98b24ef8830c90613ec3b57343df3abde2b66e56 # cargo-llvm-cov
+        with:
+          tool: cargo-llvm-cov
+      - name: Couverture (cargo-llvm-cov)
+        run: |
+          set -euo pipefail
+          rapport="$(mktemp)"
+          trap 'rm -f "$rapport"' EXIT
+          cargo llvm-cov --all-features --locked --summary-only | tee "$rapport"
+          {
+            echo "### Couverture de code nocturne (cargo-llvm-cov)"
+            echo '```'
+            cat "$rapport"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

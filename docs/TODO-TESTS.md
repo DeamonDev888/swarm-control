@@ -131,9 +131,9 @@ dossier temporaire, jamais modifiés), y compris le profil Hermes (`hermes-home/
 
 ## 4. Nos changements récents et à venir
 
-- [ ] **Encodage** (le contrôle tourne en CI et dans `verify.sh`, mais le script n'a pas de
-      test de lui-même) : `scripts/check-encoding.sh` détecte un fichier témoin doublement encodé et
-      accepte un UTF-8 propre (test du script lui-même en CI).
+- [x] **Encodage** : `scripts/check-encoding.sh` accepte désormais des fichiers en argument et
+      son auto-test en CI (`.github/workflows/ci.yml`, `release-scripts`) vérifie qu'un témoin
+      doublement encodé échoue et qu'un UTF-8 propre passe (2026-11-29).
 - [ ] 🟡 **Classes et logos** : 11 classes ↔ 11 fichiers `assets/classes/hornet-pixel-<classe>.svg`
       ↔ slugs de MCP Control ; classe absente → `custom` ; `class` présent dans `status` et
       `list_agents` (+ `trading` si la classe est gardée).
@@ -181,10 +181,12 @@ dossier temporaire, jamais modifiés), y compris le profil Hermes (`hermes-home/
 
 ## 6. Garde-fous en CI
 
-- [ ] Suite complète **3 fois de suite** sur Windows, Linux et macOS dans un job nocturne : un test
-      qui échoue une fois sur trois est instable → corrigé ou isolé, jamais ignoré en silence
-      (cas connus : K8 `resident_hosting`, `owners` sous Windows).
-- [ ] Couverture mesurée (`cargo llvm-cov`) et publiée par PR ; seuil qui ne peut que monter.
+- [x] Suite complète **3 fois de suite** sur Windows, Linux et macOS + `--no-default-features`
+      dans le job nocturne `.github/workflows/nightly.yml` (cas connus : K8 `resident_hosting`,
+      `owners` sous Windows).
+- [x] Couverture mesurée (`cargo llvm-cov --all-features --locked --summary-only`) et publiée
+      dans le résumé de run par PR/push et chaque nuit (`.github/workflows/ci.yml`, `nightly.yml`).
+- [ ] Seuil minimal de couverture croissant bloquant en CI.
 - [ ] Les tests golden tournent sur les 3 OS (fins de ligne, séparateurs de chemin).
 - [ ] MSRV 1.85 et `--no-default-features` (lib sans TUI) testés à chaque PR.
 - [ ] Avant chaque release : `scripts/verify.sh` complet + test de vraie compilation d'agent +

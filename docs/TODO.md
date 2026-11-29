@@ -299,8 +299,9 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       `cargo deny check`.
 - [x] Réactualiser l'en-tête de `docs/TODO-TESTS.md` : il annonce encore que « l'arbre ne compile
       pas » alors que la suite est verte ; le reste du plan de tests reste valable.
-- [ ] Job nocturne 3 OS × 3 passages, couverture (`cargo llvm-cov`), MSRV 1.85,
-      `--no-default-features`.
+- [x] Job nocturne 3 OS × 3 passages, couverture (`cargo llvm-cov`), MSRV 1.85,
+      `--no-default-features` (`.github/workflows/ci.yml`, `.github/workflows/nightly.yml`,
+      `scripts/check-encoding.sh`, 2026-11-29).
 - [ ] Avant release : `scripts/verify.sh` + vraie compilation d'agent + relecture des fichiers
       témoins de la version précédente.
 

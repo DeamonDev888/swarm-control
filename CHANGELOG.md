@@ -13,6 +13,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - Pont HTTP par défaut (K13) : `--bridge` sans valeur et les units systemd générées (`unit:true`) lisent `bridgePort` depuis la définition de l'agent (`--bridge N` garde la priorité).
 - Tâches planifiées par défaut des modèles : `x` (`15m`, `08:00-22:00`), `google` (`30m`, `08:00-20:00`) et `monitor` (`5m`) exposent `defaults.schedule` et l'estampillent à la création (`create_agent`) si aucun `schedule` explicite n'est déjà posé.
 - Garde-fou de publication (`config::publish::guard`) branché dans le fil de travail des résidents (`src/residents/worker.rs` après `reload_env()`) : les tours des agents `x` et `google` reçoivent le marqueur `[PUBLICATION] verrouillée (mode brouillon uniquement)` tant que `SWARM_ALLOW_PUBLISH=1` n'est pas posé (y compris à chaud dans `.env`).
+- Durcissement CI : workflow nocturne `.github/workflows/nightly.yml` (matrice 3 OS × 3 passages + `--no-default-features` + couverture `cargo-llvm-cov`), étape `clippy --no-default-features`, job `coverage` et auto-test de `scripts/check-encoding.sh` dans `.github/workflows/ci.yml`.
 
 ### Corrigé
 
