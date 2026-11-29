@@ -135,11 +135,17 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ## 4.5 Runner générique
 
-- [ ] Écrire le runner décrit en JSON (commande, livraison du prompt, reprise, modèle, extraction
-      de la session) : `src/runners/generic/mod.rs` ne contient que sa documentation.
-- [ ] opencode, kilo, gemini, qwen.
-- [ ] cline, openclaw, grokbot.
-- [ ] Tests : un faux CLI décrit en JSON, reprise de session, erreur de commande, modèle absent.
+- [x] Runner décrit en JSON (commande, livraison du prompt, reprise, modèle, extraction de la
+      session) : `src/runners/generic/`, doc `docs/RUNNERS.md` (0.4.0).
+- [x] opencode, kilo, gemini, qwen, cline, openclaw, grokbot : définitions intégrées
+      (`assets/runners/*.json`).
+- [x] Tests : faux CLI décrit en JSON, reprise de session, session morte, mode texte, erreur de
+      commande, modèle requis, lot mixte (`tests/e2e/generic_runner.rs`, unitaires de `generic/`).
+- [ ] **Confronter les 7 définitions aux vrais CLI** (drapeaux, reprise, chemins JSON de la
+      réponse) : testées avec un faux CLI seulement ; corriger `assets/runners/*.json` selon les
+      versions réellement installées, un runner à la fois.
+- [ ] `list_agents` / MCP Control : afficher les runners génériques disponibles (aujourd'hui seul le
+      champ `runner` de `run_agent` les accepte, sans liste à découvrir).
 
 ## 4.6 Mémoire native
 

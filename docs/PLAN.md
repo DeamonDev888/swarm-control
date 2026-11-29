@@ -145,10 +145,14 @@ résident, `schedule` par défaut posé et estampillé à la création sur `x` (
 
 ### 4.5 Runner générique
 
-**État** : absent — `src/runners/generic/mod.rs` ne contient que sa documentation.
+**État** : **fait le 2026-11-29 (0.4.0)** — `src/runners/generic/` (spécification stricte, registre,
+exécution), 7 définitions intégrées (`assets/runners/*.json`), surcharges `<workspace>/runners/*.json`,
+`run_agent {runner:"gemini"}`. Doc : `docs/RUNNERS.md`. **Reste** : confronter les 7 définitions aux
+vrais CLI (aujourd'hui testées avec un faux CLI seulement).
 
 - Runner décrit en JSON (commande, livraison du prompt, reprise, modèle, extraction de la
-  session) : opencode, kilo, gemini, qwen d'abord ; cline, openclaw, grokbot ensuite.
+  session) : opencode, kilo, gemini, qwen, cline, openclaw, grokbot.
+- Pas de profil ni de résidence : un exécuteur de tours (session gardée avec `agentName`).
 
 ### 4.6 Mémoire native des agents *(remplace `overmind-mcp`)*
 

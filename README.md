@@ -23,7 +23,7 @@ Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par
 
 ---
 
-Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`) et **Antigravity** (`agy`).
+Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`) et **Antigravity** (`agy`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-live-strip.svg" alt="swarm-control — agents de l'essaim : coordinator, coder, explorer, browser, monitor, verifier" width="740" />

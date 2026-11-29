@@ -7,17 +7,22 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+Aucune rupture : tout est additif. (Une `0.3.1` avait été préparée sans jamais être publiée ; ses
+entrées sont reprises ici.) Le champ `runner` de `run_agent` n'est plus une énumération fermée mais
+une chaîne : un client qui validait les trois valeurs natives doit accepter les noms génériques.
+
 ### Ajouté
 
+- **Runners génériques décrits en JSON** (`src/runners/generic/`, `assets/runners/`) : `run_agent
+  {runner:"gemini"}` lance `opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw` ou `grokbot`, et
+  tout CLI décrit dans `<workspace>/runners/<nom>.json` (commande, livraison du prompt, reprise de
+  session, modèle, extraction de la réponse en texte ou JSON), sans recompiler. Session gardée avec
+  `agentName`, session morte oubliée une seule fois, mélange natif + générique dans un lot
+  `tasks`. Les sept définitions intégrées sont testées avec un faux CLI mais **pas encore validées
+  sur les vrais programmes** (voir `docs/RUNNERS.md`).
 - Panneau mémoire dans la TUI (`src/tui/` : raccourci `m` sur ligne vide, lecture et suivi d'empreinte sur disque, recherche `? <mots>` / réinitialisation `?`, ajout `+ <texte>` avec filtrage des secrets).
-
-### Tests
-
-- Tests TUI du panneau mémoire (`src/tui/{input,state,ui,mod}.rs`, dont `TestBackend`) et relecture sous `--no-default-features`.
-
-## [0.3.1] - 2026-11-29
-
-### Ajouté
 
 - Compilation d'agent local (K12) : `SWARM_AGENT_PATH=<dossier>` et `swarm-control build <agent> --path <dossier>` font pointer la dépendance `swarm-control` du crate généré vers un dossier local (jamais par défaut ; sans eux, la version publiée reste épinglée).
 - Pont HTTP par défaut (K13) : `--bridge` sans valeur et les units systemd générées (`unit:true`) lisent `bridgePort` depuis la définition de l'agent (`--bridge N` garde la priorité).
@@ -38,6 +43,10 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ### Tests
 
+- Tests TUI du panneau mémoire (`src/tui/{input,state,ui,mod}.rs`, dont `TestBackend`) et relecture sous `--no-default-features`.
+- `tests/e2e/generic_runner.rs` (3 tests e2e) et tests unitaires de `src/runners/generic/` : spécification
+  stricte, session sur 2 tours, session morte, mode texte, modèle requis, erreurs, lot mixte natif +
+  générique, runner du workspace.
 - 65 tests unitaires ajoutés dans les 15 modules jusque-là sans `#[cfg(test)]` (`tools/run_batch/{launch,routed}`, `tools/run_control/mod`, `tools/{schema,delete_agent}`, `registry/lifecycle`, `residents/{mod,host,server}`, `runners/antigravity/mod`, `runners/hermes/outcome`, `agents/update`, `agents/claude/create`, `agents/hermes/{create,exec}`).
 - `tests/e2e/compiled.rs` : 3 tests e2e couvrant `SWARM_AGENT_PATH` et `swarm-control build --path`.
 - `tests/e2e/agent_mode.rs` et tests unitaires `cli/args`, `cli/agent`, `agents/executable` : couverture de `--bridge` sans valeur, priorité explicite et unit systemd `--bridge`.

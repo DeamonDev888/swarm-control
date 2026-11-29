@@ -6,13 +6,13 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 `instance`, `server`, `config`). Plan et feuille de route : [PLAN.md](PLAN.md) ·
 [TODO.md](TODO.md).*
 
-## État au 2026-11-29, version 0.3.0 (+ Vague 2 sur `main`)
+## État au 2026-11-29, version 0.4.0
 
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-Sur `main` : `cargo test --all-features` → **700 tests de la bibliothèque + 159 e2e, 0
-échec** (aucun test `#[ignore]` ; 2 doc-tests ignorés). `fmt`, `clippy -D warnings` (avec et sans la TUI),
+Sur `main` : `cargo test --all-features` → **717 tests de la bibliothèque + 162 e2e, 0
+échec** (1 test `#[ignore]` : la vraie compilation, lancée par le job `smoke-release` ; 2 doc-tests ignorés). Le runner générique est couvert par `tests/e2e/generic_runner.rs` (3 tests) et les tests unitaires de `src/runners/generic/`, le panneau mémoire de la TUI par ses tests `TestBackend`. `fmt`, `clippy -D warnings` (avec et sans la TUI),
 `cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
 tous relus (§2, profil Hermes compris). `tests/e2e/publish_guard.rs` (4 tests), la mémoire MCP
 bout-en-bout (`tests/e2e/resident.rs`), les 12 modèles sur `hermes` et `antigravity`
