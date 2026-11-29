@@ -7,6 +7,11 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+Version à **rupture** : les 7 outils MCP remplacent les 11 (voir « Modifié »). Un client MCP
+(MCP Control, scripts) qui appelait les anciens noms doit être adapté ; rien d'autre ne casse.
+
 ### Modifié
 
 - ⚠ **Rupture : 11 outils MCP → 7**, sans alias (les anciens noms n'existent plus ; un appel

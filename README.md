@@ -417,7 +417,7 @@ Toujours bloqué ? `swarm-control --debug …` affiche tout ce qui se passe, et 
 
 ```toml
 [dependencies]
-swarm-control = { version = "0.2", default-features = false }   # sans l'interface terminal
+swarm-control = { version = "0.3", default-features = false }   # sans l'interface terminal
 ```
 
 ```rust

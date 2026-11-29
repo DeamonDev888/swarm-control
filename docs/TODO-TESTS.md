@@ -6,7 +6,7 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 `instance`, `server`, `config`). Plan et feuille de route : [PLAN.md](PLAN.md) ·
 [TODO.md](TODO.md).*
 
-## État au 2026-11-28, après la 0.2.1
+## État au 2026-11-28, version 0.3.0
 
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.

@@ -1,6 +1,6 @@
 # TODO — swarm-control
 
-*État vérifié le 2026-11-28 sur `main` (après la 0.2.1 et les corrections non publiées). Mêmes numéros de section que
+*État vérifié le 2026-11-28 sur `main` (version 0.3.0). Mêmes numéros de section que
 [PLAN.md](PLAN.md). Légende : `[x]` fait et vérifié ; `[ ]` reste à faire.*
 
 ## 0. Vérification
@@ -320,8 +320,9 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
 - [ ] Robustesse du pont : corps JSON invalide, `Content-Length` menteur, deux `/reset` de suite,
       client qui part en plein tour — un test par cas, sans panique.
 - [ ] Hermes et Antigravity : les 12 modèles sur chaque runner (aujourd'hui seul `coder`).
-- [ ] Publier la **0.3.0** (rupture : 7 outils) : bump, date du CHANGELOG, MCP Control adapté,
-      tag ; vérifier ensuite `cargo install swarm-control` sur Windows, Linux et macOS.
+- [x] Publier la **0.3.0** (rupture : 7 outils) : bump, date du CHANGELOG, tag (2026-11-28).
+- [ ] Adapter MCP Control aux 7 outils (dépôt à part) : il appelle encore les anciens noms.
+- [ ] Vérifier `cargo install swarm-control` sur Windows, Linux et macOS après la 0.3.0.
 
 ## 5. Robustesse, sécurité, distribution
 
