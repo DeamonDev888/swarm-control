@@ -175,7 +175,9 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 - [x] `list_templates` → `list_agents {templates:true}`.
 - [x] ~~Anciens noms gardés comme alias~~ : **abandonné** (décision du 2026-11-28, l'interface peut
       casser) ; les anciens noms répondent une erreur de protocole (test `the_old_tool_names_are_gone`).
-- [ ] Corriger les trous de `kill` trouvés ci-dessus (autre instance, run fini < 1 h, repli disque).
+- [x] Corriger les trous de `kill` trouvés ci-dessus (autre instance, run fini < 1 h, repli disque)
+      (`registry/disk.rs`, `tools/run_control/{mod,disk,kill}.rs`, `residents/control.rs`,
+      `tests/e2e/multi_instance.rs`, 2026-11-29).
 - [x] Adapter la CLI, `tests/e2e/tools_list.rs` (7 outils), `README`, `RESIDENT-AGENTS.md`,
       `ARCHITECTURE.md`, golden.
 - [ ] MCP Control (dépôt à part) : passer aux 7 noms (`run_control`, `agent_resident`, `agent_config`,

@@ -169,7 +169,7 @@ pas de rafale) ; `--every` / `--window` sont parsés mais jamais transmis au ré
 
 ### 4.7 Outils MCP de l'instance : de 11 à 7 *(0.3.0, rupture assumée)*
 
-**État** : **fait le 2026-11-28** (non publié) — l'instance expose 7 outils ; les anciens noms n'existent plus ; `tests/e2e/tools_merge.rs` couvre le regroupement. Restent : les trous de `kill` (ci-dessous) et MCP Control (dépôt à part).
+**État** : **fait** (publié en 0.3.0 sans alias ; trous de `kill` §4.7 corrigés le 2026-11-29). Reste : adapter MCP Control (dépôt à part).
 
 Audit du 2026-11-27 : plusieurs outils font la même chose sous des noms différents, et deux noms
 trompent le modèle (`agent_control` agit sur les **runs**, pas sur les agents ; `agent_start` ne
@@ -201,9 +201,9 @@ Cible (7 outils) :
 - **Compatibilité** : **aucune** — décision du 2026-11-28 : l'interface peut casser, pas d'alias
   dépréciés. Un client qui appelle un ancien nom reçoit une erreur de protocole ; il doit adopter
   les 7 noms (`CHANGELOG`, section « Modifié »).
-- **Arrêts, vérifié le 2026-11-27** : dans le même process, `kill` atteint le tour en cours du
-  résident ; depuis une autre instance, il ne tue que le CLI, pas la file ; un run fini gardé 1 h
-  n'est plus « en cours » et n'a pas de repli disque. À corriger avant de fusionner les arrêts.
+- **Arrêts** : vérifié le 2026-11-27 puis **corrigé le 2026-11-29** (`registry::disk_entry_by_run_id`,
+  relais `stop {clearQueue:true}` sur l'hôte résident distant, repli disque même avec un run
+  fini `< 1 h` encore en mémoire ; 3 tests e2e dans `tests/e2e/multi_instance.rs`).
 - **Clients à adapter** : MCP Control appelle `agent_control`, `agent_start`, `agent_stop`,
   `list_agents`, `run_agent`, `run_agents_parallel`, `get_agent_configs`, `update_agent_config`,
   `create_agent`, `delete_agent` ; la CLI (`agents`, `run`, `runs`) et les tests e2e

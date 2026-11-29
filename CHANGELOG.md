@@ -15,12 +15,14 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 ### Corrigé
 
 - Commentaire en double encodage dans `src/cli/args.rs` corrigé en UTF-8 propre.
+- `run_control {action:"kill"}` complet (§4.7) : arrêt du tour et vidage de la file sur une autre instance (`stop {clearQueue:true}`), prise en compte d'un run actif ailleurs même lorsqu'un run terminé depuis moins d'une heure reste en mémoire, et repli disque par `runId` seul (`disk_entry_by_run_id`) ; vidage de la file avant d'interrompre le tour actif côté résident (`begin_stop` et MCP `stop`).
 
 ### Tests
 
 - 65 tests unitaires ajoutés dans les 15 modules jusque-là sans `#[cfg(test)]` (`tools/run_batch/{launch,routed}`, `tools/run_control/mod`, `tools/{schema,delete_agent}`, `registry/lifecycle`, `residents/{mod,host,server}`, `runners/antigravity/mod`, `runners/hermes/outcome`, `agents/update`, `agents/claude/create`, `agents/hermes/{create,exec}`).
 - `tests/e2e/compiled.rs` : 3 tests e2e couvrant `SWARM_AGENT_PATH` et `swarm-control build --path`.
 - `tests/e2e/agent_mode.rs` et tests unitaires `cli/args`, `cli/agent`, `agents/executable` : couverture de `--bridge` sans valeur, priorité explicite et unit systemd `--bridge`.
+- `tests/e2e/multi_instance.rs` et unitaires (`registry/disk`, `residents/control`, `tools/run_control/{disk,mod}`) : 3 tests e2e à deux instances pour `run_control {action:"kill"}` (autre instance + file, run terminé < 1 h en mémoire, repli disque par `runId`).
 
 ### Documentation
 

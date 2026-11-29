@@ -23,12 +23,14 @@ pub fn register(builder: ServerBuilder, ctx: Arc<Ctx>) -> ServerBuilder {
         .strict();
     builder
         .tool_parse("stop", DESCRIPTION, schema, move |args: Args| {
-            let stopped = ctx.kill_current();
+            // Vider la file avant de tuer le tour en cours : empêche le worker de dépiler un tour
+            // en attente sitôt le tour actif interrompu.
             let cleared = if args.clear_queue {
                 ctx.clear_queue("CANCELLED: file vidée par stop.")
             } else {
                 0
             };
+            let stopped = ctx.kill_current();
             Ok(json!({ "agent": ctx.agent, "stopped": stopped, "cleared": cleared }))
         })
         .annotate("stop", ToolAnnotations::new().title("Interrompre l'agent").destructive(true))

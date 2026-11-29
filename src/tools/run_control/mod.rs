@@ -60,6 +60,16 @@ fn handle(args: ControlArgs) -> ToolResult {
     let Some(run) = find::find_run(&args)? else {
         return disk::from_disk(&args, &workspace);
     };
+    // Run fini (< 1 h) encore en mémoire : avec agentName seul, un autre run peut tourner
+    // ailleurs (sur un résident distant ou sur disque).
+    if args.action == "kill"
+        && args.run_id.is_none()
+        && run.snapshot().status != crate::registry::Status::Running
+    {
+        if let Some(killed) = disk::kill_if_active(&args, &workspace)? {
+            return Ok(killed);
+        }
+    }
     match args.action.as_str() {
         "status" => Ok(snapshot::to_json(&run.snapshot())),
         "stream" => Ok(stream::stream(&run, &args)),
@@ -284,5 +294,51 @@ mod tests {
         let err = handle(bad_action).unwrap_err().message;
         assert!(err.contains("action inconnue 'pause'"), "{err}");
         run.finish(Status::Done, Some(0), Outcome::default());
+    }
+
+    #[test]
+    fn kill_par_agent_tue_le_run_disque_meme_avec_un_run_local_fini_en_memoire() {
+        let ws = TempWs::new("fini-puis-distant");
+        let agent = nom("fini-distant");
+        let local = registry::begin("claude", Some(&agent), &ws.0).unwrap();
+        local.finish(Status::Done, Some(0), Outcome::default());
+
+        let mut enfant = if cfg!(windows) {
+            let mut cmd = crate::process::command(Path::new("cmd"));
+            cmd.args(["/C", "ping -n 60 127.0.0.1 >nul"]);
+            cmd
+        } else {
+            let mut cmd = crate::process::command(Path::new("sh"));
+            cmd.args(["-c", "sleep 60"]);
+            cmd
+        };
+        let mut enfant = enfant
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        state::update(&ws.0, "claude", &agent, |doc| {
+            doc["lastRun"] = json!({
+                "runId": "run-autre-instance",
+                "pid": enfant.id(),
+                "status": "running",
+                "ts": crate::store::now_ms(),
+            });
+        })
+        .unwrap();
+
+        let mut a = args("kill", Some(&ws.0));
+        a.agent_name = Some(agent.clone());
+        let out = handle(a).unwrap();
+        assert_eq!(out["killed"], true, "{out}");
+        assert_eq!(out["source"], "disk", "{out}");
+
+        let echeance = std::time::Instant::now() + Duration::from_secs(10);
+        while enfant.try_wait().unwrap().is_none() && std::time::Instant::now() < echeance {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(enfant.try_wait().unwrap().is_some(), "le process distant doit être mort");
+        assert_eq!(state::read(&ws.0, "claude", &agent)["lastRun"]["status"], "failed");
     }
 }

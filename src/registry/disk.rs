@@ -30,11 +30,34 @@ pub fn disk_entry(ws: &Path, agent: &str, runner: Option<&str>) -> Option<(Strin
         .into_iter()
         .filter_map(|r| {
             let doc = state::read(ws, r, agent);
-            let mut run = doc.get("lastRun")?.clone();
-            run["id"] = doc.pointer("/session/id").cloned().unwrap_or_else(|| json!(""));
+            let run = with_session_id(&doc, doc.get("lastRun")?.clone());
             Some((r.to_string(), run))
         })
         .max_by_key(|(_, run)| run.get("ts").and_then(Value::as_u64).unwrap_or(0))
+}
+
+/// Dernier run connu portant `run_id`, avec son runner et son agent :
+/// `(runner, agent, {pid, status, id, …})`.
+pub fn disk_entry_by_run_id(ws: &Path, run_id: &str) -> Option<(String, String, Value)> {
+    for doc in state::list(ws) {
+        let (Some(runner), Some(agent)) =
+            (doc.get("runner").and_then(Value::as_str), doc.get("agent").and_then(Value::as_str))
+        else {
+            continue;
+        };
+        let Some(last_run) = doc.get("lastRun") else { continue };
+        if last_run.get("runId").and_then(Value::as_str) != Some(run_id) {
+            continue;
+        }
+        let run = with_session_id(&doc, last_run.clone());
+        return Some((runner.to_string(), agent.to_string(), run));
+    }
+    None
+}
+
+fn with_session_id(doc: &Value, mut run: Value) -> Value {
+    run["id"] = doc.pointer("/session/id").cloned().unwrap_or_else(|| json!(""));
+    run
 }
 
 /// Marque le dernier run (process hors de ce serveur) comme arrêté.
@@ -93,5 +116,36 @@ mod tests {
         // Terminé ou sans run : rien à faire.
         assert!(!is_orphan(Some(&json!({"status": "done", "pid": u32::MAX})), &none));
         assert!(!is_orphan(None, &none));
+    }
+
+    #[test]
+    fn disk_entry_by_run_id_retrouve_le_run_son_runner_son_agent_et_sa_session() {
+        let ws = std::env::temp_dir().join(format!("swarm-disk-runid-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        state::update(&ws, "hermes", "alice", |doc| {
+            doc["session"] = json!({ "id": "sess-alice", "ts": 10 });
+            doc["lastRun"] =
+                json!({ "runId": "run-42", "pid": 1234, "status": "running", "ts": 10 });
+        })
+        .unwrap();
+        state::update(&ws, "claude", "bob", |doc| {
+            doc["lastRun"] = json!({ "runId": "run-99", "pid": 5678, "status": "done", "ts": 20 });
+        })
+        .unwrap();
+
+        let (runner, agent, entry) =
+            disk_entry_by_run_id(&ws, "run-42").expect("run-42 retrouvé sur disque");
+        assert_eq!((runner.as_str(), agent.as_str()), ("hermes", "alice"));
+        assert_eq!(entry["pid"], 1234);
+        assert_eq!(entry["status"], "running");
+        assert_eq!(entry["id"], "sess-alice");
+
+        let (runner_b, agent_b, entry_b) =
+            disk_entry_by_run_id(&ws, "run-99").expect("run-99 retrouvé sans session");
+        assert_eq!((runner_b.as_str(), agent_b.as_str()), ("claude", "bob"));
+        assert_eq!(entry_b["id"], "");
+
+        assert!(disk_entry_by_run_id(&ws, "run-inconnu").is_none());
+        let _ = std::fs::remove_dir_all(&ws);
     }
 }
