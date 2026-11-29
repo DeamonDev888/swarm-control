@@ -4,9 +4,10 @@
 //! La TUI ne fait que **lire** l'agent (`status_json`, `last_output`, journal) et lui parler par
 //! `Ctx::submit` : elle ne bloque jamais le fil de travail.
 //!
-//! Panneaux (PLAN §4.3) : en-tête · pairs MCP · conversation · file et tour en cours · logs
-//! (`d`) · saisie. Raccourcis : Entrée envoie un `ask`, `r` oublie la session, `s` tue le tour
-//! en cours, `d` bascule les logs, `q` / Ctrl-C quittent.
+//! Panneaux (PLAN §4.3, §4.6) : en-tête · pairs MCP · conversation · mémoire (`m`) · file et
+//! tour en cours · logs (`d`) · saisie. Raccourcis : Entrée envoie un `ask`, `r` oublie la
+//! session, `s` tue le tour en cours, `d` bascule les logs, `m` bascule la mémoire, `q` /
+//! Ctrl-C quittent.
 //!
 //! Le contrat avec `cli/agent.rs` est [`Exit`] et [`run`].
 
@@ -173,6 +174,12 @@ fn sync(ctx: &Ctx, st: &mut State, probes: Option<&Receiver<ProbeMsg>>) {
             }
             st.fingerprint = Some(fingerprint);
         }
+        if st.show_memory {
+            let mem_fp = memory_fingerprint(ctx);
+            if st.memory_fingerprint != Some(mem_fp) {
+                load_memory(ctx, st);
+            }
+        }
     }
 }
 
@@ -193,6 +200,12 @@ fn handle(action: Action, st: &mut State, ctx: &Ctx) -> Option<Exit> {
                 st.apply_logs(live_output(ctx));
             }
         }
+        Action::Memory => {
+            st.toggle_memory();
+            if st.show_memory {
+                load_memory(ctx, st);
+            }
+        }
         Action::Submit => submit(st, ctx),
         Action::Reset => reset(st, ctx),
         Action::Stop => stop(st, ctx),
@@ -200,12 +213,101 @@ fn handle(action: Action, st: &mut State, ctx: &Ctx) -> Option<Exit> {
     None
 }
 
-/// Entrée : la saisie part en `ask` (`from = "tui"`).
+/// Empreinte `(taille, mtime en ms)` du fichier mémoire : évite de relire quand rien n'a bougé.
+fn memory_fingerprint(ctx: &Ctx) -> (u64, u64) {
+    let file = crate::memory::path(&ctx.workspace, ctx.runner.as_str(), &ctx.agent);
+    let Ok(meta) = file.metadata() else { return (0, 0) };
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    (meta.len(), mtime)
+}
+
+/// Charge les souvenirs de l'agent (filtrés si `memory_query` est actif, complets sinon).
+fn load_memory(ctx: &Ctx, st: &mut State) {
+    let fp = memory_fingerprint(ctx);
+    if let Some(query) = st.memory_query.clone() {
+        match crate::memory::search(
+            &ctx.workspace,
+            ctx.runner.as_str(),
+            &ctx.agent,
+            &query,
+            state::MEMORY_LIMIT,
+            crate::memory::Scope::Own,
+        ) {
+            Ok(hits) => st.apply_memory_search(query, hits),
+            Err(error) => st.say(Level::Error, error),
+        }
+    } else {
+        let entries = crate::memory::read(&ctx.workspace, ctx.runner.as_str(), &ctx.agent);
+        st.apply_memory(entries);
+    }
+    st.memory_fingerprint = Some(fp);
+}
+
+fn search_memory(st: &mut State, ctx: &Ctx, query: &str) {
+    if query.is_empty() {
+        st.memory_query = None;
+        load_memory(ctx, st);
+        let n = st.memories.len();
+        st.say(Level::Info, format!("filtre effacé : {n} souvenir(s)"));
+        return;
+    }
+    match crate::memory::search(
+        &ctx.workspace,
+        ctx.runner.as_str(),
+        &ctx.agent,
+        query,
+        state::MEMORY_LIMIT,
+        crate::memory::Scope::Own,
+    ) {
+        Ok(hits) => {
+            let count = hits.len();
+            st.apply_memory_search(query, hits);
+            st.memory_fingerprint = Some(memory_fingerprint(ctx));
+            if count == 0 {
+                st.say(Level::Info, "aucun souvenir correspondant");
+            } else {
+                st.say(Level::Ok, format!("{count} résultat(s)"));
+            }
+        }
+        Err(error) => st.say(Level::Error, error),
+    }
+}
+
+fn store_memory(st: &mut State, ctx: &Ctx, text: &str) {
+    match crate::memory::store(&ctx.workspace, ctx.runner.as_str(), &ctx.agent, text, &[], "tui") {
+        Ok(_) => {
+            st.memory_query = None;
+            load_memory(ctx, st);
+            st.say(Level::Ok, "souvenir enregistré");
+        }
+        Err(error) => st.say(Level::Error, error),
+    }
+}
+
+/// Entrée : quand le panneau mémoire est ouvert, `? …` recherche et `+ …` mémorise ; sinon la
+/// saisie part en `ask` (`from = "tui"`).
 fn submit(st: &mut State, ctx: &Ctx) {
     let Some(prompt) = st.take_prompt() else {
         st.say(Level::Warn, "message vide : rien n'a été envoyé");
         return;
     };
+    if st.show_memory {
+        if let Some(rest) = prompt.strip_prefix('?') {
+            search_memory(st, ctx, rest.trim());
+            return;
+        }
+        if let Some(rest) =
+            prompt.strip_prefix('+').filter(|r| r.is_empty() || r.starts_with(char::is_whitespace))
+        {
+            store_memory(st, ctx, rest.trim());
+            return;
+        }
+    }
     let busy = st.status.busy();
     let (turn, _outcome) = Turn::new(prompt.clone(), Some("tui".to_string()), None);
     match ctx.submit(turn) {
@@ -577,5 +679,109 @@ mod tests {
     fn sans_run_vivant_la_sortie_affichee_est_celle_du_dernier_tour() {
         let ctx = ctx("logs");
         assert_eq!(live_output(&ctx), "", "registre sans run : la sortie du contexte (vide)");
+    }
+
+    #[test]
+    fn panneau_memoire_charge_filtre_ajoute_et_refuse_les_secrets() {
+        let ctx = ctx("memoire-integration");
+        let _ = std::fs::remove_dir_all(&ctx.workspace);
+        crate::memory::store(
+            &ctx.workspace,
+            ctx.runner.as_str(),
+            &ctx.agent,
+            "le port HTTP du pont est 3001",
+            &["réseau".into()],
+            "mcp",
+        )
+        .unwrap();
+
+        let mut st = state(&ctx);
+        let mut term = terminal();
+        term.draw(|frame| ui::draw(frame, &mut st)).unwrap();
+
+        // 1. `m` sur ligne vide bascule le panneau et charge depuis le disque.
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Char('m'))), None);
+        assert!(st.show_memory);
+        assert_eq!(st.memories.len(), 1);
+        assert_eq!(st.memories[0].text, "le port HTTP du pont est 3001");
+        assert!(ecran(&mut term).contains("le port HTTP du pont est 3001"));
+
+        // 2. `? <mots>` filtre les souvenirs.
+        taper(&mut st, &ctx, &mut term, "? inexistant");
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Enter)), None);
+        assert_eq!(st.memory_query.as_deref(), Some("inexistant"));
+        assert!(st.memories.is_empty());
+        assert!(notice(&st).contains("aucun souvenir correspondant"), "{}", notice(&st));
+
+        taper(&mut st, &ctx, &mut term, "? port");
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Enter)), None);
+        assert_eq!(st.memory_query.as_deref(), Some("port"));
+        assert_eq!(st.memories.len(), 1);
+        assert!(notice(&st).contains("1 résultat"), "{}", notice(&st));
+
+        // 3. `?` seul réinitialise le filtre et recharge tout.
+        taper(&mut st, &ctx, &mut term, "?");
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Enter)), None);
+        assert_eq!(st.memory_query, None);
+        assert_eq!(st.memories.len(), 1);
+
+        // 4. `+ <texte>` persiste dans le JSONL et rafraîchit la liste.
+        taper(&mut st, &ctx, &mut term, "+ compiler avec --all-features");
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Enter)), None);
+        assert_eq!(notice(&st), "souvenir enregistré");
+        assert_eq!(st.memories.len(), 2);
+        assert_eq!(st.memories[0].text, "compiler avec --all-features");
+        let on_disk = crate::memory::read(&ctx.workspace, ctx.runner.as_str(), &ctx.agent);
+        assert_eq!(on_disk.len(), 2);
+        assert_eq!(on_disk[1].source, "tui");
+        // Aucun tour `ask` n'a été empilé pour `?` ni `+`.
+        assert_eq!(ctx.status_json()["queueLength"], json!(0));
+
+        // 5. `+ <secret>` refuse avec une notice d'erreur et n'écrit pas sur le disque.
+        let faux_jeton = format!("+ cle sk-abc{}", "123def456ghi789jkl");
+        taper(&mut st, &ctx, &mut term, &faux_jeton);
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Enter)), None);
+        assert_eq!(st.notice.as_ref().unwrap().level, Level::Error);
+        assert!(notice(&st).contains("SECRET"), "{}", notice(&st));
+        let on_disk_after = crate::memory::read(&ctx.workspace, ctx.runner.as_str(), &ctx.agent);
+        assert_eq!(on_disk_after.len(), 2);
+
+        // 6. Une écriture externe est détectée par `sync()` quand l'empreinte change.
+        crate::memory::store(
+            &ctx.workspace,
+            ctx.runner.as_str(),
+            &ctx.agent,
+            "ajout externe mcp",
+            &[],
+            "mcp",
+        )
+        .unwrap();
+        st.timers = state::Timers::new(Instant::now());
+        sync(&ctx, &mut st, None);
+        assert_eq!(st.memories.len(), 3);
+        assert_eq!(st.memories[0].text, "ajout externe mcp");
+
+        // 7. Saisie normale part en `ask` même si le panneau mémoire est ouvert.
+        taper(&mut st, &ctx, &mut term, "bonjour agent");
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Enter)), None);
+        assert_eq!(ctx.status_json()["queueLength"], json!(1));
+
+        // 8. `m` referme le panneau mémoire.
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Char('m'))), None);
+        assert!(!st.show_memory);
+
+        let _ = std::fs::remove_dir_all(&ctx.workspace);
+    }
+
+    #[test]
+    fn ouvrir_panneau_memoire_sans_fichier_ne_panique_pas() {
+        let ctx = ctx("memoire-absente");
+        let _ = std::fs::remove_dir_all(&ctx.workspace);
+        let mut st = state(&ctx);
+        let mut term = terminal();
+        assert_eq!(iteration(&mut st, &ctx, &mut term, touche(KeyCode::Char('m'))), None);
+        assert!(st.show_memory);
+        assert!(st.memories.is_empty());
+        assert!(ecran(&mut term).contains("mémoire (0)"));
     }
 }

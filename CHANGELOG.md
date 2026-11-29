@@ -7,6 +7,14 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+### Ajouté
+
+- Panneau mémoire dans la TUI (`src/tui/` : raccourci `m` sur ligne vide, lecture et suivi d'empreinte sur disque, recherche `? <mots>` / réinitialisation `?`, ajout `+ <texte>` avec filtrage des secrets).
+
+### Tests
+
+- Tests TUI du panneau mémoire (`src/tui/{input,state,ui,mod}.rs`, dont `TestBackend`) et relecture sous `--no-default-features`.
+
 ## [0.3.1] - 2026-11-29
 
 ### Ajouté

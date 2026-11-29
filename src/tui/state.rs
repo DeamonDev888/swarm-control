@@ -13,6 +13,7 @@
 //! [`Ctx`]: crate::residents::Ctx
 
 use crate::history::Entry;
+use crate::memory::{Hit, Memory};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
@@ -22,6 +23,8 @@ pub const STATUS_EVERY: Duration = Duration::from_millis(200);
 pub const PEERS_EVERY: Duration = Duration::from_secs(5);
 /// Tours demandés au journal à chaque relecture.
 pub const HISTORY_LIMIT: usize = 120;
+/// Nombre maximal de résultats affichés lors d'une recherche en mémoire.
+pub const MEMORY_LIMIT: usize = 20;
 /// Tours gardés en mémoire au-delà desquels les plus anciens sont oubliés.
 const MAX_ENTRIES: usize = 120;
 /// Budget de caractères de la conversation (une réponse démesurée ne mange pas la RAM).
@@ -262,12 +265,42 @@ fn trim(mut entries: Vec<Entry>) -> Vec<Entry> {
 /// vide dans le panneau, pas des méga-octets à chaque image.
 const OUTPUT_TAIL: usize = 16 * 1024;
 
+/// Entrée affichée dans le panneau mémoire (issue de `memory::read` ou `memory::search`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MemoryEntry {
+    pub id: String,
+    pub ts: u64,
+    pub text: String,
+    pub tags: Vec<String>,
+    /// Score de recherche (`None` lors d'un affichage complet).
+    pub score: Option<f64>,
+}
+
+impl From<Memory> for MemoryEntry {
+    fn from(m: Memory) -> Self {
+        MemoryEntry { id: m.id, ts: m.ts, text: m.text, tags: m.tags, score: None }
+    }
+}
+
+impl From<Hit> for MemoryEntry {
+    fn from(hit: Hit) -> Self {
+        MemoryEntry {
+            id: hit.memory.id,
+            ts: hit.memory.ts,
+            text: hit.memory.text,
+            tags: hit.memory.tags,
+            score: Some(hit.score),
+        }
+    }
+}
+
 /// Tout l'état de la TUI.
 #[derive(Clone, Debug)]
 pub struct State {
     pub info: super::info::Identity,
     pub debug: bool,
     pub show_logs: bool,
+    pub show_memory: bool,
     pub input: String,
     pub notice: Option<Notice>,
     pub status: Status,
@@ -277,6 +310,12 @@ pub struct State {
     /// Modèle de l'agent, relu par le fil des sondes (`agents::list`).
     pub model: Option<String>,
     pub logs: String,
+    /// Souvenirs affichés dans le panneau mémoire (les plus récents ou les mieux classés en tête).
+    pub memories: Vec<MemoryEntry>,
+    /// Requête de recherche active dans le panneau mémoire (`None` = liste complète).
+    pub memory_query: Option<String>,
+    /// `(taille, mtime)` du fichier mémoire lors de la dernière relecture ; `None` = jamais lu.
+    pub memory_fingerprint: Option<(u64, u64)>,
     /// `(taille, mtime)` du journal lors de la dernière relecture ; `None` = jamais lu.
     pub fingerprint: Option<(u64, u64)>,
     pub timers: Timers,
@@ -288,6 +327,7 @@ impl State {
             info,
             debug,
             show_logs: debug,
+            show_memory: false,
             input: String::new(),
             notice: None,
             status: Status::default(),
@@ -295,6 +335,9 @@ impl State {
             peers: Vec::new(),
             model: None,
             logs: String::new(),
+            memories: Vec::new(),
+            memory_query: None,
+            memory_fingerprint: None,
             fingerprint: None,
             timers: Timers::new(now),
         }
@@ -348,6 +391,28 @@ impl State {
             "panneau logs masqué"
         };
         self.say(Level::Info, text);
+    }
+
+    pub fn toggle_memory(&mut self) {
+        self.show_memory = !self.show_memory;
+        let text = if self.show_memory {
+            "panneau mémoire affiché (m pour le masquer)"
+        } else {
+            "panneau mémoire masqué"
+        };
+        self.say(Level::Info, text);
+    }
+
+    /// Remplace la liste des souvenirs (affichage complet, plus récents en tête) et efface le filtre.
+    pub fn apply_memory(&mut self, entries: Vec<Memory>) {
+        self.memory_query = None;
+        self.memories = entries.into_iter().rev().map(MemoryEntry::from).collect();
+    }
+
+    /// Met à jour les résultats d'une recherche en mémoire avec la requête active.
+    pub fn apply_memory_search(&mut self, query: impl Into<String>, hits: Vec<Hit>) {
+        self.memory_query = Some(query.into());
+        self.memories = hits.into_iter().map(MemoryEntry::from).collect();
     }
 
     pub fn apply_status(&mut self, doc: &Value) {
@@ -643,5 +708,53 @@ mod tests {
         let trimmed = trim(entries);
         assert_eq!(trimmed.len(), MAX_ENTRIES);
         assert_eq!(trimmed.last().unwrap().ts, MAX_ENTRIES as u64 + 4);
+    }
+
+    #[test]
+    fn l_etat_memoire_bascule_filtre_et_rafraichit() {
+        let mut st = state();
+        assert!(!st.show_memory);
+        st.toggle_memory();
+        assert!(st.show_memory);
+        assert!(st.notice.as_ref().unwrap().text.contains("affiché"));
+
+        let m1 = Memory {
+            id: "1".into(),
+            ts: 100,
+            text: "premier souvenir".into(),
+            tags: vec!["a".into()],
+            source: "tui".into(),
+        };
+        let m2 = Memory {
+            id: "2".into(),
+            ts: 200,
+            text: "second souvenir".into(),
+            tags: vec![],
+            source: "mcp".into(),
+        };
+        st.apply_memory(vec![m1.clone(), m2.clone()]);
+        assert_eq!(st.memory_query, None);
+        assert_eq!(st.memories.len(), 2);
+        // Plus récent en tête.
+        assert_eq!(st.memories[0].id, "2");
+        assert_eq!(st.memories[0].score, None);
+
+        st.apply_memory_search(
+            "premier",
+            vec![Hit { memory: m1, score: 2.0, runner: "claude".into(), agent: "alice".into() }],
+        );
+        assert_eq!(st.memory_query.as_deref(), Some("premier"));
+        assert_eq!(st.memories.len(), 1);
+        assert_eq!(st.memories[0].id, "1");
+        assert_eq!(st.memories[0].score, Some(2.0));
+
+        // Revenir à la liste complète efface le filtre.
+        st.apply_memory(vec![m2]);
+        assert_eq!(st.memory_query, None);
+        assert_eq!(st.memories.len(), 1);
+
+        st.toggle_memory();
+        assert!(!st.show_memory);
+        assert!(st.notice.as_ref().unwrap().text.contains("masqué"));
     }
 }

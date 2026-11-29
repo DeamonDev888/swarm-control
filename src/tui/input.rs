@@ -1,6 +1,6 @@
 //! Traduction des évènements du terminal en actions de la TUI.
 //!
-//! Règle des raccourcis : les lettres nues (`r`, `s`, `d`, `q`) n'agissent que **ligne de
+//! Règle des raccourcis : les lettres nues (`r`, `s`, `d`, `m`, `q`) n'agissent que **ligne de
 //! saisie vide** ; dès qu'un caractère est présent, tout est du texte. Pour taper un message
 //! qui commence par une de ces minuscules, on commence par une espace (retirée à l'envoi).
 //! `Ctrl-C` quitte toujours.
@@ -21,6 +21,7 @@ pub enum Action {
     Top,
     Bottom,
     Logs,
+    Memory,
     Reset,
     Stop,
 }
@@ -61,6 +62,7 @@ pub fn key_action(key: KeyEvent, input_empty: bool) -> Action {
                     'r' => return Action::Reset,
                     's' => return Action::Stop,
                     'd' => return Action::Logs,
+                    'm' => return Action::Memory,
                     _ => {}
                 }
             }
@@ -92,10 +94,15 @@ mod tests {
         assert_eq!(key_action(key(KeyCode::Char('r')), true), Action::Reset);
         assert_eq!(key_action(key(KeyCode::Char('s')), true), Action::Stop);
         assert_eq!(key_action(key(KeyCode::Char('d')), true), Action::Logs);
+        assert_eq!(key_action(key(KeyCode::Char('m')), true), Action::Memory);
         assert_eq!(key_action(key(KeyCode::Char('q')), true), Action::Quit);
-        // Une majuscule reste du texte : « Regarde » ne déclenche pas `r`.
+        // Une majuscule reste du texte : « Regarde » ou « Mémoire » ne déclenchent rien.
         let shift = KeyEvent::new(KeyCode::Char('R'), KeyModifiers::SHIFT);
         assert_eq!(key_action(shift, true), Action::Char('R'));
+        let shift_m = KeyEvent::new(KeyCode::Char('M'), KeyModifiers::SHIFT);
+        assert_eq!(key_action(shift_m, true), Action::Char('M'));
+        // Sur une ligne pleine, `m` est un caractère normal.
+        assert_eq!(key_action(key(KeyCode::Char('m')), false), Action::Char('m'));
     }
 
     #[test]

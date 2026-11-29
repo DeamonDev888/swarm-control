@@ -1,11 +1,11 @@
-//! Rendu de la TUI : en-tête, pairs, conversation, file, logs, saisie.
+//! Rendu de la TUI : en-tête, pairs, conversation, mémoire, file, logs, saisie.
 //!
 //! Le rendu ne lit que l'état ([`State`]) et ne fait aucune entrée/sortie : c'est `mod` qui
 //! rafraîchit, `input` qui traduit les touches. Seule exception assumée : le rendu fixe la borne
 //! de défilement, car lui seul connaît la largeur des lignes et la hauteur de la vue.
 
 use super::info::{age_label, duration_label, short_session};
-use super::state::{Level, PeerRow, State, Status, wrap};
+use super::state::{Level, MemoryEntry, PeerRow, State, Status, wrap};
 use crate::history::Entry;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};
@@ -32,19 +32,30 @@ pub fn draw(frame: &mut Frame, st: &mut State) {
         frame.render_widget(Paragraph::new(Line::styled(hint, Style::new().fg(BAD))), area);
         return;
     }
-    // Les logs prennent au plus la moitié de la place restante : la conversation et la saisie
-    // gardent toujours leur hauteur, même sur un terminal court.
-    let logs = if st.show_logs { ((area.height - fixed) / 2).clamp(0, 12) } else { 0 };
+    // Mémoire et logs se partagent l'espace disponible sans jamais écraser conversation ni saisie.
+    let avail = area.height.saturating_sub(fixed + 3);
+    let (memory_h, logs_h) = match (st.show_memory, st.show_logs) {
+        (true, true) => {
+            let mem = (avail / 2).clamp(3, 10).min(avail);
+            let log = avail.saturating_sub(mem).min(12);
+            (mem, log)
+        }
+        (true, false) => (((area.height - fixed) / 2).clamp(3, 10).min(avail), 0),
+        (false, true) => (0, ((area.height - fixed) / 2).clamp(0, 12).min(avail)),
+        (false, false) => (0, 0),
+    };
     let layout = Layout::vertical([
         Constraint::Length(banner),
         Constraint::Length(5),
-        Constraint::Min(4),
+        Constraint::Min(3),
+        Constraint::Length(memory_h),
         Constraint::Length(5),
-        Constraint::Length(logs),
+        Constraint::Length(logs_h),
         Constraint::Length(1),
         Constraint::Length(3),
     ]);
-    let [banner_a, header_a, main_a, queue_a, logs_a, notice_a, input_a] = layout.areas(area);
+    let [banner_a, header_a, main_a, memory_a, queue_a, logs_a, notice_a, input_a] =
+        layout.areas(area);
     if st.debug {
         banner_line(frame, banner_a, st);
     }
@@ -58,8 +69,11 @@ pub fn draw(frame: &mut Frame, st: &mut State) {
     } else {
         conversation(frame, main_a, st);
     }
+    if st.show_memory && memory_a.height > 0 {
+        memory_panel(frame, memory_a, st);
+    }
     turn_panel(frame, queue_a, st);
-    if st.show_logs {
+    if st.show_logs && logs_a.height > 0 {
         logs_panel(frame, logs_a, st);
     }
     notice_line(frame, notice_a, st);
@@ -322,6 +336,51 @@ fn age_of(at: Option<u64>, now: u64) -> String {
     at.map(|at| age_label(now, at)).unwrap_or_else(|| "—".to_string())
 }
 
+fn memory_panel(frame: &mut Frame, area: Rect, st: &State) {
+    let title = match &st.memory_query {
+        Some(query) => format!("mémoire ({}) · filtre « {query} »", st.memories.len()),
+        None => format!("mémoire ({})", st.memories.len()),
+    };
+    let hint = Line::styled(
+        " m fermer · ? <mots> rechercher · ? tout · + <texte> ajouter ",
+        Style::new().fg(DIM),
+    );
+    let block = panel(&title).title_bottom(hint);
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    if inner.height == 0 || inner.width == 0 {
+        return;
+    }
+    if st.memories.is_empty() {
+        let empty = if st.memory_query.is_some() {
+            "aucun souvenir correspondant"
+        } else {
+            "aucun souvenir enregistré (+ <texte> pour mémoriser)"
+        };
+        frame.render_widget(Paragraph::new(Line::styled(empty, Style::new().fg(DIM))), inner);
+        return;
+    }
+    let now = crate::store::now_ms();
+    let lines: Vec<Line> =
+        st.memories.iter().take(inner.height as usize).map(|m| memory_line(m, now)).collect();
+    frame.render_widget(Paragraph::new(lines), inner);
+}
+
+fn memory_line(entry: &MemoryEntry, now: u64) -> Line<'static> {
+    let mut spans = vec![
+        Span::styled("• ", Style::new().fg(ACCENT)),
+        Span::styled(entry.text.replace(['\r', '\n'], " "), Style::new().fg(Color::White)),
+    ];
+    if !entry.tags.is_empty() {
+        spans.push(Span::styled(format!("  [{}]", entry.tags.join(", ")), Style::new().fg(WARN)));
+    }
+    spans.push(dim(format!("  {}", age_label(now, entry.ts))));
+    if let Some(score) = entry.score {
+        spans.push(dim(format!(" · {score:.2}")));
+    }
+    Line::from(spans)
+}
+
 fn logs_panel(frame: &mut Frame, area: Rect, st: &State) {
     let block = panel("logs · sortie brute du dernier tour (d)");
     let inner = block.inner(area);
@@ -353,7 +412,7 @@ fn notice_line(frame: &mut Frame, area: Rect, st: &State) {
             Line::styled(format!(" {}", notice.text), Style::new().fg(level_color(notice.level)))
         }
         None => Line::styled(
-            " Entrée envoie · r reset session · s stop du tour · d logs · q quitter",
+            " Entrée envoie · r reset session · s stop du tour · d logs · m mémoire · q quitter",
             Style::new().fg(DIM),
         ),
     };
@@ -481,5 +540,72 @@ mod tests {
         // Écran minuscule : un message, pas de panique.
         let mut small = Terminal::new(TestBackend::new(20, 8)).unwrap();
         small.draw(|frame| draw(frame, &mut st)).unwrap();
+    }
+
+    #[test]
+    fn le_panneau_memoire_rend_les_souvenirs_le_filtre_et_l_aide() {
+        use crate::memory::{Hit, Memory};
+        use crate::tui::info::Identity;
+        use crate::tui::state::State;
+        use std::time::Instant;
+
+        let info = Identity {
+            agent: "alice".into(),
+            runner: "claude".into(),
+            instance: "swarm-control-1".into(),
+            workspace: "ws".into(),
+            bridge: None,
+        };
+        let mut st = State::new(info, false, Instant::now());
+        // Ligne d'aide initiale mentionne `m mémoire`.
+        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        terminal.draw(|frame| draw(frame, &mut st)).unwrap();
+        let initial = terminal.backend().to_string();
+        assert!(initial.contains("m mémoire"), "raccourci m absent de l'aide\n{initial}");
+
+        // Panneau mémoire ouvert, vide.
+        st.toggle_memory();
+        st.notice = None;
+        terminal.draw(|frame| draw(frame, &mut st)).unwrap();
+        let vide = terminal.backend().to_string();
+        assert!(vide.contains("mémoire (0)"), "{vide}");
+        assert!(vide.contains("aucun souvenir enregistré"), "{vide}");
+        assert!(vide.contains("m fermer"), "{vide}");
+        assert!(vide.contains("? <mots> rechercher"), "{vide}");
+        assert!(vide.contains("+ <texte> ajouter"), "{vide}");
+
+        // Souvenirs affichés avec tags, âge et score de recherche + filtre actif.
+        let now = crate::store::now_ms();
+        st.apply_memory_search(
+            "port",
+            vec![Hit {
+                memory: Memory {
+                    id: "1a-0001".into(),
+                    ts: now.saturating_sub(120_000),
+                    text: "le port MCP est 23090".into(),
+                    tags: vec!["réseau".into(), "mcp".into()],
+                    source: "tui".into(),
+                },
+                score: 2.95,
+                runner: "claude".into(),
+                agent: "alice".into(),
+            }],
+        );
+        terminal.draw(|frame| draw(frame, &mut st)).unwrap();
+        let rendu = terminal.backend().to_string();
+        assert!(rendu.contains("mémoire (1) · filtre « port »"), "{rendu}");
+        assert!(rendu.contains("le port MCP est 23090"), "{rendu}");
+        assert!(rendu.contains("[réseau, mcp]"), "{rendu}");
+        assert!(rendu.contains("il y a 2 min"), "{rendu}");
+        assert!(rendu.contains("2.95"), "{rendu}");
+
+        // Sur petit terminal 40x20 : conversation, mémoire et saisie restent rendues sans panique.
+        let mut compact = Terminal::new(TestBackend::new(40, 20)).unwrap();
+        compact.draw(|frame| draw(frame, &mut st)).unwrap();
+        let ecran_compact = compact.backend().to_string();
+        assert!(ecran_compact.contains("mémoire"), "{ecran_compact}");
+        assert!(ecran_compact.contains("conversation"), "{ecran_compact}");
+        assert!(ecran_compact.contains("message"), "{ecran_compact}");
+        assert!(!ecran_compact.contains("terminal trop petit"), "{ecran_compact}");
     }
 }

@@ -158,7 +158,8 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 - [x] **`src/cli/memory.rs` n'est pas compilé** : `mod memory;` absent de `src/cli/mod.rs`, donc
       `memory search|add|forget` n'existe pas dans le binaire. Déclarer le module, la commande
       (`args.rs`), l'aide (`help.rs`) et les tests CLI.
-- [ ] Panneau mémoire dans la TUI (lecture, recherche, ajout) — absent de `src/tui/`.
+- [x] Panneau mémoire dans la TUI (lecture, recherche `?`, ajout `+`, raccourci `m`, refus des
+      secrets ; `src/tui/{input,state,mod,ui}.rs`, tests `TestBackend`, 2026-11-29).
 - [x] README : `memory_store` / `memory_search` / `memory_forget`, portée `swarm`, filtre des
       jetons, différence avec la session (`--resume`).
 - [x] Test e2e : un tour écrit un souvenir via `memory_store` MCP, le tour suivant (après

@@ -38,9 +38,9 @@ mod tests;
 pub use entry::Memory;
 pub use path::path;
 pub use score::{Hit, Scope, search};
-/// Tous les souvenirs d'un agent, dans l'ordre du fichier : pour le panneau mémoire de la
-/// TUI (PLAN §4.6) ; aucune interface ne l'affiche encore.
-#[allow(dead_code, unused_imports)]
+/// Tous les souvenirs d'un agent, dans l'ordre du fichier : utilisé par le panneau mémoire de
+/// la TUI (PLAN §4.6).
+#[cfg_attr(not(feature = "tui"), allow(dead_code, unused_imports))]
 pub use store::read;
 pub use store::{forget, store};
 

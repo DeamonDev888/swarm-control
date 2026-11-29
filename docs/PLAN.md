@@ -152,9 +152,9 @@ résident, `schedule` par défaut posé et estampillé à la création sur `x` (
 
 ### 4.6 Mémoire native des agents *(remplace `overmind-mcp`)*
 
-**État** : partiel — outils MCP, stockage JSONL, score, compaction, filtrage des jetons, portée
-`swarm` et injection MCP faits et testés ; `src/cli/memory.rs` n'est pas déclaré dans `cli/mod.rs`
-(donc absent du binaire) et la TUI n'a pas de panneau mémoire.
+**État** : **fait** — outils MCP, stockage JSONL, score, compaction, filtrage des jetons, portée
+`swarm`, injection MCP, sous-commande `memory` (`src/cli/memory.rs`) et panneau mémoire de la TUI
+(`src/tui/`, raccourci `m`, `?` / `+`) faits et testés.
 
 - Outils MCP du résident **`memory_store {text, tags?}`**, **`memory_search {query, limit?}`**,
   **`memory_forget {id}`** — mêmes noms que ceux qu'appellent les personas existantes, qui
