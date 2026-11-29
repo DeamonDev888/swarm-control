@@ -11,11 +11,13 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-Sur `main` : `cargo test --all-features` → **576 tests de la bibliothèque + 82 e2e, 0 échec**
-(2 `#[ignore]` : vraie compilation, lente). `fmt`, `clippy -D warnings` (avec et sans la TUI),
+Sur `main` (048f015) : `cargo test --all-features` → **580 tests de la bibliothèque + 84 e2e, 0
+échec** (aucun test `#[ignore]` ; 2 doc-tests ignorés). `fmt`, `clippy -D warnings` (avec et sans la TUI),
 `cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
-relus (§2). Restent : `tests/e2e/tools_merge.rs` et `publish_guard.rs` vides, le profil Hermes
-témoin, la relecture item par item des 🟡, l'essentiel de §3 et §6.
+relus (§2). La création d'un agent est aussi validée à la main de bout en bout (compilation réelle
+de l'exécutable comprise) : voir `TODO.md` §0. Restent : `tests/e2e/tools_merge.rs` et
+`publish_guard.rs` vides, le profil Hermes témoin, un test automatisé de vraie compilation, un
+tour Claude réel (jeton requis), la relecture item par item des 🟡, l'essentiel de §3 et §6.
 
 ## Règles
 

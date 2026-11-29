@@ -1,6 +1,6 @@
 # TODO — swarm-control
 
-*État vérifié le 2026-11-28 sur le commit de la 0.2.0. Mêmes numéros de section que
+*État vérifié le 2026-11-28 sur `main` (après la 0.2.1 et les corrections non publiées). Mêmes numéros de section que
 [PLAN.md](PLAN.md). Légende : `[x]` fait et vérifié ; `[ ]` reste à faire.*
 
 ## 0. Vérification
@@ -9,9 +9,10 @@
 |---|---|
 | `cargo fmt --check` | ✅ |
 | `cargo clippy --all-targets --all-features -- -D warnings` | ✅ |
-| `cargo test --all-features` | ✅ 558 tests de lib + 81 e2e, 0 échec (3 `#[ignore]` : vraie compilation) |
+| `cargo test --all-features` | ✅ 580 tests de lib + 84 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
 | `cargo deny check` | ✅ (`paste` ignoré, RUSTSEC-2024-0436) |
 | `cargo build --release --no-default-features` | ✅ |
+| CI (`main`, 3 systèmes + Rust 1.85) | ✅ |
 
 **La 0.2.0 livre** : modèles et classes (§4.1), mémoire native, essaim (archétypes, `verify`),
 dialectes du pont, tâches planifiées, compilation native, retrait d'OverMind (K9), refus des
@@ -19,11 +20,30 @@ binaires renommés. **Elle ne livre pas** (restent ouverts ci-dessous) : le regr
 11 → 7 (§4.7), le runner générique JSON (§4.5), le panneau mémoire de la TUI, le branchement du
 garde-fou de publication x/google, la migration Discord du serveur (§6).
 
+**Constat du 2026-11-28 : l'instance expose toujours 11 outils** (liste figée dans
+`tests/golden/tools-instance.json`). **Aucune des 10 cases de §4.7 n'est faite** ; le regroupement
+11 → 7 est reporté à la 0.3.0, avec ses alias et l'adaptation de MCP Control.
+
+**Livré depuis la 0.2.1, non publié** (CHANGELOG « Unreleased », `main` 048f015) : modèle Claude par
+défaut `claude-sonnet-5-5` ; `.env` du workspace relu à chaud par `create_agent`,
+`update_agent_config` et chaque tour ; tours `run_agent` / `run_agents_parallel` journalisés ;
+colonne `CLASSE` de `swarm-control agents` ; `peek_runner` refuse un nom invalide ; fichiers
+témoins de la 0.1.2 relus par les tests.
+
+**Création d'un agent, validée de bout en bout le 2026-11-28** (binaire release, workspace isolé,
+faux runner) : `create_agent` (modèle `discord` et agent libre avec classe), `list_agents`,
+`get_agent_configs` (jeton masqué), `run_agent` (reprise de session, archétype, arrière-plan),
+résident (`ask`, `status`, mémoire, `history`, arrêt), CLI (`agents`, `history`, `status`, `runs`,
+`doctor`), compilation réelle de `discord.exe` (1 min 44), refus de `--agent` et d'une copie
+renommée (code 2), pont HTTP (`/health`, `/send`, `/status`, `/reset`). **Non vérifié : un vrai
+tour Claude avec un vrai jeton.**
+
 ## 2. État vérifié
 
-Résumé (détail : PLAN §2) : **§4.1-4.3 faits** ; **§4.4 et §4.6 partiels** ; **§4.8 partiel** ;
-**§4.5 et §4.7 absents** ; §5 à moitié ; §6 rien. 526 tests unitaires et 79 e2e verts localement ;
-la CI n'est pas revérifiée.
+Résumé (détail : PLAN §2) : **§4.1-4.3 faits** ; **§4.4 et §4.6 partiels** (tâches planifiées sans
+test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé de vraie compilation) ;
+**§4.5 (runner générique) et §4.7 (outils 11 → 7) : rien de fait** ; §5 en cours ; §6 rien.
+580 tests de lib et 84 e2e verts, CI verte sur `main`.
 
 ## 4.1 Modèles d'agents
 
@@ -135,6 +155,8 @@ la CI n'est pas revérifiée.
 
 ## 4.7 Outils MCP de l'instance : de 11 à 7
 
+*État 2026-11-28 : 11 outils exposés, aucun regroupement commencé, `tests/e2e/tools_merge.rs` vide. Reporté à la 0.3.0.*
+
 - [x] Question tranchée : `agent_control kill` atteint le tour du résident **dans le même
       process** ; depuis une autre instance il ne tue que le CLI (pas la file) ; un run fini gardé
       1 h n'est plus « en cours » et n'a pas de repli disque. À corriger avant de fusionner les
@@ -195,7 +217,8 @@ la CI n'est pas revérifiée.
       refusé, refus de `--agent`, définition du workspace prioritaire, `.env` modifié relu,
       `rebuildNeeded`, erreur sans `cargo` (faux PATH).
 - [ ] Un test de **vraie compilation**, marqué `#[ignore]` (lent, réseau), lancé en CI une fois par
-      release.
+      release. (Validée à la main le 2026-11-28 : `discord.exe` compilé en 1 min 44, lancé, pont
+      HTTP servi ; aucun test automatisé n'existe encore.)
 - [x] Retirer l'alias `agent_name` de `cli/exe.rs` quand `cli/mod.rs` est commité (ce commit ne le
       peut pas).
 
@@ -232,18 +255,24 @@ la CI n'est pas revérifiée.
 
 ## 5. Tests
 
-- [x] Suite verte : 526 unitaires + 79 e2e (Windows, 2026-11-27).
+- [x] Suite verte : 580 unitaires + 84 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
 - [x] Références golden générées et lues (`tests/golden/`) ; `tests/e2e/contracts.rs` vert.
 - [x] Modules longtemps sans test : `binaries/` (33), `store/` (11), `state/` (6), `routing/` (11),
       `instance/claim.rs` (8), `process/` (alive, readers, wait), `registry/`, `owners/`, TUI
       (`TestBackend`).
-- [ ] `tests/e2e/compiled.rs`, `tests/e2e/tools_merge.rs`, `tests/e2e/publish_guard.rs` : vides
-      (3 lignes de commentaire) ; les remplir avec §4.7, §4.8 et le garde-fou de publication.
+- [ ] `tests/e2e/tools_merge.rs` et `tests/e2e/publish_guard.rs` : vides (commentaire seul) ; les
+      remplir avec §4.7 et le garde-fou de publication. (`compiled.rs` a 2 tests : crate généré,
+      erreur de `build` sans crate.)
+- [x] Création d'un agent validée à la main de bout en bout (voir §0) ; tours d'instance
+      journalisés, `.env` relu à chaud, classe dans `agents` : tests unitaires et e2e ajoutés.
+- [ ] Automatiser ce smoke (création → tour → résident → compilation → pont HTTP) dans
+      `scripts/smoke.sh`, avec le faux runner du harnais, lancé avant chaque release.
+- [ ] Profil Hermes témoin (`tests/fixtures/0.1.2/hermes-home/`) : aucun test ne le relit.
 - [x] `docs/TODO-TESTS.md` §2 : fichiers témoins `tests/fixtures/0.1.2/` relus par les tests
       (`src/temoins.rs`), `owners/` et `history/*.jsonl` ajoutés ; reste le profil Hermes.
 - [ ] `docs/TODO-TESTS.md` §3 : tests fonctionnels listés (sessions, résidents, pont, CLI, TUI,
       sécurité).
-- [x] CI : `cargo clippy -- -D warnings` (clippy et deny verts au 2026-11-28) (19 avertissements de code mort aujourd'hui) et
+- [x] CI : `cargo clippy -- -D warnings` (clippy et deny verts au 2026-11-28) et
       `cargo deny check`.
 - [x] Réactualiser l'en-tête de `docs/TODO-TESTS.md` : il annonce encore que « l'arbre ne compile
       pas » alors que la suite est verte ; le reste du plan de tests reste valable.
