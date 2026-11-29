@@ -158,10 +158,13 @@ jobs:
       - uses: taiki-e/install-action@98b24ef8830c90613ec3b57343df3abde2b66e56 # cargo-llvm-cov
         with:
           tool: cargo-llvm-cov
-      # `cargo llvm-cov` lance `cargo test --tests` : l'exemple `fake_cli` (faux runner des tests e2e)
-      # n'est pas construit par `--tests`. Il doit exister dans le dossier cible de llvm-cov.
+      # `cargo llvm-cov` lance `cargo test --tests` dans son propre dossier cible, nettoyé : l'exemple
+      # `fake_cli` (faux runner des tests e2e) n'y existe pas. On le construit à part et on donne son
+      # chemin aux tests par `SWARM_FAKE_CLI`.
       - name: Faux runner des tests e2e (fake_cli)
-        run: cargo build --example fake_cli --all-features --locked --target-dir target/llvm-cov-target
+        run: |
+          cargo build --example fake_cli --all-features --locked
+          echo "SWARM_FAKE_CLI=$PWD/target/debug/examples/fake_cli" >> "$GITHUB_ENV"
       - name: Couverture (cargo-llvm-cov)
         run: |
           set -euo pipefail

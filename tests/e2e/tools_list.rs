@@ -3,7 +3,7 @@ use crate::rpc::rpc;
 use serde_json::json;
 
 #[test]
-fn exposes_the_eleven_tools() {
+fn exposes_the_seven_tools() {
     let h = start(&[]);
     let resp = rpc(&h, "tools/list", None, json!({}));
     let mut names: Vec<String> = resp["result"]["tools"]

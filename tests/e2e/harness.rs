@@ -37,7 +37,14 @@ impl Drop for Harness {
     }
 }
 
+/// Le faux runner : `SWARM_FAKE_CLI` (chemin explicite, pour la couverture de code où
+/// `cargo llvm-cov` nettoie son dossier cible et ne construit pas les exemples), sinon
+/// `examples/fake_cli` à côté du binaire de test.
 pub fn fake_cli() -> PathBuf {
+    if let Some(explicit) = std::env::var_os("SWARM_FAKE_CLI").map(PathBuf::from) {
+        assert!(explicit.exists(), "SWARM_FAKE_CLI absent : {}", explicit.display());
+        return explicit;
+    }
     let exe = PathBuf::from(env!("CARGO_BIN_EXE_swarm-control"));
     let name = if cfg!(windows) { "fake_cli.exe" } else { "fake_cli" };
     let path = exe.parent().unwrap().join("examples").join(name);
