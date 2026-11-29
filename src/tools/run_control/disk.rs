@@ -317,12 +317,13 @@ mod tests {
             &ws.0,
             "claude",
             "bob",
-            json!({ "pid": 4242, "status": "done", "exitCode": 0, "ts": 5 }),
+            // PID impossible (au-delà de `pid_max`) : jamais vivant, quel que soit le runner.
+            json!({ "pid": 2_000_000_000u32, "status": "done", "exitCode": 0, "ts": 5 }),
         );
         let corps = from_disk(&args("status", Some("bob")), &ws.0).unwrap();
         assert_eq!(corps["source"], "disk");
         assert_eq!(corps["agentName"], "bob");
-        assert_eq!(corps["pid"], 4242);
+        assert_eq!(corps["pid"], 2_000_000_000u32);
         assert_eq!(corps["status"], "done");
         assert_eq!(corps["alive"], false, "un PID mort n'est pas vivant");
         assert_eq!(corps["sessionId"], "s-bob", "la session vient du fichier d'état");
