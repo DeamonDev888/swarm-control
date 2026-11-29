@@ -46,3 +46,62 @@ fn wait(child: &mut Child, timeout: Duration) -> Result<Option<ExitStatus>, Stri
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::run_with_timeout;
+    use std::path::Path;
+    use std::process::Command;
+    use std::time::{Duration, Instant};
+
+    fn shell_cmd(win_script: &str, unix_script: &str) -> Command {
+        if cfg!(windows) {
+            let mut cmd = crate::process::command(Path::new("cmd"));
+            cmd.args(["/C", win_script]);
+            cmd
+        } else {
+            let mut cmd = crate::process::command(Path::new("sh"));
+            cmd.args(["-c", unix_script]);
+            cmd
+        }
+    }
+
+    #[test]
+    fn capture_stdout_stderr_et_code_succes() {
+        let cmd = shell_cmd("echo salut && echo alerte 1>&2", "echo salut; echo alerte >&2");
+        let (ok, output) = run_with_timeout(cmd, Duration::from_secs(10)).unwrap();
+        assert!(ok);
+        assert!(output.contains("salut"), "{output}");
+        assert!(output.contains("alerte"), "{output}");
+    }
+
+    #[test]
+    fn code_non_nul_renvoie_false_avec_sortie() {
+        let cmd = shell_cmd("echo echec && exit /B 4", "echo echec; exit 4");
+        let (ok, output) = run_with_timeout(cmd, Duration::from_secs(10)).unwrap();
+        assert!(!ok);
+        assert!(output.contains("echec"), "{output}");
+    }
+
+    #[test]
+    fn binaire_inexistant_renvoie_erreur_lancement() {
+        let cmd = crate::process::command(Path::new("binaire-introuvable-swarm-exec-test"));
+        let err = run_with_timeout(cmd, Duration::from_secs(5)).unwrap_err();
+        assert!(err.starts_with("lancement impossible:"), "{err}");
+    }
+
+    #[test]
+    fn depassement_delai_tue_le_processus_et_renvoie_erreur() {
+        let cmd = if cfg!(windows) {
+            let mut c = crate::process::command(Path::new("powershell"));
+            c.args(["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 10"]);
+            c
+        } else {
+            shell_cmd("", "sleep 10")
+        };
+        let started = Instant::now();
+        let err = run_with_timeout(cmd, Duration::from_millis(200)).unwrap_err();
+        assert!(err.contains("délai dépassé (0s)"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(8), "l'arrêt a traîné");
+    }
+}

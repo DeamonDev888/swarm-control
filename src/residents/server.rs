@@ -49,3 +49,137 @@ fn env_listen() -> Result<Option<String>, String> {
         _ => Ok(None),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{bind, env_listen};
+    use crate::agents::Runner;
+    use crate::peers;
+    use crate::residents::ctx::Ctx;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+
+    struct TempWs(PathBuf);
+
+    impl TempWs {
+        fn new(tag: &str) -> Self {
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            let dir =
+                std::env::temp_dir().join(format!("swarm-ressrv-{tag}-{}-{n}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            TempWs(dir)
+        }
+    }
+
+    impl Drop for TempWs {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn ctx(ws: &TempWs, agent: &str) -> Arc<Ctx> {
+        Arc::new(Ctx::new(agent, Runner::Claude, ws.0.clone(), "inst-srv".into()))
+    }
+
+    #[test]
+    fn bind_sur_loopback_ephemere_enregistre_les_outils_du_resident() {
+        let ws = TempWs::new("tools");
+        let ctx = ctx(&ws, "alice");
+        let (bound, handle) = bind(&ctx, Some("127.0.0.1:0")).expect("écoute locale réussie");
+        let addr = bound.local_addr().unwrap();
+        assert!(addr.ip().is_loopback());
+        assert_ne!(addr.port(), 0);
+
+        let srv = std::thread::spawn(move || {
+            let _ = bound.serve();
+        });
+        let listed =
+            peers::list_tools(&format!("http://{addr}/mcp"), Duration::from_secs(5)).unwrap();
+        handle.shutdown();
+        let _ = srv.join();
+
+        let noms: Vec<&str> =
+            listed["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
+        for attendu in [
+            "ask",
+            "status",
+            "stop",
+            "history",
+            "session",
+            "logs",
+            "config",
+            "reload",
+            "memory_store",
+            "memory_search",
+            "memory_forget",
+        ] {
+            assert!(noms.contains(&attendu), "outil '{attendu}' absent de {noms:?}");
+        }
+    }
+
+    #[test]
+    fn bind_refuse_une_ecoute_exposee_sans_jeton() {
+        if crate::server::token().is_some() {
+            return;
+        }
+        let ws = TempWs::new("expose");
+        let ctx = ctx(&ws, "bob");
+        let err = match bind(&ctx, Some("0.0.0.0:0")) {
+            Ok((_, h)) => {
+                h.shutdown();
+                if crate::server::token().is_some() {
+                    return;
+                }
+                panic!("l'écoute exposée sans jeton aurait dû être refusée");
+            }
+            Err(e) => e,
+        };
+        assert!(err.contains("refusée"), "{err}");
+    }
+
+    #[test]
+    fn bind_avec_adresse_invalide_nomme_l_agent() {
+        let ws = TempWs::new("invalide");
+        let ctx = ctx(&ws, "carol");
+        let err = match bind(&ctx, Some("127.0.0.1:pas-un-port")) {
+            Ok((_, h)) => {
+                h.shutdown();
+                panic!("l'adresse invalide aurait dû échouer");
+            }
+            Err(e) => e,
+        };
+        assert!(err.contains("écoute impossible") && err.contains("carol"), "{err}");
+    }
+
+    #[test]
+    fn env_listen_lit_swarm_agent_port_sans_echouer_quand_absente() {
+        match std::env::var("SWARM_AGENT_PORT") {
+            Ok(raw) if !raw.is_empty() => match raw.parse::<u16>() {
+                Ok(p) => assert_eq!(env_listen(), Ok(Some(format!("127.0.0.1:{p}")))),
+                Err(_) => assert!(env_listen().is_err()),
+            },
+            _ => assert_eq!(env_listen(), Ok(None)),
+        }
+    }
+
+    #[test]
+    fn bind_sans_adresse_ecoute_sur_loopback() {
+        if let Ok(raw) = std::env::var("SWARM_AGENT_PORT") {
+            if !raw.is_empty() && raw.parse::<u16>().is_err() {
+                return;
+            }
+        }
+        let ws = TempWs::new("default");
+        let ctx = ctx(&ws, "dana");
+        let (bound, handle) = bind(&ctx, None).expect("écoute par défaut réussie");
+        let addr = bound.local_addr().unwrap();
+        assert!(addr.ip().is_loopback(), "{addr}");
+        handle.shutdown();
+        drop(bound);
+    }
+}

@@ -82,3 +82,149 @@ fn credential_warnings(dir: &Path, provider: &str, name: &str) -> Vec<String> {
          cloneFrom:<profil qui a déjà ses clés>."
     )]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{check_clone_source, create, credential_warnings};
+    use crate::agents::lookup::hermes_profile_exists;
+    use crate::agents::{CreateArgs, Runner};
+    use crate::store::write_json_atomic;
+    use serde_json::json;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            let dir = std::env::temp_dir()
+                .join(format!("swarm-hermes-create-{tag}-{}-{n}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            TempDir(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn credential_warnings_detecte_absence_et_reconnait_auth_ou_env() {
+        let dir = TempDir::new("creds");
+
+        // Dossier vide : avertissement actionnable.
+        let warn = credential_warnings(&dir.0, "anthropic", "alice");
+        assert_eq!(warn.len(), 1);
+        assert!(warn[0].contains("anthropic"), "{}", warn[0]);
+        assert!(warn[0].contains("hermes -p alice auth add anthropic"), "{}", warn[0]);
+        assert!(warn[0].contains("cloneFrom"), "{}", warn[0]);
+
+        // Pool vide ou autre provider : toujours un avertissement.
+        write_json_atomic(
+            &dir.0.join("auth.json"),
+            &json!({
+                "credential_pool": {"anthropic": []},
+                "providers": {"openai-api": {"mode": "api_key"}},
+            }),
+        )
+        .unwrap();
+        assert_eq!(credential_warnings(&dir.0, "anthropic", "alice").len(), 1);
+
+        // Pool non vide pour le provider attendu : aucun avertissement.
+        write_json_atomic(
+            &dir.0.join("auth.json"),
+            &json!({"credential_pool": {"anthropic": [{"label": "p1"}]}}),
+        )
+        .unwrap();
+        assert!(credential_warnings(&dir.0, "anthropic", "alice").is_empty());
+
+        // Entrée `providers.<provider>` seule : aucun avertissement.
+        write_json_atomic(
+            &dir.0.join("auth.json"),
+            &json!({"providers": {"zai": {"mode": "api_key"}}}),
+        )
+        .unwrap();
+        assert!(credential_warnings(&dir.0, "zai", "alice").is_empty());
+
+        // `.env` commenté seul ne compte pas ; une entrée active valide le profil.
+        let _ = std::fs::remove_file(dir.0.join("auth.json"));
+        std::fs::write(dir.0.join(".env"), "# commentaire\n\n").unwrap();
+        assert_eq!(credential_warnings(&dir.0, "zai", "alice").len(), 1);
+        std::fs::write(dir.0.join(".env"), "# commentaire\nZAI_KEY=valeur\n").unwrap();
+        assert!(credential_warnings(&dir.0, "zai", "alice").is_empty());
+    }
+
+    #[test]
+    fn check_clone_source_valide_le_nom_et_l_existence() {
+        assert!(check_clone_source(None).is_ok());
+
+        for invalide in ["Hera", "_bot", "-bot", "../x", ""] {
+            let err = check_clone_source(Some(invalide)).unwrap_err();
+            assert!(err.starts_with("Nom de profil Hermes invalide"), "{invalide} : {err}");
+        }
+
+        let absent = format!("ut-hermes-absent-{}", std::process::id());
+        if !hermes_profile_exists(&absent) {
+            let err = check_clone_source(Some(&absent)).unwrap_err();
+            assert!(err.contains("cloneFrom") && err.contains(&absent), "{err}");
+            assert!(err.contains("n'existe pas"), "{err}");
+        }
+    }
+
+    #[test]
+    fn create_valide_nom_et_clone_from_avant_le_cli() {
+        let ws = TempDir::new("create");
+        let err_nom = create(
+            &ws.0,
+            &CreateArgs {
+                name: "Majuscule",
+                prompt: "p",
+                runner: Runner::Hermes,
+                model: None,
+                copy_env_from: None,
+                clone_from: None,
+            },
+        )
+        .err()
+        .expect("nom refusé");
+        assert!(err_nom.starts_with("Nom de profil Hermes invalide"), "{err_nom}");
+
+        let err_clone = create(
+            &ws.0,
+            &CreateArgs {
+                name: "valide",
+                prompt: "p",
+                runner: Runner::Hermes,
+                model: None,
+                copy_env_from: None,
+                clone_from: Some("_invalide"),
+            },
+        )
+        .err()
+        .expect("cloneFrom refusé");
+        assert!(err_clone.starts_with("Nom de profil Hermes invalide"), "{err_clone}");
+
+        if !crate::binaries::hermes_binary().is_file() {
+            let err_cli = create(
+                &ws.0,
+                &CreateArgs {
+                    name: "valide",
+                    prompt: "p",
+                    runner: Runner::Hermes,
+                    model: None,
+                    copy_env_from: None,
+                    clone_from: None,
+                },
+            )
+            .err()
+            .expect("sans CLI hermes, échec de lancement attendu");
+            assert!(err_cli.contains("hermes profile create a échoué:"), "{err_cli}");
+        }
+    }
+}

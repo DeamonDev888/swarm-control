@@ -15,6 +15,11 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 - Commentaire en double encodage dans `src/cli/args.rs` corrigé en UTF-8 propre.
 
+### Tests
+
+- 65 tests unitaires ajoutés dans les 15 modules jusque-là sans `#[cfg(test)]` (`tools/run_batch/{launch,routed}`, `tools/run_control/mod`, `tools/{schema,delete_agent}`, `registry/lifecycle`, `residents/{mod,host,server}`, `runners/antigravity/mod`, `runners/hermes/outcome`, `agents/update`, `agents/claude/create`, `agents/hermes/{create,exec}`).
+- `tests/e2e/compiled.rs` : 3 tests e2e couvrant `SWARM_AGENT_PATH` et `swarm-control build --path`.
+
 ## [0.3.0] - 2026-11-28
 
 Version à **rupture** : les 7 outils MCP remplacent les 11 (voir « Modifié »). Un client MCP

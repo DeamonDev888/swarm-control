@@ -53,3 +53,76 @@ use std::sync::Arc;
 pub fn ctx_of(agent: &str, runner: Runner) -> Option<Arc<Ctx>> {
     table::find(agent, Some(runner)).first().map(|host| Arc::clone(host.ctx()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ctx::Ctx;
+    use super::host::AgentHost;
+    use super::{ctx_of, table};
+    use crate::agents::Runner;
+    use litemcp::prelude::ServerBuilder;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+
+    struct GardeHote {
+        runner: Runner,
+        agent: String,
+        ws: PathBuf,
+    }
+
+    impl GardeHote {
+        fn inserer(runner: Runner, tag: &str) -> (Self, Arc<Ctx>) {
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            let agent = format!("ut-res-{tag}-{}-{n}", std::process::id());
+            let ws =
+                std::env::temp_dir().join(format!("swarm-resmod-{tag}-{}-{n}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&ws);
+            let ctx = Arc::new(Ctx::new(&agent, runner, ws.clone(), "inst-test".into()));
+            let lie = ServerBuilder::new(&ctx.name(), "0.1.0").bind("127.0.0.1:0").unwrap();
+            let handle = lie.handle();
+            drop(lie);
+            let worker = std::thread::Builder::new().spawn(|| {}).unwrap();
+            table::insert(Arc::new(AgentHost::new(Arc::clone(&ctx), handle, worker)));
+            (GardeHote { runner, agent, ws }, ctx)
+        }
+    }
+
+    impl Drop for GardeHote {
+        fn drop(&mut self) {
+            if let Some(host) = table::remove(self.runner, &self.agent) {
+                host.shutdown();
+            }
+            let _ = std::fs::remove_dir_all(&self.ws);
+        }
+    }
+
+    #[test]
+    fn ctx_of_retourne_none_quand_l_agent_n_est_pas_heberge() {
+        let absent = format!("ut-absent-{}", std::process::id());
+        assert!(ctx_of(&absent, Runner::Claude).is_none());
+        assert!(ctx_of(&absent, Runner::Hermes).is_none());
+    }
+
+    #[test]
+    fn ctx_of_distingue_agent_et_runner_puis_disparait_au_retrait() {
+        let (garde_claude, ctx_claude) = GardeHote::inserer(Runner::Claude, "multi");
+        let (_garde_hermes, ctx_hermes) = GardeHote::inserer(Runner::Hermes, "autre");
+
+        let trouve_claude =
+            ctx_of(&garde_claude.agent, Runner::Claude).expect("hôte Claude trouvé");
+        assert!(Arc::ptr_eq(&trouve_claude, &ctx_claude));
+        assert!(ctx_of(&garde_claude.agent, Runner::Hermes).is_none());
+        assert!(ctx_of(&garde_claude.agent, Runner::Antigravity).is_none());
+
+        let trouve_hermes = ctx_of(&ctx_hermes.agent, Runner::Hermes).expect("hôte Hermes trouvé");
+        assert_eq!(trouve_hermes.instance, "inst-test");
+
+        if let Some(host) = table::remove(Runner::Claude, &garde_claude.agent) {
+            host.shutdown();
+        }
+        assert!(ctx_of(&garde_claude.agent, Runner::Claude).is_none());
+    }
+}

@@ -11,7 +11,7 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-Sur `main` : `cargo test --all-features` → **615 tests de la bibliothèque + 117 e2e, 0
+Sur `main` : `cargo test --all-features` → **684 tests de la bibliothèque + 120 e2e, 0
 échec** (aucun test `#[ignore]` ; 2 doc-tests ignorés). `fmt`, `clippy -D warnings` (avec et sans la TUI),
 `cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
 relus (§2). La création d'un agent est aussi validée à la main de bout en bout (compilation réelle
@@ -174,7 +174,10 @@ test.*
 - [ ] `sessions/` (get, save, delete, TTL — 1 seul test), `server/` (auth, bind, banner — 3),
       `config/` (dotenv sans override, interpolation `$VAR` / `${VAR}`, workspace, chemins,
       délais — 7).
-- [ ] Fichiers listés dans [TODO.md](TODO.md) §5 « Tests unitaires à ajouter ».
+- [x] Fichiers listés dans [TODO.md](TODO.md) §5 « Tests unitaires à ajouter » : 65 tests ajoutés dans
+      les 15 modules (`run_batch/{launch,routed}`, `run_control/mod`, `registry/lifecycle`,
+      `runners/antigravity/mod`, `runners/hermes/outcome`, `residents/{mod,host,server}`,
+      `agents/update`, `agents/claude/create`, `agents/hermes/{create,exec}`, `tools/{schema,delete_agent}`).
 
 ## 6. Garde-fous en CI
 

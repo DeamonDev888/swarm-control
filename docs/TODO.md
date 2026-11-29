@@ -9,7 +9,7 @@
 |---|---|
 | `cargo fmt --check` | ✅ |
 | `cargo clippy --all-targets --all-features -- -D warnings` | ✅ |
-| `cargo test --all-features` | ✅ 615 tests de lib + 117 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
+| `cargo test --all-features` | ✅ 684 tests de lib + 120 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
 | `cargo deny check` | ✅ (`paste` ignoré, RUSTSEC-2024-0436) |
 | `cargo build --release --no-default-features` | ✅ |
 | CI (`main`, 3 systèmes + Rust 1.85) | ✅ |
@@ -44,7 +44,7 @@ tour Claude avec un vrai jeton.**
 Résumé (détail : PLAN §2) : **§4.1-4.3 faits** ; **§4.4 et §4.6 partiels** (tâches planifiées sans
 test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé de vraie compilation) ;
 **§4.5 (runner générique) et §4.7 (outils 11 → 7) : rien de fait** ; §5 en cours ; §6 rien.
-615 tests de lib et 117 e2e verts.
+684 tests de lib et 120 e2e verts.
 
 ## 4.1 Modèles d'agents
 
@@ -264,7 +264,7 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ## 5. Tests
 
-- [x] Suite verte : 615 unitaires + 117 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
+- [x] Suite verte : 684 unitaires + 120 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
 - [x] Références golden générées et lues (`tests/golden/`) ; `tests/e2e/contracts.rs` vert.
 - [x] Modules longtemps sans test : `binaries/` (33), `store/` (11), `state/` (6), `routing/` (11),
       `instance/claim.rs` (8), `process/` (alive, readers, wait), `registry/`, `owners/`, TUI
@@ -303,11 +303,12 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
 (12 agents, lot de 10 tâches, compilation réelle des 5 exécutables persistants, chacun lancé :
 `--version`, `ask`, pont `/health` `/status` `/send`).
 
-- [ ] Tests unitaires encore absents (fichiers de plus de 40 lignes sans `cfg(test)`) :
-      `run_batch/launch.rs` et `routed.rs`, `run_control/mod.rs`, `registry/lifecycle.rs`,
-      `runners/antigravity/mod.rs`, `runners/hermes/outcome.rs`, `residents/{mod,host,server}.rs`,
-      `agents/update.rs`, `agents/claude/create.rs`, `agents/hermes/{create,exec}.rs`,
-      `tools/{schema,delete_agent}.rs`.
+- [x] Tests unitaires ajoutés (65 tests dans les 15 fichiers visés) :
+      `tools/run_batch/{launch,routed}.rs` (5 + 5), `tools/run_control/mod.rs` (7),
+      `registry/lifecycle.rs` (5), `runners/antigravity/mod.rs` (3), `runners/hermes/outcome.rs` (5),
+      `residents/{mod,host,server}.rs` (2 + 3 + 5), `agents/update.rs` (5),
+      `agents/claude/create.rs` (4), `agents/hermes/{create,exec}.rs` (3 + 4),
+      `tools/{schema,delete_agent}.rs` (4 + 5).
 - [ ] Automatiser le smoke release (12 agents + compilation réelle de 2 persistants) :
       `scripts/smoke.sh` et job CI Linux « smoke-release » (cargo + faux runner), lancé avant
       chaque tag.
