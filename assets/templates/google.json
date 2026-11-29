@@ -5,5 +5,14 @@
   "promptFile": "google.md",
   "expectedMcpServers": ["serveur_google"],
   "requiredVars": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
-  "defaults": { "runner": "claude", "executable": true, "unit": false }
+  "defaults": {
+    "runner": "claude",
+    "executable": true,
+    "unit": false,
+    "schedule": {
+      "every": "30m",
+      "window": "08:00-20:00",
+      "prompt": "Trie les nouveaux mails et prépare le point d'agenda du jour via serveur_google."
+    }
+  }
 }

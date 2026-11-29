@@ -124,8 +124,10 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 - [x] **`--every` et `--window` sont des drapeaux morts** : parsés dans `cli/args.rs`, jamais lus
       par `cli/serve.rs` ni `cli/agent.rs`. Les transmettre à `residents::start` (ou poser le
       schedule process-wide comme le dialecte) et couvrir par un test.
-- [ ] Modèles `x`, `google`, `monitor` : aucun `schedule` par défaut dans leur JSON ; en poser un
-      (sondage des mentions, agenda du jour, surveillance) ou le documenter comme à créer.
+- [x] Modèles `x`, `google`, `monitor` : aucun `schedule` par défaut dans leur JSON ; en poser un
+      (sondage des mentions, agenda du jour, surveillance) ou le documenter comme à créer
+      (`assets/templates/{x,google,monitor}.json`, `agents/templates.rs`, `tools/create_agent.rs`,
+      `tests/e2e/templates.rs`, 2026-11-29).
 - [x] Test e2e : un tour planifié arrive marqué `from: "schedule"`, avec le prompt demandé et sans
       rafale (`all_tools::a_scheduled_turn_arrives_marked_schedule_without_a_burst`, 2026-11-28).
 - [x] README : `--every 5m "<prompt>"`, fenêtre, limite « pas de cron complet ».

@@ -133,8 +133,9 @@ permissions lecture seule. Reste la doc README des archétypes.
 
 ### 4.4 Tâches planifiées (monitor, x, google)
 
-**État** : partiel — le `schedule` de la définition fonctionne (même file, `from:"schedule"`,
-pas de rafale) ; `--every` / `--window` sont parsés mais jamais transmis au résident.
+**État** : **fait** — `schedule` dans la définition, drapeaux `--every` / `--window` transmis au
+résident, `schedule` par défaut posé et estampillé à la création sur `x` (`15m`, `08:00-22:00`),
+`google` (`30m`, `08:00-20:00`) et `monitor` (`5m`).
 
 - `--every 5m "<prompt>"` sur un agent résident, ou `schedule` dans sa définition ; tours mis dans
   la **même file** que les demandes (pas de tour concurrent), marqués `from: "schedule"` au journal.

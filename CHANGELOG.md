@@ -11,6 +11,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 - Compilation d'agent local (K12) : `SWARM_AGENT_PATH=<dossier>` et `swarm-control build <agent> --path <dossier>` font pointer la dépendance `swarm-control` du crate généré vers un dossier local (jamais par défaut ; sans eux, la version publiée reste épinglée).
 - Pont HTTP par défaut (K13) : `--bridge` sans valeur et les units systemd générées (`unit:true`) lisent `bridgePort` depuis la définition de l'agent (`--bridge N` garde la priorité).
+- Tâches planifiées par défaut des modèles : `x` (`15m`, `08:00-22:00`), `google` (`30m`, `08:00-20:00`) et `monitor` (`5m`) exposent `defaults.schedule` et l'estampillent à la création (`create_agent`) si aucun `schedule` explicite n'est déjà posé.
 
 ### Corrigé
 
@@ -23,6 +24,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - `tests/e2e/compiled.rs` : 3 tests e2e couvrant `SWARM_AGENT_PATH` et `swarm-control build --path`.
 - `tests/e2e/agent_mode.rs` et tests unitaires `cli/args`, `cli/agent`, `agents/executable` : couverture de `--bridge` sans valeur, priorité explicite et unit systemd `--bridge`.
 - `tests/e2e/multi_instance.rs` et unitaires (`registry/disk`, `residents/control`, `tools/run_control/{disk,mod}`) : 3 tests e2e à deux instances pour `run_control {action:"kill"}` (autre instance + file, run terminé < 1 h en mémoire, repli disque par `runId`).
+- `tests/e2e/templates.rs` et unitaires (`agents/templates`) : validation, exposition dans `list_agents {templates:true}` et estampillage à la création des `schedule` par défaut (`x`, `google`, `monitor`).
 
 ### Documentation
 

@@ -195,6 +195,13 @@ fn handle(a: Args) -> ToolResult {
                     "expectedMcpServers": l.template.expected_mcp_servers,
                     "bridgePort": l.template.defaults.bridge_port,
                 });
+                if let Some(sched) = l.template.defaults.schedule.as_ref() {
+                    match templates::stamp_schedule(&ws, &a.name, runner, sched) {
+                        Ok(true) => out["template"]["schedule"] = json!(sched),
+                        Ok(false) => {}
+                        Err(e) => out["scheduleError"] = json!(e),
+                    }
+                }
             }
             Err(e) => out["templateError"] = json!(e),
         }

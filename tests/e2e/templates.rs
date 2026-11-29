@@ -42,6 +42,23 @@ fn list_agents_with_templates_exposes_the_built_ins() {
     assert_eq!(discord["expectedMcpServers"], json!(["serveur_discord"]));
     assert_eq!(discord["defaults"]["executable"], true);
     assert_eq!(discord["defaults"]["bridgePort"], 3011);
+    assert!(discord["defaults"]["schedule"].is_null(), "{discord}");
+    assert!(coder["defaults"]["schedule"].is_null(), "{coder}");
+
+    let x = items.iter().find(|t| t["name"] == "x").expect("x listé");
+    assert_eq!(x["defaults"]["schedule"]["every"], "15m");
+    assert_eq!(x["defaults"]["schedule"]["window"], "08:00-22:00");
+    assert!(!x["defaults"]["schedule"]["prompt"].as_str().unwrap_or_default().is_empty());
+
+    let google = items.iter().find(|t| t["name"] == "google").expect("google listé");
+    assert_eq!(google["defaults"]["schedule"]["every"], "30m");
+    assert_eq!(google["defaults"]["schedule"]["window"], "08:00-20:00");
+    assert!(!google["defaults"]["schedule"]["prompt"].as_str().unwrap_or_default().is_empty());
+
+    let monitor = items.iter().find(|t| t["name"] == "monitor").expect("monitor listé");
+    assert_eq!(monitor["defaults"]["schedule"]["every"], "5m");
+    assert!(monitor["defaults"]["schedule"].get("window").is_none(), "{monitor}");
+    assert!(!monitor["defaults"]["schedule"]["prompt"].as_str().unwrap_or_default().is_empty());
     // Schéma strict : un argument inconnu est refusé (-32602).
     let resp = crate::rpc::rpc(
         &h,
@@ -263,4 +280,77 @@ fn a_variable_added_to_the_workspace_env_is_seen_without_restart() {
     std::fs::write(h.ws.join(".env"), "DISCORD_BOT_TOKEN=jeton-de-test\n").unwrap();
     let r = ok(&h, "create_agent", json!({ "name": "canal", "template": "discord" }));
     assert_eq!(r["template"]["class"], "discord", "{r}");
+}
+
+#[test]
+fn create_agent_stamps_default_schedule_for_x_google_and_monitor() {
+    let h = start(&[
+        ("X_API_TOKEN", "x-token"),
+        ("GOOGLE_CLIENT_ID", "g-id"),
+        ("GOOGLE_CLIENT_SECRET", "g-secret"),
+    ]);
+
+    let vx = ok(&h, "create_agent", json!({ "name": "veilleur_x", "template": "x" }));
+    assert_eq!(vx["template"]["schedule"]["every"], "15m");
+    assert_eq!(vx["template"]["schedule"]["window"], "08:00-22:00");
+    let sx: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            h.ws.join("agents").join("veilleur_x").join(".claude").join("settings_veilleur_x.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sx["schedule"]["every"], "15m");
+    assert_eq!(sx["schedule"]["window"], "08:00-22:00");
+    assert!(!sx["schedule"]["prompt"].as_str().unwrap_or_default().is_empty());
+
+    let vg = ok(&h, "create_agent", json!({ "name": "agenda", "template": "google" }));
+    assert_eq!(vg["template"]["schedule"]["every"], "30m");
+    assert_eq!(vg["template"]["schedule"]["window"], "08:00-20:00");
+    let sg: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            h.ws.join("agents").join("agenda").join(".claude").join("settings_agenda.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sg["schedule"]["every"], "30m");
+    assert_eq!(sg["schedule"]["window"], "08:00-20:00");
+    assert!(!sg["schedule"]["prompt"].as_str().unwrap_or_default().is_empty());
+
+    let vm = ok(&h, "create_agent", json!({ "name": "sonde", "template": "monitor" }));
+    assert_eq!(vm["template"]["schedule"]["every"], "5m");
+    assert!(vm["template"]["schedule"].get("window").is_none(), "{vm}");
+    let sm: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            h.ws.join("agents").join("sonde").join(".claude").join("settings_sonde.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sm["schedule"]["every"], "5m");
+    assert!(sm["schedule"].get("window").is_none(), "{sm}");
+    assert!(!sm["schedule"]["prompt"].as_str().unwrap_or_default().is_empty());
+
+    // Un modèle sans schedule par défaut n'en écrit pas.
+    let vc = ok(&h, "create_agent", json!({ "name": "dev", "template": "coder" }));
+    assert!(vc["template"].get("schedule").is_none(), "{vc}");
+    let sc: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            h.ws.join("agents").join("dev").join(".claude").join("settings_dev.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(sc.get("schedule").is_none(), "{sc}");
+
+    // Hermes reçoit aussi le schedule par défaut dans swarm.json.
+    ok(&h, "create_agent", json!({ "name": "monh", "template": "monitor", "runner": "hermes" }));
+    let sh: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(h.hermes_home.join("profiles").join("monh").join("swarm.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sh["schedule"]["every"], "5m");
+    assert!(sh["schedule"].get("window").is_none(), "{sh}");
 }

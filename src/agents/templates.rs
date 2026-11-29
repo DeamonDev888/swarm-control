@@ -16,9 +16,9 @@ use super::paths::{antigravity_settings_path, claude_settings_path, hermes_profi
 use super::runner::Runner;
 use crate::config;
 use crate::store::{read_json, write_json_atomic};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Modèles intégrés : `(nom, JSON, persona Markdown)`, embarqués dans le binaire.
 const BUILT_INS: &[(&str, &str, &str)] = &[
@@ -108,7 +108,21 @@ pub struct Template {
     pub defaults: Defaults,
 }
 
-/// Défauts d'un modèle : `executable` / `unit` / port de pont, runner par défaut.
+/// Tâche planifiée par défaut d'un modèle, alignée sur le format lu par
+/// `residents::schedule` (`{ every, prompt, window? }`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleDefault {
+    /// Intervalle entre deux tours (ex. `"15m"`, `"30m"`, `"5m"`).
+    pub every: String,
+    /// Prompt envoyé à chaque tour planifié.
+    pub prompt: String,
+    /// Fenêtre horaire locale optionnelle `HH:MM-HH:MM` (absente = 24/7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<String>,
+}
+
+/// Défauts d'un modèle : `executable` / `unit` / port de pont, runner et schedule par défaut.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Defaults {
@@ -122,6 +136,9 @@ pub struct Defaults {
     /// Port du pont HTTP (`--bridge`) conseillé pour cet agent.
     #[serde(default)]
     pub bridge_port: Option<u16>,
+    /// Tâche planifiée par défaut, estampillée dans la définition à la création.
+    #[serde(default)]
+    pub schedule: Option<ScheduleDefault>,
 }
 
 /// D'où vient un modèle chargé.
@@ -201,6 +218,7 @@ fn defaults_json(d: &Defaults) -> Value {
         "executable": d.executable,
         "unit": d.unit,
         "bridgePort": d.bridge_port,
+        "schedule": d.schedule,
     })
 }
 
@@ -296,6 +314,14 @@ pub fn load(ws: &Path, name: &str) -> Result<Loaded, String> {
         })?),
         None => None,
     };
+    if let Some(sched) = &template.defaults.schedule {
+        crate::residents::Schedule::parse(
+            &sched.every,
+            sched.prompt.clone(),
+            sched.window.as_deref(),
+        )
+        .map_err(|e| format!("modèle '{name}' : {e}"))?;
+    }
     let prompt = load_prompt(ws, name, template.prompt_file.as_deref())?;
     Ok(Loaded { template, runner, prompt, source })
 }
@@ -344,48 +370,57 @@ pub fn missing_servers(ws: &Path, template: &Template) -> Vec<String> {
     template.expected_mcp_servers.iter().filter(|s| !declared.contains(*s)).cloned().collect()
 }
 
+/// Chemin du fichier de définition de l'agent pour ce runner.
+fn definition_path(ws: &Path, name: &str, runner: Runner) -> PathBuf {
+    match runner {
+        Runner::Hermes => hermes_profile_dir(name).join("swarm.json"),
+        Runner::Claude => claude_settings_path(ws, name),
+        Runner::Antigravity => antigravity_settings_path(ws, name),
+    }
+}
+
+/// Modifie la définition JSON de l'agent (`settings_<nom>.json` ou `swarm.json`).
+/// Hermes crée `swarm.json` au besoin ; Claude et Antigravity exigent un fichier existant.
+fn update_definition(
+    ws: &Path,
+    name: &str,
+    runner: Runner,
+    mutate: impl FnOnce(&mut serde_json::Map<String, Value>) -> Result<bool, String>,
+) -> Result<bool, String> {
+    let path = definition_path(ws, name, runner);
+    let mut doc = match runner {
+        Runner::Hermes => {
+            std::fs::create_dir_all(hermes_profile_dir(name)).map_err(io)?;
+            read_json(&path).unwrap_or_else(|| json!({}))
+        }
+        Runner::Claude | Runner::Antigravity => read_json(&path)
+            .ok_or_else(|| format!("définition de '{name}' introuvable ({})", path.display()))?,
+    };
+    let obj = doc
+        .as_object_mut()
+        .ok_or_else(|| format!("définition de '{name}' invalide ({})", path.display()))?;
+    if !mutate(obj)? {
+        return Ok(false);
+    }
+    write_json_atomic(&path, &doc).map_err(io)?;
+    Ok(true)
+}
+
 /// Pose, modifie ou retire la classe affichable (`class`) dans la définition d'un agent
 /// sans perdre `template`, `bridgePort` ni les variables d'environnement existantes.
 pub fn set_class(ws: &Path, name: &str, runner: Runner, class: Option<&str>) -> Result<(), String> {
-    match runner {
-        Runner::Hermes => {
-            let dir = hermes_profile_dir(name);
-            std::fs::create_dir_all(&dir).map_err(io)?;
-            let path = dir.join("swarm.json");
-            let mut doc = read_json(&path).unwrap_or_else(|| json!({}));
-            if let Some(obj) = doc.as_object_mut() {
-                match class {
-                    Some(c) => {
-                        obj.insert("class".into(), json!(c));
-                    }
-                    None => {
-                        obj.remove("class");
-                    }
-                }
+    update_definition(ws, name, runner, |obj| {
+        match class {
+            Some(c) => {
+                obj.insert("class".into(), json!(c));
             }
-            write_json_atomic(&path, &doc).map_err(io)
-        }
-        Runner::Claude | Runner::Antigravity => {
-            let path = match runner {
-                Runner::Claude => claude_settings_path(ws, name),
-                _ => antigravity_settings_path(ws, name),
-            };
-            let mut doc = read_json(&path).ok_or_else(|| {
-                format!("définition de '{name}' introuvable ({})", path.display())
-            })?;
-            if let Some(obj) = doc.as_object_mut() {
-                match class {
-                    Some(c) => {
-                        obj.insert("class".into(), json!(c));
-                    }
-                    None => {
-                        obj.remove("class");
-                    }
-                }
+            None => {
+                obj.remove("class");
             }
-            write_json_atomic(&path, &doc).map_err(io)
         }
-    }
+        Ok(true)
+    })
+    .map(|_| ())
 }
 
 /// Marque le modèle et sa classe dans la définition de l'agent, juste après sa création :
@@ -415,48 +450,43 @@ pub fn stamp_with_port(
     class: Option<&str>,
     bridge_port: Option<u16>,
 ) -> Result<(), String> {
-    match runner {
-        Runner::Hermes => {
-            let dir = hermes_profile_dir(name);
-            std::fs::create_dir_all(&dir).map_err(io)?;
-            let mut doc = json!({ "template": template });
-            if let Some(c) = class {
-                doc["class"] = json!(c);
-            }
-            if let Some(p) = bridge_port {
-                doc["bridgePort"] = json!(p);
-            }
-            write_json_atomic(&dir.join("swarm.json"), &doc).map_err(io)
+    update_definition(ws, name, runner, |obj| {
+        obj.insert("template".into(), json!(template));
+        if let Some(c) = class {
+            obj.insert("class".into(), json!(c));
         }
-        Runner::Claude | Runner::Antigravity => {
-            let path = match runner {
-                Runner::Claude => claude_settings_path(ws, name),
-                _ => antigravity_settings_path(ws, name),
-            };
-            let mut doc = read_json(&path).ok_or_else(|| {
-                format!("définition de '{name}' introuvable ({})", path.display())
-            })?;
-            doc["template"] = json!(template);
-            if let Some(c) = class {
-                doc["class"] = json!(c);
-            }
-            if let Some(p) = bridge_port {
-                doc["bridgePort"] = json!(p);
-            }
-            write_json_atomic(&path, &doc).map_err(io)
+        if let Some(p) = bridge_port {
+            obj.insert("bridgePort".into(), json!(p));
         }
-    }
+        Ok(true)
+    })
+    .map(|_| ())
+}
+
+/// Pose le `schedule` par défaut du modèle dans la définition de l'agent, sauf si un
+/// `schedule` explicite non nul y figure déjà. Retourne `true` si la définition a été
+/// écrite, `false` si un `schedule` existant a été préservé.
+pub fn stamp_schedule(
+    ws: &Path,
+    name: &str,
+    runner: Runner,
+    schedule: &ScheduleDefault,
+) -> Result<bool, String> {
+    update_definition(ws, name, runner, |obj| {
+        if obj.get("schedule").is_some_and(|v| !v.is_null()) {
+            return Ok(false);
+        }
+        let value = serde_json::to_value(schedule)
+            .map_err(|e| format!("schedule par défaut invalide : {e}"))?;
+        obj.insert("schedule".into(), value);
+        Ok(true)
+    })
 }
 
 /// Marque lue dans la définition d'un agent : `(nom du modèle, classe, port de pont
 /// conseillé)` — tous `None` pour un agent créé sans modèle (port non posé sinon).
 fn stamped(ws: &Path, name: &str, runner: Runner) -> (Option<String>, Option<String>, Option<u16>) {
-    let path = match runner {
-        Runner::Hermes => hermes_profile_dir(name).join("swarm.json"),
-        Runner::Claude => claude_settings_path(ws, name),
-        Runner::Antigravity => antigravity_settings_path(ws, name),
-    };
-    match read_json(&path) {
+    match read_json(&definition_path(ws, name, runner)) {
         Some(doc) => (
             doc.get("template").and_then(Value::as_str).map(String::from),
             doc.get("class").and_then(Value::as_str).map(String::from),
@@ -464,6 +494,14 @@ fn stamped(ws: &Path, name: &str, runner: Runner) -> (Option<String>, Option<Str
         ),
         None => (None, None, None),
     }
+}
+
+/// Tâche planifiée posée dans la définition de l'agent (`None` si absente ou illisible).
+#[cfg(test)]
+pub fn schedule_of(ws: &Path, name: &str, runner: Runner) -> Option<ScheduleDefault> {
+    let doc = read_json(&definition_path(ws, name, runner))?;
+    let raw = doc.get("schedule")?.clone();
+    serde_json::from_value(raw).ok()
 }
 
 /// Nom du modèle d'origine d'un agent (`None` s'il a été créé sans modèle).
@@ -492,8 +530,8 @@ pub fn bridge_port_of(ws: &Path, name: &str, runner: Runner) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::{
-        BUILT_INS, Source, Template, bridge_port_of, class_of, list, load, missing_vars, stamp,
-        stamp_with_port, template_of,
+        BUILT_INS, ScheduleDefault, Source, Template, bridge_port_of, class_of, list, load,
+        missing_vars, schedule_of, stamp, stamp_schedule, stamp_with_port, template_of,
     };
     use crate::agents::{Runner, antigravity_settings_path, claude_settings_path};
     use crate::store::{read_json, write_json_atomic};
@@ -729,5 +767,103 @@ mod tests {
         assert_eq!(class_of(&ws.0, "alice", Runner::Claude), None);
         assert_eq!(template_of(&ws.0, "alice", Runner::Claude).as_deref(), Some("discord"));
         assert_eq!(bridge_port_of(&ws.0, "alice", Runner::Claude), Some(3011));
+    }
+
+    #[test]
+    fn les_schedules_par_defaut_des_modeles_sont_charges_exposes_et_valides() {
+        let ws = TempWs::new("schedules");
+        let listed = list(&ws.0);
+        for info in &listed {
+            let json = info.to_json();
+            let sched_json = &json["defaults"]["schedule"];
+            match info.name.as_str() {
+                "x" => {
+                    assert_eq!(sched_json["every"], "15m");
+                    assert_eq!(sched_json["window"], "08:00-22:00");
+                    assert!(!sched_json["prompt"].as_str().unwrap_or_default().is_empty());
+                }
+                "google" => {
+                    assert_eq!(sched_json["every"], "30m");
+                    assert_eq!(sched_json["window"], "08:00-20:00");
+                    assert!(!sched_json["prompt"].as_str().unwrap_or_default().is_empty());
+                }
+                "monitor" => {
+                    assert_eq!(sched_json["every"], "5m");
+                    assert!(sched_json.get("window").is_none(), "{sched_json}");
+                    assert!(!sched_json["prompt"].as_str().unwrap_or_default().is_empty());
+                }
+                other => {
+                    assert!(
+                        sched_json.is_null(),
+                        "{other} ne doit pas avoir de schedule : {sched_json}"
+                    );
+                }
+            }
+        }
+        // Vérifie aussi que `load` valide bien les trois schedules et les autres restent à None.
+        let x = load(&ws.0, "x").unwrap();
+        assert_eq!(x.template.defaults.schedule.as_ref().unwrap().every, "15m");
+        assert_eq!(
+            x.template.defaults.schedule.as_ref().unwrap().window.as_deref(),
+            Some("08:00-22:00")
+        );
+        let google = load(&ws.0, "google").unwrap();
+        assert_eq!(google.template.defaults.schedule.as_ref().unwrap().every, "30m");
+        assert_eq!(
+            google.template.defaults.schedule.as_ref().unwrap().window.as_deref(),
+            Some("08:00-20:00")
+        );
+        let monitor = load(&ws.0, "monitor").unwrap();
+        assert_eq!(monitor.template.defaults.schedule.as_ref().unwrap().every, "5m");
+        assert_eq!(monitor.template.defaults.schedule.as_ref().unwrap().window, None);
+        assert_eq!(load(&ws.0, "coder").unwrap().template.defaults.schedule, None);
+    }
+
+    #[test]
+    fn un_schedule_par_defaut_invalide_est_refuse_au_chargement() {
+        let ws = TempWs::new("sched-invalide");
+        let dir = ws.0.join("templates");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("bad.md"), "persona").unwrap();
+        for bad_sched in [
+            r#"{"every":"0m","prompt":"vérifie"}"#,
+            r#"{"every":"5x","prompt":"vérifie"}"#,
+            r#"{"every":"5m","prompt":"   "}"#,
+            r#"{"every":"5m","prompt":"vérifie","window":"25:00-18:00"}"#,
+            r#"{"every":"5m","prompt":"vérifie","window":"09:00-09:00"}"#,
+        ] {
+            std::fs::write(
+                dir.join("bad.json"),
+                format!(
+                    r#"{{"name":"bad","description":"d","promptFile":"bad.md","defaults":{{"schedule":{bad_sched}}}}}"#
+                ),
+            )
+            .unwrap();
+            assert!(load(&ws.0, "bad").is_err(), "{bad_sched} doit être refusé");
+        }
+    }
+
+    #[test]
+    fn stamp_schedule_ecrit_le_defaut_et_preserve_un_schedule_explicite() {
+        let ws = TempWs::new("stamp-sched");
+        let path = claude_settings_path(&ws.0, "alice");
+        write_json_atomic(&path, &json!({ "env": {} })).unwrap();
+        let default_sched = ScheduleDefault {
+            every: "15m".into(),
+            prompt: "Sonde tes mentions".into(),
+            window: Some("08:00-22:00".into()),
+        };
+        assert!(stamp_schedule(&ws.0, "alice", Runner::Claude, &default_sched).unwrap());
+        assert_eq!(schedule_of(&ws.0, "alice", Runner::Claude), Some(default_sched.clone()));
+        assert!(read_json(&path).unwrap().get("env").is_some(), "env conservé");
+
+        // Un schedule explicite déjà posé n'est pas écrasé.
+        let other =
+            ScheduleDefault { every: "5m".into(), prompt: "Autre tâche".into(), window: None };
+        assert!(!stamp_schedule(&ws.0, "alice", Runner::Claude, &other).unwrap());
+        assert_eq!(schedule_of(&ws.0, "alice", Runner::Claude), Some(default_sched));
+
+        // Définition absente → erreur.
+        assert!(stamp_schedule(&ws.0, "ghost", Runner::Claude, &other).is_err());
     }
 }

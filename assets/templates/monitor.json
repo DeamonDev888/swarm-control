@@ -5,5 +5,13 @@
   "promptFile": "monitor.md",
   "expectedMcpServers": [],
   "requiredVars": [],
-  "defaults": { "runner": "claude", "executable": false, "unit": false }
+  "defaults": {
+    "runner": "claude",
+    "executable": false,
+    "unit": false,
+    "schedule": {
+      "every": "5m",
+      "prompt": "Vérifie les journaux, URL et métriques suivis, compare au tour précédent et alerte uniquement si quelque chose change."
+    }
+  }
 }
