@@ -277,7 +277,7 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ## 5. Tests
 
-- [x] Suite verte : 687 unitaires + 121 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
+- [x] Suite verte : 700 unitaires + 159 e2e (Windows, 2026-11-29) ; CI verte sur les 3 systèmes et Rust 1.85.
 - [x] Références golden générées et lues (`tests/golden/`) ; `tests/e2e/contracts.rs` vert.
 - [x] Modules longtemps sans test : `binaries/` (33), `store/` (11), `state/` (6), `routing/` (11),
       `instance/claim.rs` (8), `process/` (alive, readers, wait), `registry/`, `owners/`, TUI
@@ -333,8 +333,9 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
       jamais dans un dépôt) : le faux runner ne prouve ni les arguments réels ni l'enveloppe réelle.
 - [ ] Charge : 24 résidents au repos, 10 tâches parallèles de runners mélangés, `kill` pendant un
       lot (`scripts/measure.sh`), mémoire et fils mesurés avant / après.
-- [ ] Robustesse du pont : corps JSON invalide, `Content-Length` menteur, deux `/reset` de suite,
-      client qui part en plein tour — un test par cas, sans panique.
+- [x] Robustesse du pont : corps JSON invalide, `Content-Length` menteur, deux `/reset` de suite,
+      client qui part en plein tour — un test par cas, sans panique
+      (`tests/e2e/agent_mode.rs`, 4 tests, 2026-11-29).
 - [x] Hermes et Antigravity : les 12 modèles sur chaque runner (`tests/e2e/all_agents.rs`,
       36 tests nominaux, 2026-11-29).
 - [x] Publier la **0.3.0** (rupture : 7 outils) : bump, date du CHANGELOG, tag (2026-11-28).

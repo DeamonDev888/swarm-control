@@ -1,11 +1,12 @@
 //! Mode agent : un seul agent par process, servi par `--agent NAME`, et le pont HTTP parlant
 //! le dialecte Discord.
 
-use crate::harness::{command, start, start_agent};
+use crate::harness::{AgentProcess, Harness, command, start, start_agent};
+use crate::resident::eventually;
 use crate::rpc::{ok, ok_at, rpc_at};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::time::Duration;
 
 /// Requête HTTP brute sur le pont ; rend (statut, corps JSON).
@@ -241,4 +242,241 @@ fn bridge_without_value_uses_definition_port_and_explicit_overrides() {
         assert!(reply["result"].as_str().unwrap().contains("MESSAGE: priorite"), "{reply}");
     }
     drop(blocked);
+}
+
+/// Démarre un agent en mode `--agent --bridge 0` (avec variables d'environnement optionnelles).
+fn start_bridge_agent(name: &str, env: Value) -> (Harness, AgentProcess, u16) {
+    let h = start(&[]);
+    ok(&h, "create_agent", json!({"name": name, "prompt": format!("Tu es {name}.") }));
+    if env.as_object().is_some_and(|m| !m.is_empty()) {
+        ok(&h, "agent_config", json!({"action": "set", "name": name, "env": env}));
+    }
+    let agent = start_agent(
+        &h,
+        std::path::Path::new(env!("CARGO_BIN_EXE_swarm-control")),
+        &["--agent", name, "--bridge", "0"],
+    );
+    let port = agent.bridge.expect("port du pont dans la bannière");
+    (h, agent, port)
+}
+
+/// Envoie une requête HTTP brute (en-têtes et corps arbitraires) et lit `(statut, corps JSON)`.
+fn raw_http(port: u16, raw_request: &[u8], shutdown_write: bool) -> Result<(u16, Value), String> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| e.to_string())?;
+    stream.set_read_timeout(Some(Duration::from_secs(10))).map_err(|e| e.to_string())?;
+    stream.write_all(raw_request).map_err(|e| e.to_string())?;
+    if shutdown_write {
+        let _ = stream.shutdown(Shutdown::Write);
+    }
+    let mut raw = String::new();
+    stream.read_to_string(&mut raw).map_err(|e| e.to_string())?;
+    if raw.is_empty() {
+        return Err("connexion fermée sans réponse".into());
+    }
+    let (head, body) =
+        raw.split_once("\r\n\r\n").ok_or_else(|| format!("réponse HTTP incomplète : {raw}"))?;
+    let status = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("statut HTTP illisible : {head}"))?;
+    Ok((status, serde_json::from_str(body).unwrap_or(Value::Null)))
+}
+
+/// Construit une requête HTTP `POST /send` avec un `Content-Length` brut et un corps brut.
+fn raw_send_request(port: u16, content_length: &str, body: &[u8]) -> Vec<u8> {
+    let mut req = format!(
+        "POST /send HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n\
+         Content-Length: {content_length}\r\nConnection: close\r\n\r\n"
+    )
+    .into_bytes();
+    req.extend_from_slice(body);
+    req
+}
+
+#[test]
+fn bridge_rejects_invalid_json_and_recovers() {
+    let (_h, _agent, port) = start_bridge_agent("pont_json", json!({}));
+
+    // JSON tronqué puis JSON syntaxiquement faux : 400 sans panique.
+    for malformed in [br#"{"message":"tronque"#.as_slice(), br#"{pas: du json!!}"#.as_slice()] {
+        let req = raw_send_request(port, &malformed.len().to_string(), malformed);
+        let (status, body) = raw_http(port, &req, false).expect("réponse 400 attendue");
+        assert_eq!(status, 400, "{body}");
+        assert!(body["error"].as_str().unwrap_or_default().contains("JSON invalide"), "{body}");
+    }
+
+    // Le pont reste sain et sert ensuite normalement.
+    assert_eq!(
+        http(port, "GET", "/health", None),
+        (200, json!({"status": "ok", "agent": "pont_json"}))
+    );
+    let reply = send(port, "toujours vivant");
+    assert!(reply["result"].as_str().unwrap().contains("MESSAGE: toujours vivant"), "{reply}");
+}
+
+#[test]
+fn bridge_handles_lying_content_length_without_blocking() {
+    let (_h, _agent, port) = start_bridge_agent("pont_cl", json!({}));
+
+    // 1. Content-Length non numérique → 400.
+    let req_non_num = raw_send_request(port, "abc", b"{}");
+    let (status, body) = raw_http(port, &req_non_num, false).expect("réponse 400 attendue");
+    assert_eq!(status, 400, "{body}");
+    assert!(
+        body["error"].as_str().unwrap_or_default().contains("Content-Length invalide"),
+        "{body}"
+    );
+
+    // 2. Content-Length supérieur au corps envoyé puis fermeture anticipée → erreur propre sans panique.
+    let req_short = raw_send_request(port, "200", br#"{"message":"coupe"#);
+    match raw_http(port, &req_short, true) {
+        Ok((status, body)) => {
+            assert_eq!(status, 400, "{body}");
+            assert!(
+                body["error"].as_str().unwrap_or_default().contains("corps incomplet"),
+                "{body}"
+            );
+        }
+        Err(err) => panic!("échec inattendu après fermeture côté écriture : {err}"),
+    }
+    // Même avec coupure brutale immédiate sans lire la réponse, le pont ne panique pas.
+    {
+        let mut abrupt = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        abrupt.write_all(&raw_send_request(port, "500", br#"{"message":"abrupt"#)).unwrap();
+        let _ = abrupt.shutdown(Shutdown::Both);
+    }
+
+    // 3. Content-Length dépassant 1 Mio → 413 immédiat sans lire le corps.
+    let req_too_large = raw_send_request(port, "1048577", b"");
+    let (status, body) = raw_http(port, &req_too_large, false).expect("réponse 413 attendue");
+    assert_eq!(status, 413, "{body}");
+    assert!(body["error"].as_str().unwrap_or_default().contains("volumineux"), "{body}");
+
+    // 4a. Content-Length plus petit que la charge utile envoyée → troncature bornée, sans blocage.
+    let payload = br#"{"message":"bonjour"}"#;
+    let req_smaller = raw_send_request(port, "5", payload);
+    let (status, body) = raw_http(port, &req_smaller, false).expect("réponse 400 bornée attendue");
+    assert_eq!(status, 400, "{body}");
+    assert!(body["error"].as_str().unwrap_or_default().contains("JSON invalide"), "{body}");
+
+    // 4b. Charge utile valide suivie d'octets en trop au-delà de Content-Length → octets en trop ignorés.
+    let valid = json!({"message": "borne", "userId": "42", "username": "bob", "channelId": "1442317829998383235"})
+        .to_string();
+    let mut with_trailing = raw_send_request(port, &valid.len().to_string(), valid.as_bytes());
+    with_trailing.extend_from_slice(b"OCTETS_EN_TROP_A_IGNORER");
+    let (status, body) = raw_http(port, &with_trailing, false).expect("réponse 200 attendue");
+    assert_eq!(status, 200, "{body}");
+    assert!(body["result"].as_str().unwrap().contains("MESSAGE: borne"), "{body}");
+
+    // Vérification finale : /health 200 et un POST /send standard réussit.
+    assert_eq!(
+        http(port, "GET", "/health", None),
+        (200, json!({"status": "ok", "agent": "pont_cl"}))
+    );
+    let reply = send(port, "apres menteur");
+    assert!(reply["result"].as_str().unwrap().contains("MESSAGE: apres menteur"), "{reply}");
+}
+
+#[test]
+fn bridge_handles_two_consecutive_resets() {
+    let (_h, _agent, port) = start_bridge_agent("pont_reset", json!({}));
+
+    // 1. Juste après un tour, deux /reset consécutifs (le second à vide) → 200 chacun.
+    let first = send(port, "premier tour");
+    let sid1 = first["session_id"].as_str().expect("session_id").to_string();
+
+    let (s1, r1) = http(port, "POST", "/reset", None);
+    assert_eq!((s1, r1["ok"].clone(), r1["hadSession"].clone()), (200, json!(true), json!(true)));
+    let (s2, r2) = http(port, "POST", "/reset", None);
+    assert_eq!((s2, r2["ok"].clone(), r2["hadSession"].clone()), (200, json!(true), json!(false)));
+
+    let second = send(port, "apres double reset");
+    let text2 = second["result"].as_str().unwrap();
+    assert!(text2.contains("resumed:none"), "{text2}");
+    let sid2 = second["session_id"].as_str().expect("session_id").to_string();
+    assert_ne!(sid2, sid1, "une nouvelle session distincte doit être ouverte");
+
+    // 2. Pendant un tour en cours, deux /reset consécutifs → 200 et session oubliée à la fin du tour.
+    let slow_handle = std::thread::spawn(move || send(port, "SLOW pendant reset"));
+    assert!(
+        eventually(10, || {
+            let (st, body) = http(port, "GET", "/status", None);
+            st == 200 && body["state"] == "busy"
+        }),
+        "le tour SLOW n'a pas démarré"
+    );
+
+    let (s3, r3) = http(port, "POST", "/reset", None);
+    assert_eq!((s3, r3["ok"].clone(), r3["hadSession"].clone()), (200, json!(true), json!(true)));
+    let (s4, r4) = http(port, "POST", "/reset", None);
+    assert_eq!((s4, r4["ok"].clone(), r4["hadSession"].clone()), (200, json!(true), json!(false)));
+
+    let slow_reply = slow_handle.join().unwrap();
+    let sid_slow = slow_reply["session_id"].as_str().unwrap_or_default().to_string();
+    assert!(
+        eventually(5, || {
+            let (st, body) = http(port, "GET", "/status", None);
+            st == 200 && body["state"] == "idle" && body["session"].is_null()
+        }),
+        "la session doit rester oubliée après le tour"
+    );
+
+    let third = send(port, "session neuve apres tour");
+    let text3 = third["result"].as_str().unwrap();
+    assert!(text3.contains("resumed:none"), "{text3}");
+    let sid3 = third["session_id"].as_str().expect("session_id").to_string();
+    assert_ne!(sid3, sid2);
+    assert_ne!(sid3, sid_slow);
+}
+
+#[test]
+fn bridge_survives_client_disconnect_mid_turn() {
+    // Délai court pour que le tour `SLEEP` s'achève proprement après le départ du client
+    // (un tour déjà démarré continue jusqu'à sa fin ou son timeout, seul le client HTTP est coupé).
+    let (_h, _agent, port) = start_bridge_agent("pont_deco", json!({"AGENT_TIMEOUT_MS": "2500"}));
+
+    let payload = json!({
+        "message": "SLEEP",
+        "userId": "42",
+        "username": "bob",
+        "channelId": "1442317829998383235"
+    })
+    .to_string();
+    let req = raw_send_request(port, &payload.len().to_string(), payload.as_bytes());
+    let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    client.write_all(&req).unwrap();
+
+    // Attendre que le tour `SLEEP` ait réellement démarré avant de couper brutalement le client.
+    assert!(
+        eventually(10, || {
+            let (st, body) = http(port, "GET", "/status", None);
+            st == 200 && body["state"] == "busy"
+        }),
+        "le tour SLEEP n'a pas démarré"
+    );
+
+    // Fermeture abrupte de la connexion TCP côté client en plein milieu du tour.
+    let _ = client.shutdown(Shutdown::Both);
+    drop(client);
+
+    // Laisser le temps à la boucle `wait` (sonde toutes les 200 ms) de détecter le départ et de
+    // terminer la gestion de connexion sans paniquer.
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(
+        http(port, "GET", "/health", None),
+        (200, json!({"status": "ok", "agent": "pont_deco"}))
+    );
+
+    // L'agent redevient `idle` et un nouveau `POST /send` valide réussit.
+    assert!(
+        eventually(15, || {
+            let (st, body) = http(port, "GET", "/status", None);
+            st == 200 && body["state"] == "idle" && body["queueLength"] == 0
+        }),
+        "l'agent ne revient pas à idle : {:?}",
+        http(port, "GET", "/status", None)
+    );
+    let reply = send(port, "apres deconnexion");
+    assert!(reply["result"].as_str().unwrap().contains("MESSAGE: apres deconnexion"), "{reply}");
 }

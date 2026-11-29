@@ -6,18 +6,19 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 `instance`, `server`, `config`). Plan et feuille de route : [PLAN.md](PLAN.md) ·
 [TODO.md](TODO.md).*
 
-## État au 2026-11-28, version 0.3.0
+## État au 2026-11-29, version 0.3.0 (+ Vague 2 sur `main`)
 
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-Sur `main` : `cargo test --all-features` → **687 tests de la bibliothèque + 121 e2e, 0
+Sur `main` : `cargo test --all-features` → **700 tests de la bibliothèque + 159 e2e, 0
 échec** (aucun test `#[ignore]` ; 2 doc-tests ignorés). `fmt`, `clippy -D warnings` (avec et sans la TUI),
 `cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
-relus (§2). La création d'un agent est aussi validée à la main de bout en bout (compilation réelle
-de l'exécutable comprise) : voir `TODO.md` §0. Les outils sont regroupés en 7, sans alias (`tools_merge.rs`, 10 tests). Restent :
-`tests/e2e/publish_guard.rs` vide, le profil Hermes témoin, un test automatisé de vraie compilation, un
-tour Claude réel (jeton requis), la relecture item par item des 🟡, l'essentiel de §3 et §6.
+tous relus (§2, profil Hermes compris). `tests/e2e/publish_guard.rs` (4 tests), la mémoire MCP
+bout-en-bout (`tests/e2e/resident.rs`), les 12 modèles sur `hermes` et `antigravity`
+(`tests/e2e/all_agents.rs`) et la robustesse du pont (`tests/e2e/agent_mode.rs`) sont désormais
+couverts. Restent : un test automatisé de vraie compilation, un tour Claude réel (jeton requis),
+la relecture item par item des 🟡, l'essentiel de §3 et §6.
 
 **Couverture ajoutée le 2026-11-28** : `tests/e2e/all_agents.rs` (les 12 agents modèles de bout en
 bout + garde « un modèle = un test »), `tests/e2e/all_tools.rs` (`run_control`, trois runners,
