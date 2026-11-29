@@ -270,8 +270,8 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       (`src/process/alive.rs`), test unitaire vert.
 - [x] Pont : plafond de file par agent (`429`) en plus des 64 connexions.
 - [x] Sonde MCP de la TUI en parallèle bornée (`src/tui/probe.rs`).
-- [ ] `scripts/measure.sh` : le script existe et sait rendre du JSON, mais aucun résultat n'est
-      consigné au CHANGELOG ; le lancer à chaque release.
+- [x] `scripts/measure.sh` : option `--load` ajoutée et résultats réels consignés au
+      `CHANGELOG.md` et dans [BENCHMARKS.md](BENCHMARKS.md) (2026-11-29).
 - [ ] Latence Hermes (10-18 s au démarrage Python) : mode serveur Hermes s'il existe — à vérifier
       avant d'investir.
 
@@ -332,8 +332,9 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
       2026-11-29).
 - [ ] Un vrai tour **Claude**, **Hermes** et **Antigravity** avec de vrais jetons (jamais en CI,
       jamais dans un dépôt) : le faux runner ne prouve ni les arguments réels ni l'enveloppe réelle.
-- [ ] Charge : 24 résidents au repos, 10 tâches parallèles de runners mélangés, `kill` pendant un
-      lot (`scripts/measure.sh`), mémoire et fils mesurés avant / après.
+- [x] Charge : 24 résidents au repos, 10 tâches parallèles de runners mélangés, `kill` pendant un
+      lot (`scripts/measure.sh --load`), mémoire et fils mesurés avant / après dans
+      [BENCHMARKS.md](BENCHMARKS.md) (2026-11-29).
 - [x] Robustesse du pont : corps JSON invalide, `Content-Length` menteur, deux `/reset` de suite,
       client qui part en plein tour — un test par cas, sans panique
       (`tests/e2e/agent_mode.rs`, 4 tests, 2026-11-29).

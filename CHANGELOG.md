@@ -14,6 +14,11 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - Tâches planifiées par défaut des modèles : `x` (`15m`, `08:00-22:00`), `google` (`30m`, `08:00-20:00`) et `monitor` (`5m`) exposent `defaults.schedule` et l'estampillent à la création (`create_agent`) si aucun `schedule` explicite n'est déjà posé.
 - Garde-fou de publication (`config::publish::guard`) branché dans le fil de travail des résidents (`src/residents/worker.rs` après `reload_env()`) : les tours des agents `x` et `google` reçoivent le marqueur `[PUBLICATION] verrouillée (mode brouillon uniquement)` tant que `SWARM_ALLOW_PUBLISH=1` n'est pas posé (y compris à chaud dans `.env`).
 - Durcissement CI : workflow nocturne `.github/workflows/nightly.yml` (matrice 3 OS × 3 passages + `--no-default-features` + couverture `cargo-llvm-cov`), étape `clippy --no-default-features`, job `coverage` et auto-test de `scripts/check-encoding.sh` dans `.github/workflows/ci.yml`.
+- Mesures de charge (`scripts/measure.sh --load [--json]` et `docs/BENCHMARKS.md`, mesurés sous Windows 11 le 2026-11-29 sur `swarm-control 0.3.0` release) :
+  - Binaire release : `3.61 Mio` (`3 785 216` octets) ; agent headless au repos : `6.61 Mio` (`6 926 336` octets).
+  - 24 résidents au repos : `6.42 Mio` (`6` fils) → `8.74 Mio` (`54` fils) actifs → `7.56 Mio` (`4` fils) après arrêt.
+  - 10 tâches parallèles (`claude`/`hermes`/`antigravity`) : `10/10` réussies (`3048 ms` interne, `3281 ms` murale HTTP, `7.56 → 8.34 Mio`, `5` fils).
+  - `kill` pendant un lot `SLEEP` (4 tâches) : `4/4` tués (`0` processus `fake_cli` orphelin, `8.46 → 8.88 → 8.59 Mio`, `5` fils).
 
 ### Corrigé
 
