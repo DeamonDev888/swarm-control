@@ -7,6 +7,8 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-29
+
 ### Ajouté
 
 - Compilation d'agent local (K12) : `SWARM_AGENT_PATH=<dossier>` et `swarm-control build <agent> --path <dossier>` font pointer la dépendance `swarm-control` du crate généré vers un dossier local (jamais par défaut ; sans eux, la version publiée reste épinglée).
