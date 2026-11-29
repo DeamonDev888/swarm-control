@@ -9,7 +9,7 @@
 |---|---|
 | `cargo fmt --check` | ✅ |
 | `cargo clippy --all-targets --all-features -- -D warnings` | ✅ |
-| `cargo test --all-features` | ✅ 580 tests de lib + 94 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
+| `cargo test --all-features` | ✅ 615 tests de lib + 117 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
 | `cargo deny check` | ✅ (`paste` ignoré, RUSTSEC-2024-0436) |
 | `cargo build --release --no-default-features` | ✅ |
 | CI (`main`, 3 systèmes + Rust 1.85) | ✅ |
@@ -44,7 +44,7 @@ tour Claude avec un vrai jeton.**
 Résumé (détail : PLAN §2) : **§4.1-4.3 faits** ; **§4.4 et §4.6 partiels** (tâches planifiées sans
 test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé de vraie compilation) ;
 **§4.5 (runner générique) et §4.7 (outils 11 → 7) : rien de fait** ; §5 en cours ; §6 rien.
-580 tests de lib et 94 e2e verts.
+615 tests de lib et 117 e2e verts.
 
 ## 4.1 Modèles d'agents
 
@@ -121,7 +121,8 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       schedule process-wide comme le dialecte) et couvrir par un test.
 - [ ] Modèles `x`, `google`, `monitor` : aucun `schedule` par défaut dans leur JSON ; en poser un
       (sondage des mentions, agenda du jour, surveillance) ou le documenter comme à créer.
-- [ ] Test e2e : un tour planifié arrive une seule fois, marqué `from: "schedule"`.
+- [x] Test e2e : un tour planifié arrive marqué `from: "schedule"`, avec le prompt demandé et sans
+      rafale (`all_tools::a_scheduled_turn_arrives_marked_schedule_without_a_burst`, 2026-11-28).
 - [x] README : `--every 5m "<prompt>"`, fenêtre, limite « pas de cron complet ».
 
 ## 4.5 Runner générique
@@ -242,6 +243,14 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       modifie les mêmes fichiers. Fast-forward/merge avant le commit, sans écraser les visuels
       distants.
 
+- [ ] **K12** Un agent compilé dépend de la version **publiée** de `swarm-control` (`=0.2.1`) :
+      compiler un agent avec des changements non publiés est impossible. `compile::generate` accepte
+      déjà `path_dependency`, rien ne l'active. Ajouter `SWARM_AGENT_PATH=<dossier>` (ou
+      `build --path`), jamais par défaut ; tester que le `Cargo.toml` généré pointe sur le dossier.
+- [ ] **K13** Le `bridgePort` d'un modèle (3011 discord, 3012 whatsapp, 3013 custom) est posé à la
+      création mais **jamais lu** (`templates::bridge_port_of` n'est appelée nulle part) : `--bridge`
+      sans valeur doit prendre celui de la définition, l'argument explicite gardant la priorité.
+
 ## 5. Optimisations
 
 - [x] `pids_alive` (Windows) : cache servi d'abord, `tasklist` seulement pour les PID manquants
@@ -255,7 +264,7 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ## 5. Tests
 
-- [x] Suite verte : 580 unitaires + 94 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
+- [x] Suite verte : 615 unitaires + 117 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
 - [x] Références golden générées et lues (`tests/golden/`) ; `tests/e2e/contracts.rs` vert.
 - [x] Modules longtemps sans test : `binaries/` (33), `store/` (11), `state/` (6), `routing/` (11),
       `instance/claim.rs` (8), `process/` (alive, readers, wait), `registry/`, `owners/`, TUI
@@ -280,6 +289,39 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       `--no-default-features`.
 - [ ] Avant release : `scripts/verify.sh` + vraie compilation d'agent + relecture des fichiers
       témoins de la version précédente.
+
+## 5. Qualité : tout tester, agent par agent et outil par outil *(ajouté le 2026-11-28)*
+
+**Fait le 2026-11-28** : `tests/e2e/all_agents.rs` (13 tests : les **12 agents modèles** de bout en
+bout — création depuis le modèle, crate et icône des persistants, persona et secrets masqués, deux
+tours avec reprise de session, résident avec ses 11 outils, mémoire, mode agent avec pont HTTP,
+suppression — plus un garde qui échoue si un modèle est ajouté sans test) ;
+`tests/e2e/all_tools.rs` (10 tests : `run_control` complet, les 3 runners avec un même modèle,
+`copyEnvFrom`, `unit`, dialectes `whatsapp` / `raw` / asynchrone, dialecte inconnu refusé, tâche
+planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agent`, `agent_config`,
+`agent_resident`, `list_agents`. **Smoke manuel sur le binaire release** : 57 contrôles sur 57
+(12 agents, lot de 10 tâches, compilation réelle des 5 exécutables persistants, chacun lancé :
+`--version`, `ask`, pont `/health` `/status` `/send`).
+
+- [ ] Tests unitaires encore absents (fichiers de plus de 40 lignes sans `cfg(test)`) :
+      `run_batch/launch.rs` et `routed.rs`, `run_control/mod.rs`, `registry/lifecycle.rs`,
+      `runners/antigravity/mod.rs`, `runners/hermes/outcome.rs`, `residents/{mod,host,server}.rs`,
+      `agents/update.rs`, `agents/claude/create.rs`, `agents/hermes/{create,exec}.rs`,
+      `tools/{schema,delete_agent}.rs`.
+- [ ] Automatiser le smoke release (12 agents + compilation réelle de 2 persistants) :
+      `scripts/smoke.sh` et job CI Linux « smoke-release » (cargo + faux runner), lancé avant
+      chaque tag.
+- [ ] Test e2e : un tour **écrit** un souvenir (l'agent appelle `memory_store` par son MCP), le tour
+      suivant le retrouve — aujourd'hui seul l'appel direct des outils `memory_*` est testé.
+- [ ] Un vrai tour **Claude**, **Hermes** et **Antigravity** avec de vrais jetons (jamais en CI,
+      jamais dans un dépôt) : le faux runner ne prouve ni les arguments réels ni l'enveloppe réelle.
+- [ ] Charge : 24 résidents au repos, 10 tâches parallèles de runners mélangés, `kill` pendant un
+      lot (`scripts/measure.sh`), mémoire et fils mesurés avant / après.
+- [ ] Robustesse du pont : corps JSON invalide, `Content-Length` menteur, deux `/reset` de suite,
+      client qui part en plein tour — un test par cas, sans panique.
+- [ ] Hermes et Antigravity : les 12 modèles sur chaque runner (aujourd'hui seul `coder`).
+- [ ] Publier la **0.3.0** (rupture : 7 outils) : bump, date du CHANGELOG, MCP Control adapté,
+      tag ; vérifier ensuite `cargo install swarm-control` sur Windows, Linux et macOS.
 
 ## 5. Robustesse, sécurité, distribution
 

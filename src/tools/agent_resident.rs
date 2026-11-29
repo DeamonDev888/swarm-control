@@ -83,3 +83,74 @@ fn list(ws: &Path) -> Value {
         .collect();
     json!({ "count": residents.len(), "residents": residents })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Args, handle, list};
+
+    fn ws(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("swarm-resident-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn args(action: &str, name: Option<&str>, ws: &std::path::Path) -> Args {
+        Args {
+            action: action.into(),
+            name: name.map(String::from),
+            runner: None,
+            config: Some(ws.display().to_string()),
+        }
+    }
+
+    #[test]
+    fn list_d_un_workspace_vide_ne_rend_aucun_resident() {
+        let ws = ws("vide");
+        let out = list(&ws);
+        assert_eq!(
+            (out["count"].as_u64(), out["residents"].as_array().map(Vec::len)),
+            (Some(0), Some(0))
+        );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn start_et_stop_exigent_un_nom() {
+        let ws = ws("nom");
+        for action in ["start", "stop"] {
+            let err = handle(args(action, None, &ws)).unwrap_err().message;
+            assert!(err.contains(&format!("{action} exige name")), "{action} : {err}");
+        }
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn une_action_inconnue_est_refusee() {
+        let ws = ws("action");
+        let err = handle(args("restart", Some("alice"), &ws)).unwrap_err().message;
+        assert!(
+            err.contains("action inconnue 'restart'") && err.contains("start | stop | list"),
+            "{err}"
+        );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn start_d_un_agent_inconnu_est_une_erreur_claire() {
+        let ws = ws("inconnu");
+        let err = handle(args("start", Some("ut-fantome-resident"), &ws)).unwrap_err().message;
+        assert!(err.contains("introuvable"), "{err}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn un_runner_inconnu_est_refuse() {
+        let ws = ws("runner");
+        let mut a = args("list", None, &ws);
+        a.runner = Some("gpt".into());
+        let err = handle(a).unwrap_err().message;
+        assert!(err.contains("runner inconnu"), "{err}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+}

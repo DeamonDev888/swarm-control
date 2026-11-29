@@ -123,3 +123,68 @@ fn set(a: Args) -> ToolResult {
         .map_err(ToolError::invalid_input)?;
     Ok(json!({ "agent": a.name, "changes": changes }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Args, handle};
+    use serde_json::{Value, json};
+
+    fn args(extra: Value) -> Args {
+        let mut base = json!({"action": "get", "name": "alice"});
+        for (k, v) in extra.as_object().unwrap() {
+            base[k] = v.clone();
+        }
+        serde_json::from_value(base).unwrap()
+    }
+
+    #[test]
+    fn set_field_repere_chaque_champ_de_modification() {
+        assert_eq!(args(json!({})).set_field(), None);
+        for (champ, valeur) in [
+            ("model", json!("m")),
+            ("class", json!("coder")),
+            ("mcpServers", json!(["a"])),
+            ("env", json!({"K": "v"})),
+            ("prompt", json!("p")),
+            ("file", json!("prompt.md")),
+            ("content", json!("c")),
+        ] {
+            assert_eq!(args(json!({ champ: valeur })).set_field(), Some(champ), "{champ}");
+        }
+    }
+
+    #[test]
+    fn get_refuse_un_champ_de_modification_en_le_nommant() {
+        let err = handle(args(json!({"model": "x"}))).unwrap_err().message;
+        assert!(err.contains("get ne modifie rien") && err.contains("model"), "{err}");
+    }
+
+    #[test]
+    fn une_action_inconnue_est_refusee() {
+        let err = handle(args(json!({"action": "delete"}))).unwrap_err().message;
+        assert!(err.contains("action inconnue 'delete'") && err.contains("get | set"), "{err}");
+    }
+
+    #[test]
+    fn set_exige_file_et_content_ensemble() {
+        let dir = std::env::temp_dir().join(format!("swarm-agentcfg-{}", std::process::id()));
+        let config = dir.display().to_string();
+        for extra in [json!({"file": "prompt.md"}), json!({"content": "x"})] {
+            let mut a = args(extra);
+            a.action = "set".into();
+            a.config = Some(config.clone());
+            let err = handle(a).unwrap_err().message;
+            assert!(err.contains("file et content vont ensemble"), "{err}");
+        }
+    }
+
+    #[test]
+    fn get_d_un_agent_inconnu_est_une_erreur_claire() {
+        let dir =
+            std::env::temp_dir().join(format!("swarm-agentcfg-inconnu-{}", std::process::id()));
+        let mut a = args(json!({"name": "ut-fantome-config"}));
+        a.config = Some(dir.display().to_string());
+        let err = handle(a).unwrap_err().message;
+        assert!(err.contains("introuvable"), "{err}");
+    }
+}

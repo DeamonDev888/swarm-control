@@ -68,3 +68,118 @@ fn note_servers(ws: &Path, servers: &[String], changes: &mut Vec<String>) {
     }
     changes.push(format!("Serveurs MCP → [{}]", servers.join(", ")));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::apply;
+    use crate::agents::Updates;
+    use crate::agents::paths::claude_settings_path;
+    use serde_json::{Value, json};
+    use std::path::PathBuf;
+
+    fn ws(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "swarm-settings-{tag}-{}-{}",
+            std::process::id(),
+            crate::store::now_ms()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn poser(ws: &std::path::Path, name: &str, settings: &Value) -> PathBuf {
+        let path = claude_settings_path(ws, name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, settings.to_string()).unwrap();
+        path
+    }
+
+    fn lire(path: &std::path::Path) -> Value {
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    fn rien() -> Updates {
+        Updates { model: None, mcp_servers: None, env: None, prompt: None, class: None, file: None }
+    }
+
+    #[test]
+    fn le_modele_change_et_l_ancien_est_rapporte() {
+        let ws = ws("modele");
+        let path = poser(&ws, "alice", &json!({"env": {"ANTHROPIC_MODEL": "ancien"}}));
+        let mut changes = Vec::new();
+        let up = Updates { model: Some("nouveau".into()), ..rien() };
+        apply(&ws, "alice", &up, &mut changes).unwrap();
+        assert_eq!(lire(&path)["env"]["ANTHROPIC_MODEL"], "nouveau");
+        assert_eq!(changes, ["Modèle : ancien → nouveau"]);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn sans_modele_precedent_le_compte_rendu_dit_aucun() {
+        let ws = ws("sans-modele");
+        poser(&ws, "alice", &json!({}));
+        let mut changes = Vec::new();
+        let up = Updates { model: Some("m".into()), ..rien() };
+        apply(&ws, "alice", &up, &mut changes).unwrap();
+        assert_eq!(changes, ["Modèle : (aucun) → m"]);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn les_variables_sont_fusionnees_et_leurs_valeurs_ne_sont_jamais_rapportees() {
+        let ws = ws("env");
+        let path = poser(&ws, "alice", &json!({"env": {"GARDEE": "1"}}));
+        let mut changes = Vec::new();
+        let extra = json!({"SECRET": "abc123", "VIDE": ""});
+        let up = Updates { env: extra.as_object().cloned(), ..rien() };
+        apply(&ws, "alice", &up, &mut changes).unwrap();
+        let env = &lire(&path)["env"];
+        assert_eq!((env["GARDEE"].as_str(), env["SECRET"].as_str()), (Some("1"), Some("abc123")));
+        assert!(changes.iter().all(|c| !c.contains("abc123")), "{changes:?}");
+        assert!(changes.contains(&"Env 'SECRET' → ***".to_string()), "{changes:?}");
+        assert!(changes.contains(&"Env 'VIDE' → (vide)".to_string()), "{changes:?}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn un_env_qui_n_est_pas_un_objet_est_remplace() {
+        let ws = ws("env-faux");
+        let path = poser(&ws, "alice", &json!({"env": "pas un objet"}));
+        let up = Updates { model: Some("m".into()), ..rien() };
+        apply(&ws, "alice", &up, &mut Vec::new()).unwrap();
+        assert_eq!(lire(&path)["env"]["ANTHROPIC_MODEL"], "m");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn des_settings_absents_ou_invalides_sont_une_erreur_claire() {
+        let ws = ws("absents");
+        let err = apply(&ws, "fantome", &rien(), &mut Vec::new()).unwrap_err();
+        assert!(err.contains("settings_fantome.json introuvable ou invalide"), "{err}");
+        let path = claude_settings_path(&ws, "casse");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "[1, 2]").unwrap();
+        let err = apply(&ws, "casse", &rien(), &mut Vec::new()).unwrap_err();
+        assert!(err.contains("introuvable ou invalide"), "{err}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn des_serveurs_mcp_inconnus_sont_signales_quand_mcp_json_existe() {
+        let ws = ws("mcp");
+        std::fs::write(ws.join(".mcp.json"), r#"{"mcpServers":{"memoire":{"url":"http://x"}}}"#)
+            .unwrap();
+        let path = poser(&ws, "alice", &json!({}));
+        let mut changes = Vec::new();
+        let up = Updates { mcp_servers: Some(vec!["memoire".into(), "fantome".into()]), ..rien() };
+        apply(&ws, "alice", &up, &mut changes).unwrap();
+        assert_eq!(lire(&path)["enabledMcpjsonServers"], json!(["memoire", "fantome"]));
+        assert!(
+            changes.iter().any(|c| c.starts_with("ATTENTION") && c.contains("fantome")),
+            "{changes:?}"
+        );
+        assert!(changes.contains(&"Serveurs MCP → [memoire, fantome]".to_string()), "{changes:?}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+}

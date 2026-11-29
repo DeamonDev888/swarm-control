@@ -79,3 +79,92 @@ fn describe(ws: &Path, info: &AgentInfo, details: bool) -> Value {
     }
     v
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Args, handle};
+
+    fn ws(tag: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("swarm-listagents-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn args(details: bool, templates: bool, ws: &std::path::Path) -> Args {
+        Args { details, templates, config: Some(ws.display().to_string()) }
+    }
+
+    #[test]
+    fn un_workspace_vide_ne_liste_aucun_agent_claude_ni_antigravity() {
+        let ws = ws("vide");
+        let out = handle(args(false, false, &ws)).unwrap();
+        // Les profils Hermes vivent hors du workspace (`HERMES_HOME`) : on ne les compte pas.
+        let du_workspace =
+            out["agents"].as_array().unwrap().iter().filter(|a| a["runner"] != "hermes").count();
+        assert_eq!(du_workspace, 0, "{out}");
+        assert_eq!(out["count"], out["agents"].as_array().unwrap().len());
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn templates_rend_les_douze_modeles_integres_et_non_les_agents() {
+        let ws = ws("modeles");
+        let out = handle(args(false, true, &ws)).unwrap();
+        assert!(out.get("agents").is_none(), "{out}");
+        let noms: Vec<&str> = out["templates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        for attendu in [
+            "browser",
+            "coder",
+            "coordinator",
+            "custom",
+            "discord",
+            "explorer",
+            "google",
+            "monitor",
+            "trading",
+            "verifier",
+            "whatsapp",
+            "x",
+        ] {
+            assert!(noms.contains(&attendu), "{attendu} absent de {noms:?}");
+        }
+        assert_eq!(out["count"], noms.len());
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn un_modele_du_workspace_apparait_avec_les_modeles_integres() {
+        let ws = ws("surcharge");
+        let dir = ws.join("templates");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("maison.json"),
+            r#"{"name":"maison","class":"custom","description":"modèle maison","persona":"Tu es maison."}"#,
+        )
+        .unwrap();
+        let out = handle(args(false, true, &ws)).unwrap();
+        let noms: Vec<&str> = out["templates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        assert!(noms.contains(&"maison") && noms.contains(&"discord"), "{noms:?}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn templates_et_details_s_excluent() {
+        let ws = ws("exclusion");
+        let err = handle(args(true, true, &ws)).unwrap_err().message;
+        assert!(err.contains("templates et details s'excluent"), "{err}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+}

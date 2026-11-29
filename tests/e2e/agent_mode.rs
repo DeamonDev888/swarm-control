@@ -9,7 +9,7 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 /// Requête HTTP brute sur le pont ; rend (statut, corps JSON).
-fn http(port: u16, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+pub fn http(port: u16, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
     let payload = body.map(|b| b.to_string()).unwrap_or_default();
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
@@ -27,7 +27,7 @@ fn http(port: u16, method: &str, path: &str, body: Option<Value>) -> (u16, Value
     (status, serde_json::from_str(body).unwrap_or(Value::Null))
 }
 
-fn send(port: u16, message: &str) -> Value {
+pub fn send(port: u16, message: &str) -> Value {
     let (status, body) = http(
         port,
         "POST",

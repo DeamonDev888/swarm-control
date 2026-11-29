@@ -4,6 +4,8 @@
 
 mod agent_cli;
 mod agent_mode;
+mod all_agents;
+mod all_tools;
 mod antigravity;
 mod archetype;
 mod claude_resilience;

@@ -11,13 +11,19 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-Sur `main` : `cargo test --all-features` → **580 tests de la bibliothèque + 94 e2e, 0
+Sur `main` : `cargo test --all-features` → **615 tests de la bibliothèque + 117 e2e, 0
 échec** (aucun test `#[ignore]` ; 2 doc-tests ignorés). `fmt`, `clippy -D warnings` (avec et sans la TUI),
 `cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
 relus (§2). La création d'un agent est aussi validée à la main de bout en bout (compilation réelle
 de l'exécutable comprise) : voir `TODO.md` §0. Les outils sont regroupés en 7, sans alias (`tools_merge.rs`, 10 tests). Restent :
 `tests/e2e/publish_guard.rs` vide, le profil Hermes témoin, un test automatisé de vraie compilation, un
 tour Claude réel (jeton requis), la relecture item par item des 🟡, l'essentiel de §3 et §6.
+
+**Couverture ajoutée le 2026-11-28** : `tests/e2e/all_agents.rs` (les 12 agents modèles de bout en
+bout + garde « un modèle = un test »), `tests/e2e/all_tools.rs` (`run_control`, trois runners,
+`copyEnvFrom`, `unit`, dialectes du pont, tâche planifiée) ; tests unitaires de `settings_edit`,
+`prepare`, `delete`, `run_agent`, `agent_config`, `agent_resident`, `list_agents`. Smoke manuel du
+binaire release : 57 / 57, cinq exécutables persistants compilés pour de vrai et lancés.
 
 ## Règles
 
@@ -98,8 +104,9 @@ test.*
       rouge en CI Windows, à stabiliser avant de le figer).
 
 ### Pont HTTP
-- [ ] Contexte Discord exact (`[DISCORD CONTEXT]`, `CHANNEL_ID`, `USER_NAME`, `USER_ID`,
-      `MESSAGE`) et message brut si ni `channelId` ni `username` — golden.
+- [x] Contexte Discord exact (`[DISCORD CONTEXT]`, `CHANNEL_ID`, `USER_NAME`, `USER_ID`,
+      `MESSAGE`) — `agent_mode::the_bridge_speaks_the_discord_dialect` ; dialectes `whatsapp` et `raw`
+      dans `all_tools.rs`. Reste : le message brut sans `channelId` ni `username`, en golden.
 - [ ] `result` vide si l'agent a déjà posté (identifiant Discord de 17 à 19 chiffres, lien
       `discord.com/channels/`), et pas vide sur un nombre quelconque.
 - [ ] `/reset` pendant un tour → appliqué après le tour ; client déconnecté → tour en file annulé

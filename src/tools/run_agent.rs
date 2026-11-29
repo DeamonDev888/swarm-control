@@ -177,3 +177,68 @@ fn spawn_background(req: RunRequest, live: Arc<LiveRun>, archetype: Option<Strin
     }
     Ok(summary)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{SINGLE_ONLY, handle};
+    use serde_json::{Value, json};
+
+    fn erreur(call: Value) -> String {
+        match handle(call) {
+            Ok(v) => panic!("l'appel aurait dû être refusé : {v}"),
+            Err(e) => e.message,
+        }
+    }
+
+    fn tache() -> Value {
+        json!({"runner": "claude", "prompt": "x"})
+    }
+
+    #[test]
+    fn tasks_exclut_chaque_champ_d_un_run_seul_en_tete_d_appel() {
+        for champ in SINGLE_ONLY {
+            let valeur = match *champ {
+                "verify" | "background" | "autoResume" => json!(true),
+                _ => json!("x"),
+            };
+            let mut call = json!({"tasks": [tache()]});
+            call[*champ] = valeur;
+            let err = erreur(call);
+            assert!(err.contains("tasks exclut") && err.contains(champ), "{champ} : {err}");
+        }
+    }
+
+    #[test]
+    fn wait_all_sans_tasks_est_refuse() {
+        let err = erreur(json!({"runner": "claude", "prompt": "x", "waitAll": false}));
+        assert!(err.contains("waitAll") && err.contains("tasks"), "{err}");
+    }
+
+    #[test]
+    fn un_run_seul_sans_runner_ni_prompt_est_refuse_avec_le_champ_manquant() {
+        let err = erreur(json!({}));
+        assert!(err.contains("arguments invalides") && err.contains("runner"), "{err}");
+        let err = erreur(json!({"runner": "claude"}));
+        assert!(err.contains("prompt"), "{err}");
+    }
+
+    #[test]
+    fn verify_et_background_s_excluent() {
+        let err =
+            erreur(json!({"runner": "claude", "prompt": "x", "verify": true, "background": true}));
+        assert!(err.contains("verify:true exige un tour attendu"), "{err}");
+    }
+
+    #[test]
+    fn un_runner_inconnu_est_refuse_avant_tout_lancement() {
+        let dir = std::env::temp_dir().display().to_string();
+        let err = erreur(json!({"runner": "gpt", "prompt": "x", "config": dir}));
+        assert!(err.contains("runner inconnu 'gpt'"), "{err}");
+    }
+
+    #[test]
+    fn une_tache_mal_formee_refuse_tout_le_lot() {
+        let err = erreur(json!({"tasks": [tache(), {"runner": "claude"}]}));
+        assert!(err.contains("arguments invalides") && err.contains("prompt"), "{err}");
+    }
+}
