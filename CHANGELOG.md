@@ -12,6 +12,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - Compilation d'agent local (K12) : `SWARM_AGENT_PATH=<dossier>` et `swarm-control build <agent> --path <dossier>` font pointer la dépendance `swarm-control` du crate généré vers un dossier local (jamais par défaut ; sans eux, la version publiée reste épinglée).
 - Pont HTTP par défaut (K13) : `--bridge` sans valeur et les units systemd générées (`unit:true`) lisent `bridgePort` depuis la définition de l'agent (`--bridge N` garde la priorité).
 - Tâches planifiées par défaut des modèles : `x` (`15m`, `08:00-22:00`), `google` (`30m`, `08:00-20:00`) et `monitor` (`5m`) exposent `defaults.schedule` et l'estampillent à la création (`create_agent`) si aucun `schedule` explicite n'est déjà posé.
+- Garde-fou de publication (`config::publish::guard`) branché dans le fil de travail des résidents (`src/residents/worker.rs` après `reload_env()`) : les tours des agents `x` et `google` reçoivent le marqueur `[PUBLICATION] verrouillée (mode brouillon uniquement)` tant que `SWARM_ALLOW_PUBLISH=1` n'est pas posé (y compris à chaud dans `.env`).
 
 ### Corrigé
 
@@ -27,6 +28,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - `tests/e2e/templates.rs` et unitaires (`agents/templates`) : validation, exposition dans `list_agents {templates:true}` et estampillage à la création des `schedule` par défaut (`x`, `google`, `monitor`).
 - `tests/e2e/all_agents.rs` : couverture étendue aux 12 modèles sur `hermes` et `antigravity` (36 tests nominaux).
 - `src/agents/list/hermes.rs` et `tests/e2e/hermes_profiles.rs` : relecture du profil témoin Hermes 0.1.2 (`tests/fixtures/0.1.2/hermes-home/profiles/bob`).
+- `tests/e2e/publish_guard.rs` et `src/residents/worker.rs` (3 unitaires + 4 e2e) : verrouillage brouillon des résidents `x` et `google`, rechargement à chaud via `.env` et exclusion des autres modèles.
 
 ### Documentation
 

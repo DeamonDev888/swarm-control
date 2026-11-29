@@ -89,9 +89,10 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       par `POST /send {"async":true}` → `202 {"turnId":…}` puis `GET /turn/<id>`). Preuve :
       `tests/e2e/contracts.rs::environment_variables_are_frozen_and_documented` et
       `scripts/check-encoding.sh`.
-- [ ] Brancher `config::publish::guard` avant toute publication X ou envoi Gmail : l'API et ses
-      tests existent (`src/config/publish.rs`), aucun appelant aujourd'hui ; les modèles x/google
-      ne font que l'interdire par consigne.
+- [x] Brancher `config::publish::guard` avant toute publication X ou envoi Gmail : branché dans
+      `src/residents/worker.rs` (après `reload_env()` à chaud, suffixe
+      `[PUBLICATION] verrouillée` tant que `SWARM_ALLOW_PUBLISH != "1"`) ; preuves :
+      `residents/worker.rs` (3 tests) et `tests/e2e/publish_guard.rs` (4 tests, 2026-11-29).
 - [x] Docs : `README.md` et `docs/RESIDENT-AGENTS.md` pour x/google (`serveur_x`, `serveur_google`,
       OAuth et jetons hors binaire dans l'environnement / `.env`, mode brouillon par défaut levé
       par `SWARM_ALLOW_PUBLISH=1`). Preuve : `scripts/check-encoding.sh` et `contracts.rs`.
@@ -279,9 +280,9 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 - [x] Modules longtemps sans test : `binaries/` (33), `store/` (11), `state/` (6), `routing/` (11),
       `instance/claim.rs` (8), `process/` (alive, readers, wait), `registry/`, `owners/`, TUI
       (`TestBackend`).
-- [ ] `tests/e2e/publish_guard.rs` : vide (commentaire seul) ; le remplir avec le garde-fou de
-      publication. (`tools_merge.rs` : fait, 10 tests.) (`compiled.rs` a 2 tests : crate généré,
-      erreur de `build` sans crate.)
+- [x] `tests/e2e/publish_guard.rs` : 4 tests couvrant le garde-fou de publication (`x` / `google`
+      en brouillon par défaut, déverrouillage/reverrouillage à chaud via `.env`, autres modèles
+      épargnés, 2026-11-29). (`tools_merge.rs` : fait, 10 tests.) (`compiled.rs` : 5 tests.)
 - [x] Création d'un agent validée à la main de bout en bout (voir §0) ; tours d'instance
       journalisés, `.env` relu à chaud, classe dans `agents` : tests unitaires et e2e ajoutés.
 - [ ] Automatiser ce smoke (création → tour → résident → compilation → pont HTTP) dans
@@ -341,7 +342,8 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
 
 - [ ] Signature LiteMCP (`auth-sign`) / TLS avant toute écoute hors loopback.
 - [ ] Smoke réel Claude avec un vrai jeton (bloqué : jeton requis).
-- [ ] Garde-fou de publication x/google : branché (voir §4.2), pas seulement l'API.
+- [x] Garde-fou de publication x/google : branché dans `residents/worker.rs` et couvert par
+      `tests/e2e/publish_guard.rs` (2026-11-29).
 - [ ] Logo docs.rs figé sur le tag de la version (réglage docs.rs).
 - [ ] Homebrew / Scoop si la demande existe.
 - [x] **0.2.0** : `Cargo.toml` en 0.2.0, note de migration au CHANGELOG (binaire compilé, OverMind

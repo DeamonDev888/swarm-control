@@ -8,9 +8,8 @@ mod env;
 mod hermes_home;
 mod interpolate;
 mod paths;
-/// Garde-fou de publication des agents x et google : écrit et testé, **sans appelant**
-/// pour l'instant (le marqueur de tour est à venir, PLAN §5 « Robustesse »).
-#[allow(dead_code)]
+/// Garde-fou de publication des agents x et google (PLAN §5 « Robustesse »), branché dans
+/// le fil de travail des résidents.
 pub(crate) mod publish;
 mod state;
 mod timeouts;

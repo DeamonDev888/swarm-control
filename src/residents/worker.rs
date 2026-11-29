@@ -11,6 +11,7 @@ use super::ctx::Ctx;
 use super::schedule::Schedule;
 use super::turn::Turn;
 use super::{schedule, waiting};
+use crate::agents::templates;
 use crate::history;
 use crate::owners::Lease;
 use crate::runners::{self, RunResult};
@@ -72,7 +73,8 @@ fn run_turn(ctx: &Ctx, turn: Turn) {
         finish(ctx, &turn, &result, queued_ms, 0);
         return turn.complete(result, queued_ms, 0);
     }
-    let req = ctx.request_for(&turn);
+    let mut req = ctx.request_for(&turn);
+    apply_publish_guard(ctx, &mut req.prompt, crate::config::publish::guard);
     let live = match waiting::prepare(ctx, &req, &turn.cancelled) {
         Ok(live) => live,
         Err(result) => {
@@ -88,6 +90,34 @@ fn run_turn(ctx: &Ctx, turn: Turn) {
     ctx.end_turn(&result, took);
     finish(ctx, &turn, &result, queued_ms, took.as_millis() as u64);
     turn.complete(result, queued_ms, took.as_millis() as u64);
+}
+
+/// Un agent issu du modèle ou de la classe `x` ou `google` est soumis au garde-fou de
+/// publication (PLAN §4.2 et §5).
+fn is_publish_guarded(ctx: &Ctx) -> bool {
+    let matches_target = |s: &str| matches!(s, "x" | "google");
+    templates::template_of(&ctx.workspace, &ctx.agent, ctx.runner)
+        .as_deref()
+        .is_some_and(matches_target)
+        || templates::class_of(&ctx.workspace, &ctx.agent, ctx.runner)
+            .as_deref()
+            .is_some_and(matches_target)
+}
+
+/// Suffixe le prompt du tour avec le verrouillage de publication lorsque l'agent est `x` ou
+/// `google` et que le garde-fou refuse (jamais préfixé pour préserver les en-têtes).
+fn apply_publish_guard(
+    ctx: &Ctx,
+    prompt: &mut String,
+    guard: impl FnOnce(&str) -> Result<(), String>,
+) {
+    if !is_publish_guarded(ctx) {
+        return;
+    }
+    if let Err(motif) = guard("publication") {
+        prompt.push_str("\n\n[PUBLICATION] verrouillée (mode brouillon uniquement) : ");
+        prompt.push_str(&motif);
+    }
 }
 
 /// Consigne le tour dans le journal et garde sa sortie pour `logs` / la TUI.
@@ -247,5 +277,68 @@ mod tests {
         // Une réponse sans sortie brute est gardée telle quelle.
         let small = RunResult { result: "courte".into(), ..Default::default() };
         assert_eq!(tail(&small), "courte");
+    }
+
+    fn stamp_agent(ctx: &Ctx, template: &str, class: Option<&str>) {
+        let path = crate::agents::claude_settings_path(&ctx.workspace, &ctx.agent);
+        crate::store::write_json_atomic(&path, &serde_json::json!({})).unwrap();
+        templates::stamp(&ctx.workspace, &ctx.agent, ctx.runner, template, class).unwrap();
+    }
+
+    #[test]
+    fn le_garde_fou_de_publication_suffixe_le_prompt_pour_x_et_google_quand_refuse() {
+        for (tag, template, class) in [
+            ("x-modele", "x", Some("x")),
+            ("google-modele", "google", Some("google")),
+            ("classe-x", "custom", Some("x")),
+            ("sans-classe-google", "google", None),
+        ] {
+            let ctx = ctx(tag);
+            stamp_agent(&ctx, template, class);
+            let mut prompt = "[DISCORD CONTEXT]\n\nMESSAGE: publie ce message".to_string();
+            apply_publish_guard(&ctx, &mut prompt, |what| {
+                Err(format!("refus de « {what} » : mode brouillon"))
+            });
+            assert!(
+                prompt.starts_with("[DISCORD CONTEXT]\n\nMESSAGE: publie ce message"),
+                "{tag} : le préfixe doit rester intact : {prompt}"
+            );
+            assert!(
+                prompt.contains("\n\n[PUBLICATION] verrouillée (mode brouillon uniquement) : "),
+                "{tag} : marqueur attendu : {prompt}"
+            );
+            assert!(prompt.contains("refus de « publication »"), "{tag} : {prompt}");
+            let _ = std::fs::remove_dir_all(&ctx.workspace);
+        }
+    }
+
+    #[test]
+    fn le_garde_fou_de_publication_laisse_le_prompt_intact_quand_autorise() {
+        for (tag, template) in [("x-ok", "x"), ("google-ok", "google")] {
+            let ctx = ctx(tag);
+            stamp_agent(&ctx, template, Some(template));
+            let mut prompt = "publie ce message".to_string();
+            apply_publish_guard(&ctx, &mut prompt, |_| Ok(()));
+            assert_eq!(prompt, "publie ce message", "{tag}");
+            let _ = std::fs::remove_dir_all(&ctx.workspace);
+        }
+    }
+
+    #[test]
+    fn le_garde_fou_de_publication_ignore_les_autres_agents() {
+        for (tag, template) in
+            [("coder", Some("coder")), ("discord", Some("discord")), ("brut", None)]
+        {
+            let ctx = ctx(tag);
+            if let Some(tpl) = template {
+                stamp_agent(&ctx, tpl, Some(tpl));
+            }
+            let mut prompt = "message normal".to_string();
+            apply_publish_guard(&ctx, &mut prompt, |_| {
+                panic!("le garde-fou ne doit pas être appelé pour {tag}")
+            });
+            assert_eq!(prompt, "message normal", "{tag}");
+            let _ = std::fs::remove_dir_all(&ctx.workspace);
+        }
     }
 }
