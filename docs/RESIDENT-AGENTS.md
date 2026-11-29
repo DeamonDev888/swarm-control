@@ -42,10 +42,10 @@ continu ou être joint par un pair.
 ## Classe et modèles
 
 Chaque agent a une **classe** (`discord`, `whatsapp`, `x`, `google`, `custom`, `coder`, `browser`,
-`explorer`, `coordinator`, `monitor`, `verifier`) : c'est elle qui choisit son logo dans
+`explorer`, `coordinator`, `monitor`, `trading`, `verifier`) : c'est elle qui choisit son logo dans
 MCP Control, plus aucune devinette sur le nom. Elle est publiée par l'outil `status` du résident, par
 `/status` du pont et par `list_agents`. `create_agent {template:"discord"}` crée un agent à partir
-d'un des 11 modèles intégrés (persona, classe, serveurs MCP attendus) ; `list_agents {templates:true}` ou
+d'un des 12 modèles intégrés (persona, classe, serveurs MCP attendus) ; `list_agents {templates:true}` ou
 `swarm-control templates` les listent, et `<workspace>/templates/<nom>.json` en surcharge un.
 
 ## 2. Ce qui vit en mémoire, par agent résident
@@ -146,6 +146,59 @@ les routes sauf `/health` (`Authorization: Bearer …`, comparaison à durée co
 routeurs externes doivent l'envoyer, comme le fait déjà le client `peers` en interne. Sans
 jeton, l'écoute reste en **loopback** : toute écoute sur une autre interface est refusée au
 démarrage.
+
+<a id="agents-x-google-et-passerelle-whatsapp"></a>
+#### Passerelle WhatsApp externe
+
+Architecture : `webhook WhatsApp → passerelle externe → POST /send` sur le pont de l'agent
+(`whatsapp --headless --bridge 3012 --bridge-dialect whatsapp`, port par défaut `3012` du modèle
+`whatsapp`).
+
+- **Dialecte `--bridge-dialect whatsapp`** (les trois dialectes acceptés sont `discord` par défaut,
+  `whatsapp` et `raw`) : `POST /send` attend `{message, chat, sender, group}` (tous les champs
+  contextuels sont optionnels ; si `chat`, `sender` et `group` sont absents, `message` est transmis
+  brut). Lorsque l'un de ces champs est présent, le pont injecte le bloc :
+  ```text
+  [WHATSAPP CONTEXT]
+  CHAT: <chat ou unknown>
+  SENDER: <sender ou unknown>
+  GROUP: <group ou unknown>
+  =======================
+  MESSAGE: <message>
+  ```
+  L'origine journalisée vaut `whatsapp:<sender>` et la réponse applique la même règle que Discord
+  (traces nettoyées, texte vidé si l'agent a déjà posté via `serveur_whatsapp`).
+- **Coupures des passerelles à 30-60 s (mode asynchrone)** : un envoi synchrone annule le tour en
+  file si le client HTTP se déconnecte. Pour éviter qu'un webhook ou une passerelle qui coupe à
+  30-60 s n'interrompe le tour, la passerelle passe `{"async":true}` dans `POST /send` :
+  - le pont répond immédiatement `202 {"turnId":"…"}` et poursuit le tour en arrière-plan (file
+    bornée à 32 demandes en attente, `429` au-delà) ;
+  - la passerelle interroge `GET /turn/<id>` qui retourne `{"turnId":"…","state":"running"}`,
+    puis `{"turnId":"…","state":"done","result":…,"session_id":…}` ou
+    `{"turnId":"…","state":"error","error":…}` ;
+  - chaque tour asynchrone est conservé **1 h** (`TTL 1 h`), puis oublié (`404`).
+
+#### Agents `x` et `google` (MCP externes, OAuth, brouillon)
+
+Ces deux modèles intégrés n'ouvrent pas de pont HTTP : ils travaillent par sondage planifié
+(`schedule` / `--every`) via leurs serveurs MCP externes respectifs :
+
+| Modèle | Serveur MCP attendu | Variables requises | Rôle |
+|---|---|---|---|
+| `x` | `serveur_x` | `X_API_TOKEN` | veille mentions et messages directs, préparation de réponses |
+| `google` | `serveur_google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | tri Gmail et préparation d'agenda Calendar |
+
+- **OAuth et jetons hors binaire** : aucun secret n'est embarqué dans le binaire ni écrit dans la
+  définition de l'agent. Les jetons et identifiants OAuth (`X_API_TOKEN`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`, etc.) vivent dans l'environnement du process ou dans le `.env` du
+  workspace / `SWARM_EXTERNAL_ENV_PATH`, **relus à chaud** quand leur date ou taille change au début
+  de chaque tour (et via l'outil MCP `reload` ou `swarm-control reload`).
+- **Mode brouillon par défaut et `SWARM_ALLOW_PUBLISH=1`** : par défaut (`SWARM_ALLOW_PUBLISH`
+  absente), toute publication ou envoi externe au nom de l'utilisateur (post X, réponse à une
+  mention, envoi Gmail, création ou modification d'événement Calendar) reste verrouillé : l'agent
+  prépare un brouillon pour relecture humaine. Seule la valeur exacte `SWARM_ALLOW_PUBLISH=1`
+  (posée dans l'environnement ou `.env`, jamais dans la définition de l'agent ; `0`, `true`, `yes`
+  ou un espace refusent) lève ce garde-fou.
 
 ## 5. Payloads
 

@@ -9,7 +9,7 @@
 |---|---|
 | `cargo fmt --check` | ✅ |
 | `cargo clippy --all-targets --all-features -- -D warnings` | ✅ |
-| `cargo test --all-features` | ✅ 684 tests de lib + 120 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
+| `cargo test --all-features` | ✅ 687 tests de lib + 121 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
 | `cargo deny check` | ✅ (`paste` ignoré, RUSTSEC-2024-0436) |
 | `cargo build --release --no-default-features` | ✅ |
 | CI (`main`, 3 systèmes + Rust 1.85) | ✅ |
@@ -44,7 +44,7 @@ tour Claude avec un vrai jeton.**
 Résumé (détail : PLAN §2) : **§4.1-4.3 faits** ; **§4.4 et §4.6 partiels** (tâches planifiées sans
 test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé de vraie compilation) ;
 **§4.5 (runner générique) et §4.7 (outils 11 → 7) : rien de fait** ; §5 en cours ; §6 rien.
-684 tests de lib et 120 e2e verts.
+687 tests de lib et 121 e2e verts.
 
 ## 4.1 Modèles d'agents
 
@@ -84,12 +84,17 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ### Reste
 
-- [ ] Passerelle WhatsApp externe : la documenter (webhook → `POST /send`, coupure à 30-60 s,
-      reprise par `/turn/<id>`), comme le routeur Discord l'est pour `discord`.
+- [x] Passerelle WhatsApp externe documentée (`README.md`, `docs/RESIDENT-AGENTS.md` :
+      `webhook → passerelle → POST /send`, `--bridge-dialect whatsapp`, coupure à 30-60 s gérée
+      par `POST /send {"async":true}` → `202 {"turnId":…}` puis `GET /turn/<id>`). Preuve :
+      `tests/e2e/contracts.rs::environment_variables_are_frozen_and_documented` et
+      `scripts/check-encoding.sh`.
 - [ ] Brancher `config::publish::guard` avant toute publication X ou envoi Gmail : l'API et ses
       tests existent (`src/config/publish.rs`), aucun appelant aujourd'hui ; les modèles x/google
       ne font que l'interdire par consigne.
-- [ ] Docs : `README` et `RESIDENT-AGENTS.md` pour x/google (MCP externes, OAuth, brouillon).
+- [x] Docs : `README.md` et `docs/RESIDENT-AGENTS.md` pour x/google (`serveur_x`, `serveur_google`,
+      OAuth et jetons hors binaire dans l'environnement / `.env`, mode brouillon par défaut levé
+      par `SWARM_ALLOW_PUBLISH=1`). Preuve : `scripts/check-encoding.sh` et `contracts.rs`.
 - [ ] Routeur Discord en Rust (crate à part, runtime async) — après §6.
 
 ## 4.3 Agents de l'essaim
@@ -265,7 +270,7 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ## 5. Tests
 
-- [x] Suite verte : 684 unitaires + 120 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
+- [x] Suite verte : 687 unitaires + 121 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
 - [x] Références golden générées et lues (`tests/golden/`) ; `tests/e2e/contracts.rs` vert.
 - [x] Modules longtemps sans test : `binaries/` (33), `store/` (11), `state/` (6), `routing/` (11),
       `instance/claim.rs` (8), `process/` (alive, readers, wait), `registry/`, `owners/`, TUI

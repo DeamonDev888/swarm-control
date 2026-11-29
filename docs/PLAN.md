@@ -94,8 +94,9 @@ logos. Reste la doc README et la lecture de `class` par MCP Control (dépôt à 
 
 ### 4.2 Agents persistants (README : Discord, WhatsApp, X, Google, Custom)
 
-**État** : pont et 5 modèles faits (dialectes, `async`, `/turn`). Reste la passerelle WhatsApp
-documentée, le garde-fou de publication câblé dans les agents x/google, et la migration §6.
+**État** : pont, 5 modèles et documentation faits (dialectes, `async`, `/turn`, passerelle
+WhatsApp externe et agents `x`/`google` dans `README.md` et `docs/RESIDENT-AGENTS.md`). Restent
+le branchement du garde-fou de publication dans les agents x/google et la migration §6.
 
 | Agent | Entrée (qui le réveille) | Sortie (comment il répond) | À faire |
 |---|---|---|---|

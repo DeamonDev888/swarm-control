@@ -213,6 +213,9 @@ discord --headless --bridge 3011
 | `POST /reset` | oublie la session |
 | `GET /status` · `GET /health` | état de l'agent · sonde de vie |
 
+- **Passerelle WhatsApp externe** : `--bridge-dialect whatsapp` active le format `[WHATSAPP CONTEXT]` (`{message, chat, sender, group}`). Pour les passerelles et webhooks qui coupent à 30-60 s, `POST /send` avec `{"async":true}` répond aussitôt `202 {"turnId":…}` et laisse consulter le résultat via `GET /turn/<id>`.
+- **Agents `x` et `google`** : s'appuient sur des serveurs MCP externes (`serveur_x`, `serveur_google`) avec jetons et OAuth gérés hors binaire par l'environnement (`.env`), en **brouillon par défaut** tant que `SWARM_ALLOW_PUBLISH=1` n'est pas posé — détails dans [docs/RESIDENT-AGENTS.md](docs/RESIDENT-AGENTS.md#agents-x-google-et-passerelle-whatsapp).
+
 Sous Linux, `create_agent(…, executable:true, unit:true)` écrit en plus un service systemd prêt à l'emploi
 (`<workspace>/bridge/units/swarm-<agent>.service`). Il n'est **jamais activé tout seul** : l'outil vous rend la
 commande `sudo systemctl enable --now …` à lancer quand vous êtes prêt.

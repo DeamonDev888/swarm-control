@@ -11,7 +11,7 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-Sur `main` : `cargo test --all-features` → **684 tests de la bibliothèque + 120 e2e, 0
+Sur `main` : `cargo test --all-features` → **687 tests de la bibliothèque + 121 e2e, 0
 échec** (aucun test `#[ignore]` ; 2 doc-tests ignorés). `fmt`, `clippy -D warnings` (avec et sans la TUI),
 `cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
 relus (§2). La création d'un agent est aussi validée à la main de bout en bout (compilation réelle
