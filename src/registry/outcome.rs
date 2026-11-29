@@ -1,4 +1,4 @@
-//! Résultat final d'un run, gardé pour `agent_control status` et `wait`.
+//! Résultat final d'un run, gardé pour `run_control status` et `wait`.
 
 #[derive(Clone, Debug, Default)]
 pub struct Outcome {

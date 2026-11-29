@@ -1,4 +1,4 @@
-//! Arguments de `agent_control`.
+//! Arguments de `run_control`.
 
 use serde::Deserialize;
 

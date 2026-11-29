@@ -1,23 +1,18 @@
 [
   {
-    "description": "Contrôle les runs : status (état + PID + session), stream (sortie en direct, since=timestamp), wait (bloque jusqu'à la fin), kill (arrêt de l'arbre de processus), list (tous les runs).",
+    "description": "Configuration d'un agent. get : lit ses fichiers (prompt, settings, MCP, env — secrets masqués). set : modifie model, class, mcpServers, env (clé→valeur), prompt — ou réécrit un fichier entier (file: prompt.md | settings.json | .mcp.json | skill.md, avec content).",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "action": {
           "enum": [
-            "status",
-            "stream",
-            "wait",
-            "kill",
-            "list"
+            "get",
+            "set"
           ],
           "type": "string"
         },
-        "agentName": {
-          "description": "Agent ciblé",
-          "maxLength": 128,
-          "minLength": 1,
+        "class": {
+          "description": "set : classe / logo de l'agent (chaîne vide ou \"auto\" pour effacer)",
           "type": [
             "string",
             "null"
@@ -31,8 +26,63 @@
             "null"
           ]
         },
-        "runId": {
-          "description": "Run ciblé (rendu par run_agent background:true)",
+        "content": {
+          "description": "set : contenu complet du fichier (avec file)",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "set : variables d'environnement à écrire",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "set : fichier à réécrire (avec content)",
+          "enum": [
+            "prompt.md",
+            "settings.json",
+            ".mcp.json",
+            "skill.md"
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mcpServers": {
+          "description": "set : serveurs MCP (noms de .mcp.json)",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "model": {
+          "description": "set : nouveau modèle",
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Agent",
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "prompt": {
+          "description": "set : nouveau prompt système",
           "minLength": 1,
           "type": [
             "string",
@@ -50,22 +100,55 @@
             "string",
             "null"
           ]
+        }
+      },
+      "required": [
+        "action",
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "agent_config"
+  },
+  {
+    "description": "Résidence des agents. start : rend l'agent RÉSIDENT (chargé en mémoire, serveur MCP propre annoncé sous swarm-<agent>, file de demandes, fil de travail) et rend son URL ; ses outils sont ask, status, stop, history, logs, config, session, reload et memory_*. stop : arrête l'agent (tour en cours tué, file vidée, serveur fermé) ; il reste défini sur disque et sa session est conservée. list : les agents actuellement résidents (instance et URL). Un seul process héberge un agent à la fois.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "stop",
+            "list"
+          ],
+          "type": "string"
         },
-        "sinceTimestamp": {
-          "description": "stream : sortie après ce timestamp (ms)",
-          "maximum": 18446744073709551615,
-          "minimum": 0,
+        "config": {
+          "description": "Racine du workspace (défaut: workspace global)",
+          "minLength": 1,
           "type": [
-            "integer",
+            "string",
             "null"
           ]
         },
-        "timeoutMs": {
-          "description": "Délai de wait en ms (défaut 900000, max 3600000)",
-          "maximum": 3600000,
-          "minimum": 1000,
+        "name": {
+          "description": "Agent (obligatoire pour start et stop)",
+          "maxLength": 128,
+          "minLength": 1,
           "type": [
-            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "runner": {
+          "description": "Runner (si l'agent existe sur plusieurs runners)",
+          "enum": [
+            "claude",
+            "hermes",
+            "antigravity"
+          ],
+          "type": [
+            "string",
             "null"
           ]
         }
@@ -75,88 +158,10 @@
       ],
       "type": "object"
     },
-    "name": "agent_control"
+    "name": "agent_resident"
   },
   {
-    "description": "Rend un agent RÉSIDENT : il est chargé en mémoire avec son propre serveur MCP (annoncé sous swarm-<agent>), une file de demandes et un fil de travail. Rend son URL ; ses outils sont ask, status, stop. Un seul process héberge un agent à la fois.",
-    "inputSchema": {
-      "additionalProperties": false,
-      "properties": {
-        "config": {
-          "description": "Racine du workspace (défaut: workspace global)",
-          "minLength": 1,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "name": {
-          "description": "Agent à rendre résident",
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "runner": {
-          "description": "Runner (si l'agent existe sur plusieurs runners)",
-          "enum": [
-            "claude",
-            "hermes",
-            "antigravity"
-          ],
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
-    },
-    "name": "agent_start"
-  },
-  {
-    "description": "Arrête un agent résident hébergé par cette instance : tour en cours tué, file vidée (chaque demandeur reçoit une erreur), serveur fermé, annonce retirée. L'agent reste défini sur disque et sa session est conservée.",
-    "inputSchema": {
-      "additionalProperties": false,
-      "properties": {
-        "config": {
-          "description": "Racine du workspace (défaut: workspace global)",
-          "minLength": 1,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "name": {
-          "description": "Agent résident à arrêter",
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "runner": {
-          "description": "Runner (si l'agent existe sur plusieurs runners)",
-          "enum": [
-            "claude",
-            "hermes",
-            "antigravity"
-          ],
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
-    },
-    "name": "agent_stop"
-  },
-  {
-    "description": "Crée un agent persistant. Claude : profil agents/<nom>/.claude (prompt, settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil agents/<nom>/.antigravity (CLI agy). Le prompt définit sa persona ; avec template, la persona du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir list_templates. resident:true le rend aussitôt résident (serveur MCP propre, file de demandes). executable:true génère un crate sous <workspace>/agents/<nom>/build/ et lance cargo build --release en arrière-plan (journal : <workspace>/logs/build-<nom>.log) ; le binaire arrive dans <workspace>/bin/<nom>. Sans cargo : erreur claire avec le lien rustup (https://rustup.rs), l'agent reste créé. unit:true (Linux) écrit en plus une unit systemd --headless (écrite, non activée).",
+    "description": "Crée un agent persistant. Claude : profil agents/<nom>/.claude (prompt, settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil agents/<nom>/.antigravity (CLI agy). Le prompt définit sa persona ; avec template, la persona du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir list_agents {templates:true}. resident:true le rend aussitôt résident (serveur MCP propre, file de demandes). executable:true génère un crate sous <workspace>/agents/<nom>/build/ et lance cargo build --release en arrière-plan (journal : <workspace>/logs/build-<nom>.log) ; le binaire arrive dans <workspace>/bin/<nom>. Sans cargo : erreur claire avec le lien rustup (https://rustup.rs), l'agent reste créé. unit:true (Linux) écrit en plus une unit systemd --headless (écrite, non activée).",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -254,7 +259,7 @@
           ]
         },
         "template": {
-          "description": "Modèle d'agent à instancier (voir list_templates) : persona, serveurs MCP attendus, variables requises, défauts executable/unit/port de pont. Surchargeable par <workspace>/templates/<nom>.json",
+          "description": "Modèle d'agent à instancier (voir list_agents {templates:true}) : persona, serveurs MCP attendus, variables requises, défauts executable/unit/port de pont. Surchargeable par <workspace>/templates/<nom>.json",
           "minLength": 1,
           "type": [
             "string",
@@ -316,46 +321,7 @@
     "name": "delete_agent"
   },
   {
-    "description": "Lit les fichiers de configuration d'un agent (prompt, settings, MCP, env — secrets masqués).",
-    "inputSchema": {
-      "additionalProperties": false,
-      "properties": {
-        "config": {
-          "description": "Racine du workspace (défaut: workspace global)",
-          "minLength": 1,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "name": {
-          "description": "Agent",
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "runner": {
-          "description": "Runner (si l'agent existe sur plusieurs runners)",
-          "enum": [
-            "claude",
-            "hermes",
-            "antigravity"
-          ],
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
-    },
-    "name": "get_agent_configs"
-  },
-  {
-    "description": "Liste les agents (Claude, Hermes et Antigravity) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, taille du prompt.",
+    "description": "Liste les agents (Claude, Hermes et Antigravity) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -372,6 +338,13 @@
             "boolean",
             "null"
           ]
+        },
+        "templates": {
+          "description": "Lister les modèles d'agents au lieu des agents",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -379,25 +352,7 @@
     "name": "list_agents"
   },
   {
-    "description": "Liste les modèles d'agents : intégrés (assets/templates/) et surcharges du workspace (<workspace>/templates/) — nom, description, classe, variables requises, serveurs MCP attendus et défauts. `create_agent {template}` les instancie, `doctor --agent X` vérifie leurs prérequis.",
-    "inputSchema": {
-      "additionalProperties": false,
-      "properties": {
-        "config": {
-          "description": "Racine du workspace (défaut: workspace global)",
-          "minLength": 1,
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "type": "object"
-    },
-    "name": "list_templates"
-  },
-  {
-    "description": "Lance un agent persistant (Claude Code, Hermes ou Antigravity). Avec agentName, la session précédente est reprise automatiquement (autoResume) et la nouvelle est sauvegardée : l'agent garde sa mémoire de conversation d'un appel à l'autre. SANS agentName, l'agent est éphémère : un tour, aucune session gardée. archetype lance un tour éphémère avec la persona d'un modèle (ex. coder) : sans agentName ni sessionId, rien de gardé ; explorer et verifier tournent en lecture seule. verify:true fait relire le résultat par l'archétype verifier (champ verified). background:true rend la main tout de suite avec un runId à suivre via agent_control (verify indisponible). Un agent résident (agent_start) est servi par son hôte, quelle que soit l'instance : la demande entre dans sa file (champ routedTo).",
+    "description": "Lance un agent persistant (Claude Code, Hermes ou Antigravity). Avec agentName, la session précédente est reprise automatiquement (autoResume) et la nouvelle est sauvegardée : l'agent garde sa mémoire de conversation d'un appel à l'autre. SANS agentName, l'agent est éphémère : un tour, aucune session gardée. archetype lance un tour éphémère avec la persona d'un modèle (ex. coder) : sans agentName ni sessionId, rien de gardé ; explorer et verifier tournent en lecture seule. verify:true fait relire le résultat par l'archétype verifier (champ verified). background:true rend la main tout de suite avec un runId à suivre via run_control (verify indisponible). Un agent résident (agent_resident) est servi par son hôte, quelle que soit l'instance : la demande entre dans sa file (champ routedTo). tasks:[…] lance jusqu'à 10 runs en parallèle (runners mélangeables, runner et prompt dans chaque tâche, taskId facultatif) ; waitAll:false rend la main dès le premier succès, les autres continuent et restent suivis par run_control.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -459,7 +414,10 @@
         "prompt": {
           "description": "Instruction envoyée à l'agent",
           "minLength": 1,
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "provider": {
           "description": "Provider Hermes (override)",
@@ -476,7 +434,10 @@
             "hermes",
             "antigravity"
           ],
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "sessionId": {
           "description": "Force la reprise d'une session précise",
@@ -486,34 +447,22 @@
             "null"
           ]
         },
-        "verify": {
-          "description": "Fait relire le résultat par l'archétype verifier (champ verified)",
-          "type": [
-            "boolean",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "runner",
-        "prompt"
-      ],
-      "type": "object"
-    },
-    "name": "run_agent"
-  },
-  {
-    "description": "Lance jusqu'à 10 agents en parallèle (runners mélangeables). waitAll:false rend la main dès le premier succès ; les autres continuent et restent suivis par agent_control.",
-    "inputSchema": {
-      "additionalProperties": false,
-      "properties": {
-        "agents": {
+        "tasks": {
+          "description": "Lot de runs parallèles (1 à 10) à la place d'un run seul",
           "items": {
             "additionalProperties": false,
             "properties": {
               "agentName": {
                 "description": "Agent persistant (créé par create_agent). Sa session est reprise automatiquement. Sans agentName : agent éphémère — un tour, rien de sauvegardé.",
                 "maxLength": 128,
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archetype": {
+                "description": "Persona d'un modèle (ex. coder) pour un tour éphémère, sans état ni agentName",
                 "minLength": 1,
                 "type": [
                   "string",
@@ -587,6 +536,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "verify": {
+                "description": "Fait relire le résultat par l'archétype verifier (champ verified)",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -597,30 +553,49 @@
           },
           "maxItems": 10,
           "minItems": 1,
-          "type": "array"
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "verify": {
+          "description": "Fait relire le résultat par l'archétype verifier (champ verified)",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "waitAll": {
-          "description": "Attendre tous les agents (défaut: true)",
+          "description": "Avec tasks : attendre toutes les tâches (défaut: true)",
           "type": [
             "boolean",
             "null"
           ]
         }
       },
-      "required": [
-        "agents"
-      ],
       "type": "object"
     },
-    "name": "run_agents_parallel"
+    "name": "run_agent"
   },
   {
-    "description": "Modifie un agent : model, class, mcpServers, env (clé→valeur), prompt — ou réécrit un fichier entier (file: prompt.md | settings.json | .mcp.json | skill.md, avec content).",
+    "description": "Contrôle les runs : status (état + PID + session), stream (sortie en direct, since=timestamp), wait (bloque jusqu'à la fin), kill (arrêt de l'arbre de processus), list (tous les runs).",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "class": {
-          "description": "Classe / logo de l'agent (chaîne vide ou \"auto\" pour effacer)",
+        "action": {
+          "enum": [
+            "status",
+            "stream",
+            "wait",
+            "kill",
+            "list"
+          ],
+          "type": "string"
+        },
+        "agentName": {
+          "description": "Agent ciblé",
+          "maxLength": 128,
+          "minLength": 1,
           "type": [
             "string",
             "null"
@@ -634,61 +609,8 @@
             "null"
           ]
         },
-        "content": {
-          "description": "Contenu complet du fichier (avec file)",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "env": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Variables d'environnement à écrire",
-          "type": [
-            "object",
-            "null"
-          ]
-        },
-        "file": {
-          "enum": [
-            "prompt.md",
-            "settings.json",
-            ".mcp.json",
-            "skill.md"
-          ],
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "mcpServers": {
-          "description": "Serveurs MCP (noms de .mcp.json)",
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "model": {
-          "minLength": 1,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "name": {
-          "description": "Agent",
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "prompt": {
-          "description": "Nouveau prompt système",
+        "runId": {
+          "description": "Run ciblé (rendu par run_agent background:true ou par un build)",
           "minLength": 1,
           "type": [
             "string",
@@ -706,13 +628,31 @@
             "string",
             "null"
           ]
+        },
+        "sinceTimestamp": {
+          "description": "stream : sortie après ce timestamp (ms)",
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "timeoutMs": {
+          "description": "Délai de wait en ms (défaut 900000, max 3600000)",
+          "maximum": 3600000,
+          "minimum": 1000,
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [
-        "name"
+        "action"
       ],
       "type": "object"
     },
-    "name": "update_agent_config"
+    "name": "run_control"
   }
 ]

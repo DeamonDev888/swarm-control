@@ -424,7 +424,7 @@ pub fn build(ws: &Path, agent: &str, opts: &BuildOptions) -> Result<BuildOutcome
     build_tracked(ws, agent, opts, None)
 }
 
-/// Corps de [`build`] : `run` est le run de compilation suivi par `agent_control` (pid,
+/// Corps de [`build`] : `run` est le run de compilation suivi par `run_control` (pid,
 /// arrêt demandé), `None` pour un appel direct.
 fn build_tracked(
     ws: &Path,
@@ -499,7 +499,7 @@ fn build_tracked(
 /// Lance la compilation en arrière-plan sur un fil nommé ; rend le chemin du journal.
 /// Les erreurs sont écrites dans le journal (et sur stderr), jamais levées.
 /// Lance la commande avec ses deux tubes capturés, publie son pid sur le run et attend sa
-/// fin en surveillant un arrêt demandé (`agent_control kill`) : le process est tué, et le
+/// fin en surveillant un arrêt demandé (`run_control kill`) : le process est tué, et le
 /// run termine en `killed`.
 fn spawn_and_wait(
     cmd: &mut Command,
@@ -550,7 +550,7 @@ fn spawn_reader<R: Read + Send + 'static>(
 pub struct BuildStarted {
     /// Journal de compilation (`<ws>/logs/build-<agent>.log`).
     pub log: PathBuf,
-    /// Run suivi par `agent_control status|list|kill` (clé `build:<agent>`).
+    /// Run suivi par `run_control status|list|kill` (clé `build:<agent>`).
     pub run_id: String,
 }
 
@@ -677,7 +677,7 @@ mod tests {
 
     static SEQ: AtomicU32 = AtomicU32::new(0);
 
-    /// La compilation en arrière-plan est un **run suivi** : visible par `agent_control`
+    /// La compilation en arrière-plan est un **run suivi** : visible par `run_control`
     /// sous la clé `build:<agent>`, terminé (ici en échec : le crate n'existe pas) quand le
     /// fil a fini, et sans bail sur l'agent.
     #[test]

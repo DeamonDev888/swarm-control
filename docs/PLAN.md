@@ -166,9 +166,9 @@ pas de rafale) ; `--every` / `--window` sont parsés mais jamais transmis au ré
   seule), pour qu'un `coordinator` retrouve ce que les autres ont appris.
 - Aucun secret mémorisé : filtrage des motifs de jetons à l'écriture (même règle que `config`).
 
-### 4.7 Outils MCP de l'instance : de 11 à 7 *(0.2.0, avec K9)*
+### 4.7 Outils MCP de l'instance : de 11 à 7 *(0.3.0, rupture assumée)*
 
-**État** : absent — les 11 outils gardent leurs noms, aucun alias, `tools_merge.rs` est vide.
+**État** : **fait le 2026-11-28** (non publié) — l'instance expose 7 outils ; les anciens noms n'existent plus ; `tests/e2e/tools_merge.rs` couvre le regroupement. Restent : les trous de `kill` (ci-dessous) et MCP Control (dépôt à part).
 
 Audit du 2026-11-27 : plusieurs outils font la même chose sous des noms différents, et deux noms
 trompent le modèle (`agent_control` agit sur les **runs**, pas sur les agents ; `agent_start` ne
@@ -197,8 +197,9 @@ Cible (7 outils) :
 
 - Les outils **propres à un résident** (`ask`, `status`, `stop`, `history`, `logs`, `config`,
   `session`) ne changent pas : ce sont ceux de l'agent, pas de l'instance.
-- **Compatibilité** : les anciens noms restent une version comme alias (même handler, description
-  « déprécié : utiliser … »), retirés en 0.3.0.
+- **Compatibilité** : **aucune** — décision du 2026-11-28 : l'interface peut casser, pas d'alias
+  dépréciés. Un client qui appelle un ancien nom reçoit une erreur de protocole ; il doit adopter
+  les 7 noms (`CHANGELOG`, section « Modifié »).
 - **Arrêts, vérifié le 2026-11-27** : dans le même process, `kill` atteint le tour en cours du
   résident ; depuis une autre instance, il ne tue que le CLI, pas la file ; un run fini gardé 1 h
   n'est plus « en cours » et n'a pas de repli disque. À corriger avant de fusionner les arrêts.

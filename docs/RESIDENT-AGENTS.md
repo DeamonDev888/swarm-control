@@ -9,7 +9,7 @@
 > Décidée le 2026-11-26 : les agents
 > sont **résidents**, et l'architecture accepte **plusieurs instances**.
 > Les formats d'annonce (`litemcp-registry`) sont ceux de LiteMCP. Construits : `ask`, `status`,
-> `stop`, `agent_start`, `agent_stop`, `--instance`, le mode agent (`--agent` / binaire renommé,
+> `stop`, `agent_resident`, `--instance`, le mode agent (`--agent` / binaire renommé,
 > `--port`, `serve_agent()`) et le pont `--bridge`. **Dans l'arbre de travail** : les pairs
 > automatiques ; le champ `executable` et le journal sont commités (`efbe821`).
 
@@ -17,7 +17,7 @@
 
 | Objet | Ce que c'est | Où |
 |---|---|---|
-| **Instance** | un process `swarm-control` : un serveur d'administration (11 outils, dont `agent_start`, `agent_stop`) | nom `swarm-control-N`, un port |
+| **Instance** | un process `swarm-control` : un serveur d'administration (7 outils, dont `agent_resident`) | nom `swarm-control-N`, un port |
 | **Agent résident** | un agent *chargé en mémoire* : son propre serveur MCP, sa file de demandes, son fil de travail | nom `swarm-<agent>`, un port |
 | **Pair** | un autre agent résident, retrouvé par le registre LiteMCP | `%TEMP%/litemcp-registry/swarm-*.json` |
 
@@ -45,7 +45,7 @@ Chaque agent a une **classe** (`discord`, `whatsapp`, `x`, `google`, `custom`, `
 `explorer`, `coordinator`, `monitor`, `verifier`) : c'est elle qui choisit son logo dans
 MCP Control, plus aucune devinette sur le nom. Elle est publiée par l'outil `status` du résident, par
 `/status` du pont et par `list_agents`. `create_agent {template:"discord"}` crée un agent à partir
-d'un des 11 modèles intégrés (persona, classe, serveurs MCP attendus) ; `list_templates` ou
+d'un des 11 modèles intégrés (persona, classe, serveurs MCP attendus) ; `list_agents {templates:true}` ou
 `swarm-control templates` les listent, et `<workspace>/templates/<nom>.json` en surcharge un.
 
 ## 2. Ce qui vit en mémoire, par agent résident
@@ -87,7 +87,7 @@ struct AgentHost {            // une entrée par agent résident, dans l'instanc
    passe à `<ws>/bridge/state/<runner>-<agent>.json` (session + dernier run), écrit seulement par
    le propriétaire. Les anciens fichiers ne sont plus lus : ce repli, héritage d'OverMind (qui n'est
    plus supporté), a été retiré.
-4. **Routage** *(✅ construit)* : `run_agent("alice")` (et chaque tâche de `run_agents_parallel`)
+4. **Routage** *(✅ construit)* : `run_agent("alice")` (et chaque tâche de `run_agent {tasks}`)
    d'un agent qui a un hôte vivant est **transmis** à cet hôte par `ask` (un `POST /mcp` en `std`,
    module `peers`), même si l'hôte est l'instance qui reçoit l'appel : la file reste l'unique voie.
    La réponse garde la forme de `run_agent` plus `routedTo {instance, url}`. **Reste local, à la
@@ -101,7 +101,7 @@ struct AgentHost {            // une entrée par agent résident, dans l'instanc
 
 Le même binaire, identifié par son **nom de fichier** ou par `--agent NAME`, ne sert qu'**un
 seul agent résident** : son serveur MCP (`swarm-<agent>`, outils listés au §5), sa
-file, sa session — et **pas de serveur d'administration** (aucun des 11 outils). `--resident` y
+file, sa session — et **pas de serveur d'administration** (aucun des 7 outils). `--resident` y
 est refusé (un agent par process) ; `--port N` fixe le port d'écoute (défaut : premier libre de
 23080..=23099), sur le même `--host` que le MCP.
 
@@ -228,7 +228,7 @@ outil.
    lu (repli retiré). Construit et testé : 16 acquéreurs simultanés → un seul gagnant (bail frais ou laissé
    par un mort), 2 instances sur un même workspace partagent la session et s'excluent mutuellement.
 2. ✅ **Agent résident** : serveur propre, file, `ask` / `status` / `stop`, annonce `swarm-<agent>`,
-   `agent_start` / `agent_stop` / `create_agent resident:true` / `--resident`. Construit et testé
+   `agent_resident` / `create_agent resident:true` / `--resident`. Construit et testé
    de bout en bout : file FIFO sur une même session, `stop` d'un tour, annulation d'une demande qui
    expire avant de démarrer, attente d'un run « à la demande », exclusivité entre instances,
    passage de l'hébergement d'une instance à l'autre, cycles refusés.

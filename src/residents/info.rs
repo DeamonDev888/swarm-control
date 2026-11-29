@@ -1,4 +1,4 @@
-//! Description d'un agent résident, rendue par `agent_start`.
+//! Description d'un agent résident, rendue par `agent_resident(start)`.
 
 use serde_json::{Value, json};
 

@@ -1,4 +1,4 @@
-//! Journal des tours lancés par l'instance (`run_agent`, `run_agents_parallel`).
+//! Journal des tours lancés par l'instance (`run_agent`, `run_agent {tasks}`).
 //!
 //! Un tour d'agent **nommé** exécuté ici est écrit dans `bridge/history/`, comme le ferait
 //! son résident : `from` = cette instance, `queuedMs` = 0 (pas de file). Un tour jetable

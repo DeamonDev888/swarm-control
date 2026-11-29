@@ -17,7 +17,7 @@
 **Des agents IA qui se souviennent, tournent en continu et se parlent entre eux.**
 Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par [LiteMCP](https://github.com/DeamonDev888/litemcp).
 
-[Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-11-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
+[Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-7-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
@@ -252,21 +252,18 @@ fenêtre, pas un cron complet.
 
 ---
 
-## Les 11 outils MCP
+## Les 7 outils MCP
 
 Ce sont les outils que votre client MCP (Claude Code…) voit quand il est branché sur `swarm-control`.
 
 | Outil | Rôle |
 |---|---|
-| `create_agent` | Crée un agent : nom, runner, personnalité, modèle, serveurs MCP. Options : `template` (partir d'un modèle), `resident:true` (l'allume aussitôt), `executable:true` (compile son binaire dédié, voir [3. Un agent = un exécutable](#3-un-agent--un-exécutable)), `unit:true` (service systemd, Linux), `cloneFrom` (Hermes : réutilise les clés d'un profil). |
-| `list_templates` | Liste les modèles d'agents : les 11 intégrés et ceux de `<workspace>/templates/` — nom, description, classe, variables requises, serveurs MCP attendus. `create_agent {template}` les instancie ; `swarm-control templates` fait la même chose en CLI. |
-| `run_agent` | Fait travailler un agent. Avec `agentName` : il reprend sa conversation. Sans : agent **jetable**, un seul tour — `archetype` (`coder`, `explorer`, `verifier`…) lui donne la persona prête à l'emploi de son modèle, et `verify:true` fait relire le résultat par l'archétype `verifier` (permissions restreintes pour `explorer` et `verifier`). `background:true` rend la main tout de suite avec un `runId`. |
-| `run_agents_parallel` | Jusqu'à 10 agents en même temps, runners mélangés. |
-| `agent_control` | Suivre un run : `status`, `stream` (sortie en direct), `wait`, `kill`, `list`. |
-| `agent_start` / `agent_stop` | Allume / éteint un agent **résident**. |
-| `list_agents` | Tous les agents, leur classe (logo), leur session, leur run en cours, leur adresse s'ils sont résidents ; `details:true` ajoute modèle, serveurs MCP et taille du prompt. |
-| `get_agent_configs` | Fichiers d'un agent, **secrets masqués**. |
-| `update_agent_config` | Change modèle, serveurs MCP, variables, prompt. |
+| `create_agent` | Crée un agent : nom, runner, personnalité, modèle, serveurs MCP. Options : `template` (partir d'un modèle), `class`, `resident:true` (l'allume aussitôt), `executable:true` (compile son binaire dédié, voir [3. Un agent = un exécutable](#3-un-agent--un-exécutable)), `unit:true` (service systemd, Linux), `cloneFrom` (Hermes : réutilise les clés d'un profil). |
+| `run_agent` | Fait travailler un agent. Avec `agentName` : il reprend sa conversation. Sans : agent **jetable**, un seul tour — `archetype` (`coder`, `explorer`, `verifier`…) lui donne la persona prête à l'emploi de son modèle, et `verify:true` fait relire le résultat par l'archétype `verifier` (permissions restreintes pour `explorer` et `verifier`). `background:true` rend la main tout de suite avec un `runId`. `tasks:[…]` lance **jusqu'à 10 agents en même temps**, runners mélangés (`waitAll:false` : dès le premier succès). |
+| `run_control` | Suivre un run : `status`, `stream` (sortie en direct), `wait`, `kill`, `list`. |
+| `agent_resident` | Résidence d'un agent : `start` (l'allume), `stop` (l'éteint), `list` (ceux qui sont allumés, avec leur URL). |
+| `list_agents` | Tous les agents, leur classe (logo), leur session, leur run en cours, leur adresse s'ils sont résidents ; `details:true` ajoute modèle, serveurs MCP et taille du prompt. `templates:true` liste à la place les modèles : les 12 intégrés et ceux de `<workspace>/templates/` (`create_agent {template}` les instancie ; `swarm-control templates` fait la même chose en CLI). |
+| `agent_config` | `get` : fichiers d'un agent, **secrets masqués**. `set` : change modèle, classe, serveurs MCP, variables, prompt. |
 | `delete_agent` | Supprime l'agent, sa session et son exécutable dédié (refusé s'il est en train de travailler). |
 
 Chaque outil publie un JSON Schema : les arguments invalides sont refusés avec la liste des problèmes.
@@ -279,7 +276,7 @@ Un agent **résident** reste allumé : il a son propre petit serveur MCP (`swarm
 et traite les demandes une par une, toujours dans la même conversation.
 
 ```text
-agent_start(name:"alice")
+agent_resident(action:"start", name:"alice")
 → {"agent":"alice","url":"http://127.0.0.1:23082/mcp", …}
 ```
 
@@ -288,7 +285,7 @@ pour l'inspecter, `reload` pour relire son `.env`, et `memory_store` / `memory_s
 
 Bon à savoir :
 
-- **Un agent n'est allumé qu'à un seul endroit**, même avec plusieurs `swarm-control` ouverts : un deuxième `agent_start` est refusé et indique où il tourne déjà.
+- **Un agent n'est allumé qu'à un seul endroit**, même avec plusieurs `swarm-control` ouverts : un deuxième `agent_resident(start)` est refusé et indique où il tourne déjà.
 - Si vous appelez `run_agent` sur un agent résident, la demande est **transmise automatiquement** là où il tourne.
 - Les agents peuvent **s'appeler entre eux** (`ask`) ; les boucles (A → B → A) sont détectées et refusées.
 - Plusieurs serveurs sur la même machine ? Chacun prend un numéro (`swarm-control-1`, `-2`…, ou `--instance N`).
@@ -389,7 +386,7 @@ pour copier sa config, son `.env` et ses skills.
 <summary><b>Erreur <code>AGENT_BUSY</code></b></summary>
 
 L'agent est déjà en train de travailler (deux réponses en même temps abîmeraient sa conversation).
-Attendez la fin, ou arrêtez le run : `agent_control(action:"kill", …)`. Les agents résidents, eux, mettent les
+Attendez la fin, ou arrêtez le run : `run_control(action:"kill", …)`. Les agents résidents, eux, mettent les
 demandes en file d'attente.
 </details>
 

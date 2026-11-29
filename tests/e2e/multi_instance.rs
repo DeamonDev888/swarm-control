@@ -8,7 +8,7 @@ use serde_json::json;
 /// Attend que le run en arrière-plan de `agent` ait un PID (le CLI est lancé).
 fn wait_for_pid(h: &crate::harness::Harness, agent: &str) {
     let started = || {
-        let status = ok(h, "agent_control", json!({"action": "status", "agentName": agent}));
+        let status = ok(h, "run_control", json!({"action": "status", "agentName": agent}));
         status["pid"].is_number()
     };
     assert!(eventually(8, started), "le run de {agent} n'a jamais démarré");
@@ -38,13 +38,13 @@ fn another_instance_cannot_run_an_agent_that_is_running() {
     assert!(err && msg.to_string().contains("run en cours"), "{msg}");
 
     // B retrouve le run de A depuis le disque (il n'est pas dans sa mémoire).
-    let status = ok(&b, "agent_control", json!({"action": "status", "agentName": "alice"}));
+    let status = ok(&b, "run_control", json!({"action": "status", "agentName": "alice"}));
     assert_eq!(status["source"], "disk", "{status}");
     assert_eq!(status["status"], "running");
     assert_eq!(status["alive"], true);
 
     // Une fois le run de A arrêté, le bail est libéré et B peut lancer l'agent.
-    ok(&a, "agent_control", json!({"action": "kill", "agentName": "alice"}));
+    ok(&a, "run_control", json!({"action": "kill", "agentName": "alice"}));
     // Le run tué libère son bail en se terminant : on l'attend au lieu de le supposer.
     assert!(
         eventually(5, || !lease_file(&a.ws, "claude", "alice").exists()),

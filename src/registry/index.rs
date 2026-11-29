@@ -59,7 +59,7 @@ pub fn begin(
 }
 
 /// Ouvre le run d'une **compilation d'agent** (`swarm-control build`, `create_agent`) :
-/// même table que les tours, donc visible par `agent_control status|list|kill`, sous la
+/// même table que les tours, donc visible par `run_control status|list|kill`, sous la
 /// clé `build:<agent>`. Pas de bail : compiler ne réserve pas l'agent, qui peut servir
 /// pendant ce temps. Pas de fichier d'état non plus (voir `finish_quiet`).
 pub fn begin_build(agent: &str, workspace: &Path) -> Arc<LiveRun> {
@@ -76,7 +76,7 @@ pub fn begin_build(agent: &str, workspace: &Path) -> Arc<LiveRun> {
 fn busy_here(agent: Option<&str>, runner: &str, run_id: &str) -> String {
     format!(
         "AGENT_BUSY: l'agent '{}' ({runner}) a déjà un run en cours ({run_id}). \
-         Utilise agent_control (wait/kill) avant d'en relancer un.",
+         Utilise run_control (wait/kill) avant d'en relancer un.",
         agent.unwrap_or("?")
     )
 }
@@ -85,7 +85,7 @@ fn busy_elsewhere(busy: Busy, agent: &str, runner: &str) -> String {
     match busy {
         Busy::Held(h) => format!(
             "AGENT_BUSY: l'agent '{agent}' ({runner}) tourne déjà dans une autre instance \
-             ({}, run {}). Attends sa fin ou arrête-le là-bas (agent_control kill).",
+             ({}, run {}). Attends sa fin ou arrête-le là-bas (run_control kill).",
             h.instance, h.run_id
         ),
         Busy::Pending => format!(

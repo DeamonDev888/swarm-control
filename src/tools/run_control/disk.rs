@@ -66,7 +66,7 @@ mod tests {
     use crate::process;
     use crate::registry;
     use crate::store::now_ms;
-    use crate::tools::agent_control::args::ControlArgs;
+    use crate::tools::run_control::args::ControlArgs;
     use litemcp::prelude::ToolResult;
     use serde_json::{Value, json};
     use std::path::{Path, PathBuf};

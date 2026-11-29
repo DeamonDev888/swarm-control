@@ -24,7 +24,7 @@ pub fn eventually(secs: u64, mut cond: impl FnMut() -> bool) -> bool {
 fn a_resident_agent_serves_ask_and_status_and_announces_itself() {
     let h = start(&[]);
     ok(&h, "create_agent", json!({"name": "alice", "prompt": "Tu es Alice."}));
-    let info = ok(&h, "agent_start", json!({"name": "alice"}));
+    let info = ok(&h, "agent_resident", json!({"action": "start", "name": "alice"}));
     assert_eq!(info["name"], "swarm-alice");
     assert_eq!(info["runner"], "claude");
     let url = info["url"].as_str().unwrap().to_string();

@@ -9,6 +9,21 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ### Modifié
 
+- ⚠ **Rupture : 11 outils MCP → 7**, sans alias (les anciens noms n'existent plus ; un appel
+  renvoie une erreur de protocole) :
+
+  | Avant | Maintenant |
+  |---|---|
+  | `run_agents_parallel` | `run_agent {tasks:[…], waitAll}` (1 à 10 tâches ; `runner` et `prompt` dans chaque tâche) |
+  | `agent_control` | `run_control` (même schéma : il agit sur les **runs**) |
+  | `agent_start`, `agent_stop` | `agent_resident {action: start \| stop \| list}` |
+  | `get_agent_configs`, `update_agent_config` | `agent_config {action: get \| set}` |
+  | `list_templates` | `list_agents {templates:true}` |
+
+  Inchangés : `create_agent`, `delete_agent`, `list_agents`, `run_agent` (un run seul).
+  `agent_resident {action:"list"}` est nouveau : les agents actuellement résidents, avec leur URL.
+  Les outils d'un agent résident (`ask`, `status`, `stop`…) ne changent pas.
+
 - Modèle par défaut d'un agent Claude créé sans modèle : `claude-sonnet-5-5` (au lieu de
   `claude-sonnet-4-6`). `ANTHROPIC_MODEL` et `model` gardent la priorité.
 - `swarm-control agents` affiche la **classe** de chaque agent (colonne `CLASSE`, `custom` si

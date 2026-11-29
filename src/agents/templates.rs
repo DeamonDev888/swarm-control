@@ -7,7 +7,7 @@
 //! chaînes de la persona sont interpolées (`$VAR` / `${VAR}`) avec
 //! `config::interpolate_json`, et les variables requises sont vérifiées avant création.
 //!
-//! Consommateurs : `create_agent {template}` (instanciation), `list_templates` et
+//! Consommateurs : `create_agent {template}` (instanciation), `list_agents {templates:true}` et
 //! `swarm-control templates` (liste), `doctor --agent X` (prérequis).
 
 use super::files::io;
@@ -180,7 +180,7 @@ pub struct TemplateInfo {
 }
 
 impl TemplateInfo {
-    /// Ligne JSON, telle que renvoyée par `list_templates` et `swarm-control templates --json`.
+    /// Ligne JSON, telle que renvoyée par `list_agents {templates:true}` et `swarm-control templates --json`.
     pub fn to_json(&self) -> Value {
         json!({
             "name": self.name,

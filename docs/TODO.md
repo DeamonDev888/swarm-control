@@ -9,7 +9,7 @@
 |---|---|
 | `cargo fmt --check` | ✅ |
 | `cargo clippy --all-targets --all-features -- -D warnings` | ✅ |
-| `cargo test --all-features` | ✅ 580 tests de lib + 84 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
+| `cargo test --all-features` | ✅ 580 tests de lib + 94 e2e, 0 échec (aucun test `#[ignore]` : la vraie compilation a été validée à la main, voir §4.8) |
 | `cargo deny check` | ✅ (`paste` ignoré, RUSTSEC-2024-0436) |
 | `cargo build --release --no-default-features` | ✅ |
 | CI (`main`, 3 systèmes + Rust 1.85) | ✅ |
@@ -20,11 +20,12 @@ binaires renommés. **Elle ne livre pas** (restent ouverts ci-dessous) : le regr
 11 → 7 (§4.7), le runner générique JSON (§4.5), le panneau mémoire de la TUI, le branchement du
 garde-fou de publication x/google, la migration Discord du serveur (§6).
 
-**Constat du 2026-11-28 : l'instance expose toujours 11 outils** (liste figée dans
-`tests/golden/tools-instance.json`). **Aucune des 10 cases de §4.7 n'est faite** ; le regroupement
-11 → 7 est reporté à la 0.3.0, avec ses alias et l'adaptation de MCP Control.
+**Outils : 11 → 7 faits le 2026-11-28** (non publié, rupture assumée, **sans alias**) : l'instance
+expose `create_agent`, `delete_agent`, `list_agents`, `agent_config`, `agent_resident`, `run_agent`
+(`tasks`) et `run_control` (liste figée dans `tests/golden/tools-instance.json`, tests dans
+`tests/e2e/tools_merge.rs`). Restent : MCP Control (dépôt à part) et les trous de `kill` (§4.7).
 
-**Livré depuis la 0.2.1, non publié** (CHANGELOG « Unreleased », `main` 048f015) : modèle Claude par
+**Livré depuis la 0.2.1, non publié** (CHANGELOG « Unreleased ») : outils regroupés 11 → 7 ; modèle Claude par
 défaut `claude-sonnet-5-5` ; `.env` du workspace relu à chaud par `create_agent`,
 `update_agent_config` et chaque tour ; tours `run_agent` / `run_agents_parallel` journalisés ;
 colonne `CLASSE` de `swarm-control agents` ; `peek_runner` refuse un nom invalide ; fichiers
@@ -43,7 +44,7 @@ tour Claude avec un vrai jeton.**
 Résumé (détail : PLAN §2) : **§4.1-4.3 faits** ; **§4.4 et §4.6 partiels** (tâches planifiées sans
 test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé de vraie compilation) ;
 **§4.5 (runner générique) et §4.7 (outils 11 → 7) : rien de fait** ; §5 en cours ; §6 rien.
-580 tests de lib et 84 e2e verts, CI verte sur `main`.
+580 tests de lib et 94 e2e verts.
 
 ## 4.1 Modèles d'agents
 
@@ -155,28 +156,27 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ## 4.7 Outils MCP de l'instance : de 11 à 7
 
-*État 2026-11-28 : 11 outils exposés, aucun regroupement commencé, `tests/e2e/tools_merge.rs` vide. Reporté à la 0.3.0.*
+*État 2026-11-28 : regroupement fait, sans alias (l'interface peut casser). Reste MCP Control et les trous de `kill`.*
 
 - [x] Question tranchée : `agent_control kill` atteint le tour du résident **dans le même
       process** ; depuis une autre instance il ne tue que le CLI (pas la file) ; un run fini gardé
       1 h n'est plus « en cours » et n'a pas de repli disque. À corriger avant de fusionner les
       arrêts.
-- [ ] `run_agent` accepte `tasks:[…]` (10 max) et `waitAll` → absorbe `run_agents_parallel`.
-- [ ] `agent_control` renommé `run_control` (`status | stream | wait | kill | list`).
-- [ ] `agent_start` + `agent_stop` → `agent_resident {start | stop | list}`.
-- [ ] `get_agent_configs` + `update_agent_config` → `agent_config {get | set}`.
-- [ ] `list_templates` → `list_agents {templates:true}`.
-- [ ] Anciens noms gardés une version comme alias « déprécié » (même handler) : 7 alias
-      (`run_agents_parallel`, `agent_control`, `agent_start`, `agent_stop`, `get_agent_configs`,
-      `update_agent_config`, `list_templates`), retrait en 0.3.0.
+- [x] `run_agent` accepte `tasks:[…]` (10 max) et `waitAll` → absorbe `run_agents_parallel`.
+- [x] `agent_control` renommé `run_control` (`status | stream | wait | kill | list`).
+- [x] `agent_start` + `agent_stop` → `agent_resident {start | stop | list}`.
+- [x] `get_agent_configs` + `update_agent_config` → `agent_config {get | set}`.
+- [x] `list_templates` → `list_agents {templates:true}`.
+- [x] ~~Anciens noms gardés comme alias~~ : **abandonné** (décision du 2026-11-28, l'interface peut
+      casser) ; les anciens noms répondent une erreur de protocole (test `the_old_tool_names_are_gone`).
 - [ ] Corriger les trous de `kill` trouvés ci-dessus (autre instance, run fini < 1 h, repli disque).
-- [ ] Adapter la CLI (`agents`, `run`, `runs`), `tests/e2e/tools_list.rs` (11 → 7 + 7 alias),
-      `README` (« Les 10 outils MCP »), `RESIDENT-AGENTS.md`, `ARCHITECTURE.md`.
-- [ ] MCP Control (dépôt à part) : passer aux nouveaux noms, garder les anciens en repli tant que
-      des instances 0.1.x tournent.
-- [ ] Tests `tests/e2e/tools_merge.rs` (aujourd'hui 3 lignes de commentaire) : chaque alias rend la
-      même chose que le nouvel outil ; `run_agent {tasks}` avec 1 et 10 tâches ; `waitAll:false`
-      rend au premier succès.
+- [x] Adapter la CLI, `tests/e2e/tools_list.rs` (7 outils), `README`, `RESIDENT-AGENTS.md`,
+      `ARCHITECTURE.md`, golden.
+- [ ] MCP Control (dépôt à part) : passer aux 7 noms (`run_control`, `agent_resident`, `agent_config`,
+      `run_agent {tasks}`, `list_agents {templates}`) ; plus aucun ancien nom n'est servi.
+- [x] Tests `tests/e2e/tools_merge.rs` (10) : lot de 1 et de 10 tâches, bornes, `waitAll:false`,
+      exclusions, `agent_resident` start/list/stop, `agent_config` get/set, `list_agents {templates}`,
+      anciens noms disparus.
 
 ## 4.8 Compilation native des agents persistants
 
@@ -255,13 +255,13 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 
 ## 5. Tests
 
-- [x] Suite verte : 580 unitaires + 84 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
+- [x] Suite verte : 580 unitaires + 94 e2e (Windows, 2026-11-28) ; CI verte sur les 3 systèmes et Rust 1.85.
 - [x] Références golden générées et lues (`tests/golden/`) ; `tests/e2e/contracts.rs` vert.
 - [x] Modules longtemps sans test : `binaries/` (33), `store/` (11), `state/` (6), `routing/` (11),
       `instance/claim.rs` (8), `process/` (alive, readers, wait), `registry/`, `owners/`, TUI
       (`TestBackend`).
-- [ ] `tests/e2e/tools_merge.rs` et `tests/e2e/publish_guard.rs` : vides (commentaire seul) ; les
-      remplir avec §4.7 et le garde-fou de publication. (`compiled.rs` a 2 tests : crate généré,
+- [ ] `tests/e2e/publish_guard.rs` : vide (commentaire seul) ; le remplir avec le garde-fou de
+      publication. (`tools_merge.rs` : fait, 10 tests.) (`compiled.rs` a 2 tests : crate généré,
       erreur de `build` sans crate.)
 - [x] Création d'un agent validée à la main de bout en bout (voir §0) ; tours d'instance
       journalisés, `.env` relu à chaud, classe dans `agents` : tests unitaires et e2e ajoutés.
@@ -291,7 +291,7 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 - [x] **0.2.0** : `Cargo.toml` en 0.2.0, note de migration au CHANGELOG (binaire compilé, OverMind
       retiré ; les outils regroupés sont reportés), publication crates.io et binaires par le workflow
       de release (tag `v0.2.0`).
-- [ ] **0.3.0** : outils regroupés 11 → 7 (§4.7), runner générique (§4.5), panneau mémoire TUI.
+- [ ] **0.3.0** : runner générique (§4.5), panneau mémoire TUI ; les outils regroupés (§4.7) sont faits, à publier avec.
 
 ## 6. Agent Discord — serveur 192.168.40.9
 

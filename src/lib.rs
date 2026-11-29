@@ -28,7 +28,7 @@
 //! | `runners`   | cycle de run : reprise de session, lancement, retente         |
 //! | `residents` | agents résidents : serveur MCP propre, file, fil de travail   |
 //! | `routing`   | run d'un agent hébergé → transmis à son hôte                  |
-//! | `tools`     | les 10 outils MCP de l'instance                               |
+//! | `tools`     | les 7 outils MCP de l'instance                                |
 //! | `server`    | serveur LiteMCP de l'instance                                 |
 //! | `cli`       | ligne de commande                                             |
 

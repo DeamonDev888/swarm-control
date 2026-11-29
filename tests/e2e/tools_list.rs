@@ -16,17 +16,13 @@ fn exposes_the_eleven_tools() {
     assert_eq!(
         names,
         [
-            "agent_control",
-            "agent_start",
-            "agent_stop",
+            "agent_config",
+            "agent_resident",
             "create_agent",
             "delete_agent",
-            "get_agent_configs",
             "list_agents",
-            "list_templates",
             "run_agent",
-            "run_agents_parallel",
-            "update_agent_config"
+            "run_control"
         ]
     );
 }

@@ -75,14 +75,14 @@ fn antigravity_agent_lifecycle_and_sessions() {
     // update_agent_config + get_agent_configs (secrets masqués).
     ok(
         &h,
-        "update_agent_config",
-        json!({
+        "agent_config",
+        json!({"action": "set",
             "name": "nova",
             "model": "gemini-flash",
             "env": {"GEMINI_API_KEY": "super-secret-token-123456"}
         }),
     );
-    let cfg = ok(&h, "get_agent_configs", json!({"name": "nova"}));
+    let cfg = ok(&h, "agent_config", json!({"action": "get", "name": "nova"}));
     let settings_str = cfg["files"]["settings.json"].as_str().unwrap();
     assert!(settings_str.contains("gemini-flash"), "{settings_str}");
     assert!(!settings_str.contains("super-secret-token-123456"), "secret non masqué");

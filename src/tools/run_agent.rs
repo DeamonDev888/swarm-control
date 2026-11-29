@@ -4,13 +4,15 @@ use super::errors::invalid;
 use super::run_args::{
     RunArgs, annotate_verified, result_json, routed_json, run_verifier, with_archetype,
 };
+use super::run_batch;
 use super::schema::run_object;
 use crate::registry::{LiveRun, Outcome, Status};
 use crate::routing;
 use crate::runners::{self, RunRequest};
 use litemcp::prelude::*;
 use litemcp::zod;
-use serde_json::json;
+use serde::Deserialize;
+use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -20,32 +22,92 @@ const DESCRIPTION: &str = "Lance un agent persistant (Claude Code, Hermes ou Ant
     session gardée. archetype lance un tour éphémère avec la persona d'un modèle (ex. coder) : sans \
     agentName ni sessionId, rien de gardé ; explorer et verifier tournent en lecture seule. verify:true \
     fait relire le résultat par l'archétype verifier (champ verified). background:true rend la main tout \
-    de suite avec un runId à suivre via agent_control (verify indisponible). Un agent résident \
-    (agent_start) est servi par son hôte, quelle que soit l'instance : la demande entre dans sa file \
-    (champ routedTo).";
+    de suite avec un runId à suivre via run_control (verify indisponible). Un agent résident \
+    (agent_resident) est servi par son hôte, quelle que soit l'instance : la demande entre dans sa file \
+    (champ routedTo). tasks:[…] lance jusqu'à 10 runs en parallèle (runners mélangeables, runner et \
+    prompt dans chaque tâche, taskId facultatif) ; waitAll:false rend la main dès le premier succès, \
+    les autres continuent et restent suivis par run_control.";
+
+/// Champs de tête d'un appel `tasks` : ils décrivent un run seul et n'ont pas de sens ici.
+const SINGLE_ONLY: &[&str] = &[
+    "runner",
+    "prompt",
+    "agentName",
+    "sessionId",
+    "autoResume",
+    "model",
+    "provider",
+    "path",
+    "config",
+    "archetype",
+    "verify",
+    "background",
+];
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Batch {
+    tasks: Vec<RunArgs>,
+    wait_all: Option<bool>,
+}
+
+fn run_extras(obj: zod::Obj) -> zod::Obj {
+    obj.opt(
+        "archetype",
+        zod::describe(
+            "Persona d'un modèle (ex. coder) pour un tour éphémère, sans état ni agentName",
+            zod::string().min(1),
+        ),
+    )
+    .opt(
+        "verify",
+        zod::describe(
+            "Fait relire le résultat par l'archétype verifier (champ verified)",
+            zod::boolean(),
+        ),
+    )
+}
 
 pub fn register(builder: ServerBuilder) -> ServerBuilder {
-    let schema = run_object()
-        .opt(
-            "archetype",
-            zod::describe(
-                "Persona d'un modèle (ex. coder) pour un tour éphémère, sans état ni agentName",
-                zod::string().min(1),
-            ),
-        )
-        .opt(
-            "verify",
-            zod::describe(
-                "Fait relire le résultat par l'archétype verifier (champ verified)",
-                zod::boolean(),
-            ),
-        )
+    let task = run_extras(run_object(true)).opt("taskId", zod::string().min(1)).strict();
+    let schema = run_extras(run_object(false))
         .opt("background", zod::describe("Ne pas attendre : renvoie un runId", zod::boolean()))
+        .opt(
+            "tasks",
+            zod::describe(
+                "Lot de runs parallèles (1 à 10) à la place d'un run seul",
+                zod::array(task).min(1).max(10),
+            ),
+        )
+        .opt(
+            "waitAll",
+            zod::describe("Avec tasks : attendre toutes les tâches (défaut: true)", zod::boolean()),
+        )
         .strict();
     builder.tool_parse("run_agent", DESCRIPTION, schema, handle)
 }
 
-fn handle(args: RunArgs) -> ToolResult {
+/// Un run seul, ou un lot (`tasks`) : le schéma accepte les deux formes, le handler tranche.
+fn handle(call: Value) -> ToolResult {
+    if call.get("tasks").is_some() {
+        if let Some(field) = SINGLE_ONLY.iter().find(|f| call.get(**f).is_some()) {
+            return Err(invalid(format!(
+                "tasks exclut `{field}` au niveau de l'appel : mets-le dans chaque tâche"
+            )));
+        }
+        let batch: Batch = serde_json::from_value(call)
+            .map_err(|e| invalid(format!("arguments invalides : {e}")))?;
+        return run_batch::run(batch.tasks, batch.wait_all.unwrap_or(true));
+    }
+    if call.get("waitAll").is_some() {
+        return Err(invalid("waitAll n'a de sens qu'avec tasks"));
+    }
+    let args: RunArgs =
+        serde_json::from_value(call).map_err(|e| invalid(format!("arguments invalides : {e}")))?;
+    run_one(args)
+}
+
+fn run_one(args: RunArgs) -> ToolResult {
     if args.verify && args.background {
         return Err(invalid(
             "verify:true exige un tour attendu (sans background:true) : la relecture doit annoter la réponse.",
@@ -93,7 +155,7 @@ fn spawn_background(req: RunRequest, live: Arc<LiveRun>, archetype: Option<Strin
         "agentName": req.agent,
         "runner": req.runner.as_str(),
         "status": "running",
-        "hint": "suivre avec agent_control (status | stream | wait | kill)",
+        "hint": "suivre avec run_control (status | stream | wait | kill)",
     });
     let for_thread = Arc::clone(&live);
     let spawned =

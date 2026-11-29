@@ -11,8 +11,8 @@ fn parallel_agents_report_each_task() {
     ok(&h, "create_agent", json!({"name": "p2", "prompt": "b"}));
     let r = ok(
         &h,
-        "run_agents_parallel",
-        json!({"agents": [
+        "run_agent",
+        json!({"tasks": [
             {"runner": "claude", "agentName": "p1", "prompt": "un", "taskId": "t1"},
             {"runner": "claude", "agentName": "p2", "prompt": "deux"},
             {"runner": "claude", "agentName": "ghost", "prompt": "trois"}

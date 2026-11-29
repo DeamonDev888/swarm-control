@@ -47,8 +47,8 @@ fn fallback_token_is_used_on_401() {
     ok(&h, "create_agent", json!({"name": "eve", "prompt": "p"}));
     ok(
         &h,
-        "update_agent_config",
-        json!({"name": "eve", "env": {"AUTH_FALLBACK_1": "backup-token"}}),
+        "agent_config",
+        json!({"action": "set", "name": "eve", "env": {"AUTH_FALLBACK_1": "backup-token"}}),
     );
     let r =
         ok(&h, "run_agent", json!({"runner": "claude", "agentName": "eve", "prompt": "FAIL401"}));

@@ -1,4 +1,4 @@
-//! Outil `agent_control` : status / stream / wait / kill / list des runs.
+//! Outil `run_control` : status / stream / wait / kill / list des runs.
 //!
 //! Un run absent de la mémoire (serveur redémarré depuis) est cherché dans le
 //! registre disque (`disk.rs`).
@@ -28,7 +28,10 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         .opt("agentName", name_schema("Agent ciblé"))
         .opt(
             "runId",
-            zod::describe("Run ciblé (rendu par run_agent background:true)", zod::string().min(1)),
+            zod::describe(
+                "Run ciblé (rendu par run_agent background:true ou par un build)",
+                zod::string().min(1),
+            ),
         )
         .opt("runner", runner_opt())
         .opt(
@@ -45,8 +48,8 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         .opt("config", config_opt())
         .strict();
     builder
-        .tool_parse("agent_control", DESCRIPTION, schema, handle)
-        .annotate("agent_control", ToolAnnotations::new().title("Contrôler les runs"))
+        .tool_parse("run_control", DESCRIPTION, schema, handle)
+        .annotate("run_control", ToolAnnotations::new().title("Contrôler les runs"))
 }
 
 fn handle(args: ControlArgs) -> ToolResult {

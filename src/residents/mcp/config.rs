@@ -1,6 +1,6 @@
 //! Outil `config` : les fichiers de configuration de l'agent, secrets masqués.
 //!
-//! Même lecture que l'outil d'instance `get_agent_configs` (`agents::get_configs`) : un seul
+//! Même lecture que l'outil d'instance `agent_config(get)` (`agents::get_configs`) : un seul
 //! chemin de masquage, donc jamais de secret en clair dans une réponse d'outil.
 
 use crate::agents;

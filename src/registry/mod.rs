@@ -2,7 +2,7 @@
 //!
 //! Trois couches :
 //! - **mémoire** : chaque run vivant (`LiveRun`) avec PID, statut, session et
-//!   sortie horodatée — lu par `agent_control` ;
+//!   sortie horodatée — lu par `run_control` ;
 //! - **disque** : le dernier run de chaque agent dans son fichier d'état
 //!   (`bridge/state/`), pour le retrouver après redémarrage ou depuis une autre instance ;
 //! - **bail** (`owners`) : un run nommé détient le bail de son agent jusqu'à sa fin,

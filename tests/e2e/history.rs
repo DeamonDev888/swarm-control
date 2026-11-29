@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 fn three_turns_are_journaled_and_history_pages_backwards() {
     let h = start(&[]);
     ok(&h, "create_agent", json!({"name": "alice", "prompt": "p"}));
-    let info = ok(&h, "agent_start", json!({"name": "alice"}));
+    let info = ok(&h, "agent_resident", json!({"action": "start", "name": "alice"}));
     let port = port_of(info["url"].as_str().unwrap());
     for prompt in ["un", "deux", "trois"] {
         ok_at(port, "ask", json!({"prompt": prompt}));
@@ -44,7 +44,7 @@ fn three_turns_are_journaled_and_history_pages_backwards() {
 fn session_logs_and_config_tools() {
     let h = start(&[]);
     ok(&h, "create_agent", json!({"name": "bob", "prompt": "p"}));
-    let info = ok(&h, "agent_start", json!({"name": "bob"}));
+    let info = ok(&h, "agent_resident", json!({"action": "start", "name": "bob"}));
     let port = port_of(info["url"].as_str().unwrap());
     ok_at(port, "ask", json!({"prompt": "bonjour"}));
 
@@ -82,7 +82,7 @@ fn session_logs_and_config_tools() {
 fn logs_tail_is_bounded() {
     let h = start(&[]);
     ok(&h, "create_agent", json!({"name": "carl", "prompt": "p"}));
-    let info = ok(&h, "agent_start", json!({"name": "carl"}));
+    let info = ok(&h, "agent_resident", json!({"action": "start", "name": "carl"}));
     let port = port_of(info["url"].as_str().unwrap());
     ok_at(port, "ask", json!({"prompt": "ééééé"}));
     let logs: Value = ok_at(port, "logs", json!({"tail": 16}));
@@ -97,7 +97,7 @@ fn logs_tail_is_bounded() {
 fn the_journal_rotates_at_the_configured_size() {
     let h = start(&[("SWARM_HISTORY_MAX", "1024")]);
     ok(&h, "create_agent", json!({"name": "dora", "prompt": "p"}));
-    let info = ok(&h, "agent_start", json!({"name": "dora"}));
+    let info = ok(&h, "agent_resident", json!({"action": "start", "name": "dora"}));
     let port = port_of(info["url"].as_str().unwrap());
     // Une ligne de tour dépasse alors 1 Kio : chaque ajout fait tourner le fichier.
     let long = "x".repeat(1000);
@@ -131,7 +131,7 @@ fn instance_turns_of_a_named_agent_are_journaled() {
         json!({"runner": "claude", "agentName": "bea", "prompt": "de fond", "background": true}),
     );
     let run_id = fond["runId"].as_str().expect("runId").to_string();
-    ok(&h, "agent_control", json!({"action": "wait", "runId": run_id}));
+    ok(&h, "run_control", json!({"action": "wait", "runId": run_id}));
     ok(&h, "run_agent", json!({"runner": "claude", "prompt": "jetable"}));
 
     let file = h.ws.join("bridge").join("history").join("claude-bea.jsonl");

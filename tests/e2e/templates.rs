@@ -1,4 +1,4 @@
-//! Modèles d'agents (PLAN §4.1) : outil `list_templates`, `create_agent {template}`,
+//! Modèles d'agents (PLAN §4.1) : outil `list_agents {templates:true}`, `create_agent {template}`,
 //! surcharge `<workspace>/templates/` et prérequis vus par `doctor --agent`.
 
 use crate::harness::{command, start};
@@ -6,9 +6,9 @@ use crate::rpc::{call, ok, ok_at, port_of};
 use serde_json::json;
 
 #[test]
-fn list_templates_exposes_the_built_ins() {
+fn list_agents_with_templates_exposes_the_built_ins() {
     let h = start(&[]);
-    let v = ok(&h, "list_templates", json!({}));
+    let v = ok(&h, "list_agents", json!({"templates": true}));
     let items = v["templates"].as_array().expect("templates").to_vec();
     // Les 11 modèles intégrés (PLAN §4.1) sont tous listés, en builtin.
     assert!(items.len() >= 11, "{v}");
@@ -46,8 +46,8 @@ fn list_templates_exposes_the_built_ins() {
     let resp = crate::rpc::rpc(
         &h,
         "tools/call",
-        Some("list_templates"),
-        json!({"name": "list_templates", "arguments": {"nope": 1}}),
+        Some("list_agents"),
+        json!({"name": "list_agents", "arguments": {"templates": true, "nope": 1}}),
     );
     assert_eq!(resp["error"]["code"], -32602, "{resp}");
 }
@@ -110,7 +110,7 @@ fn status_and_list_agents_expose_the_stamped_class_even_for_a_misleading_name() 
 
     // Le résident publie la même classe dans son outil `status` (le pont `/status` passe
     // par le même `status_json`).
-    let info = ok(&h, "agent_start", json!({ "name": "sniperbot_analyst" }));
+    let info = ok(&h, "agent_resident", json!({"action": "start",  "name": "sniperbot_analyst" }));
     let status = ok_at(port_of(info["url"].as_str().unwrap()), "status", json!({}));
     assert_eq!(status["class"], "discord", "{status}");
 }
@@ -146,7 +146,7 @@ fn the_workspace_overrides_a_template() {
     )
     .unwrap();
     assert!(prompt.contains("SURCHARGE-E2E"), "{prompt}");
-    let list = ok(&h, "list_templates", json!({}));
+    let list = ok(&h, "list_agents", json!({"templates": true}));
     let coder = list["templates"]
         .as_array()
         .unwrap()

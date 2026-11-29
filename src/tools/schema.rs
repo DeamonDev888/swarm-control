@@ -20,40 +20,37 @@ pub fn str_array(desc: &str) -> impl Schema + 'static {
     zod::describe(desc, zod::array(zod::string().min(1)))
 }
 
-/// Champs d'un run (`run_agent` et chaque entrée de `run_agents_parallel`).
-pub fn run_object() -> Obj {
-    zod::object()
-        .field(
-            "runner",
-            zod::describe(
-                "claude = Claude Code, hermes = Nous Hermes, antigravity = Antigravity CLI (agy)",
-                zod::enumeration(RUNNERS),
-            ),
-        )
-        .field("prompt", zod::describe("Instruction envoyée à l'agent", zod::string().min(1)))
-        .opt(
-            "agentName",
-            name_schema(
-                "Agent persistant (créé par create_agent). Sa session est reprise automatiquement. \
+/// Champs d'un run (`run_agent` seul, ou chaque entrée de `run_agent {tasks}`).
+/// `required` : `runner` et `prompt` obligatoires (une tâche) ou facultatifs (appel de tête,
+/// où `tasks` les remplace).
+pub fn run_object(required: bool) -> Obj {
+    let runner = zod::describe(
+        "claude = Claude Code, hermes = Nous Hermes, antigravity = Antigravity CLI (agy)",
+        zod::enumeration(RUNNERS),
+    );
+    let prompt = zod::describe("Instruction envoyée à l'agent", zod::string().min(1));
+    let head = if required {
+        zod::object().field("runner", runner).field("prompt", prompt)
+    } else {
+        zod::object().opt("runner", runner).opt("prompt", prompt)
+    };
+    head.opt(
+        "agentName",
+        name_schema(
+            "Agent persistant (créé par create_agent). Sa session est reprise automatiquement. \
                  Sans agentName : agent éphémère — un tour, rien de sauvegardé.",
-            ),
-        )
-        .opt(
-            "sessionId",
-            zod::describe("Force la reprise d'une session précise", zod::string().min(1)),
-        )
-        .opt(
-            "autoResume",
-            zod::describe(
-                "Reprendre la dernière session de l'agent (défaut: true)",
-                zod::boolean(),
-            ),
-        )
-        .opt("model", zod::describe("Modèle (override du modèle de l'agent)", zod::string().min(1)))
-        .opt("provider", zod::describe("Provider Hermes (override)", zod::string().min(1)))
-        .opt(
-            "path",
-            zod::describe("Répertoire de travail du run (défaut: workspace)", zod::string().min(1)),
-        )
-        .opt("config", config_opt())
+        ),
+    )
+    .opt("sessionId", zod::describe("Force la reprise d'une session précise", zod::string().min(1)))
+    .opt(
+        "autoResume",
+        zod::describe("Reprendre la dernière session de l'agent (défaut: true)", zod::boolean()),
+    )
+    .opt("model", zod::describe("Modèle (override du modèle de l'agent)", zod::string().min(1)))
+    .opt("provider", zod::describe("Provider Hermes (override)", zod::string().min(1)))
+    .opt(
+        "path",
+        zod::describe("Répertoire de travail du run (défaut: workspace)", zod::string().min(1)),
+    )
+    .opt("config", config_opt())
 }

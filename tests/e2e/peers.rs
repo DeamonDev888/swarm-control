@@ -16,7 +16,7 @@ fn live_peers_enter_each_agent_mcp_config_and_a_stopped_peer_leaves() {
 
     // Le pair vivant : bob résident (vrai process, annoncé dans le registre isolé).
     ok(&h, "create_agent", json!({"name": "bob", "prompt": "Tu es Bob."}));
-    ok(&h, "agent_start", json!({"name": "bob"}));
+    ok(&h, "agent_resident", json!({"action": "start", "name": "bob"}));
     assert!(eventually(5, || h.announce_file("swarm-bob").is_file()), "annonce de bob absente");
 
     // Claude : les serveurs persistants du `.mcp.json` restent, bob s'ajoute.
@@ -49,7 +49,7 @@ fn live_peers_enter_each_agent_mcp_config_and_a_stopped_peer_leaves() {
     assert!(agy["mcpServers"].get("bob").is_some(), "{agy}");
 
     // Bob s'arrête (annonce retirée) : au tour suivant, il sort des configs.
-    ok(&h, "agent_stop", json!({"name": "bob"}));
+    ok(&h, "agent_resident", json!({"action": "stop", "name": "bob"}));
     let mut gone = false;
     for attempt in 0..6 {
         // Une annonce résiduelle + le cache des PID (1 s) : on laisse le temps passer.

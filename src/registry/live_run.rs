@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(run.output_since(None), "undeuxtrois");
         assert_eq!(run.output_since(Some(apres_un)), "deuxtrois", "seuls les morceaux postérieurs");
         assert_eq!(run.output_since(Some(apres_trois)), "", "rien de plus récent que le dernier");
-        // La sortie reste lisible après la fin (`agent_control stream` / `wait`).
+        // La sortie reste lisible après la fin (`run_control stream` / `wait`).
         run.finish(Status::Done, Some(0), Outcome::default());
         assert_eq!(run.output_since(None), "undeuxtrois");
         assert_eq!(run.snapshot().last_output_at, apres_trois, "la fin ne date pas la sortie");

@@ -1,5 +1,5 @@
 //! Outil `create_agent` : crée un agent persistant (et le rend résident si demandé),
-//! éventuellement à partir d'un modèle ; outil `list_templates` enregistré ici aussi
+//! éventuellement à partir d'un modèle ; outil `list_agents {templates:true}` enregistré ici aussi
 //! (les modèles vivent dans `agents::templates`).
 
 use super::errors::{invalid, parse_runner};
@@ -16,17 +16,12 @@ const DESCRIPTION: &str = "Crée un agent persistant. Claude : profil agents/<no
     settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil \
     agents/<nom>/.antigravity (CLI agy). Le prompt définit sa persona ; avec template, la persona \
     du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir \
-    list_templates. resident:true le rend aussitôt résident (serveur MCP propre, file de \
+    list_agents {templates:true}. resident:true le rend aussitôt résident (serveur MCP propre, file de \
     demandes). executable:true génère un crate sous <workspace>/agents/<nom>/build/ et lance \
     cargo build --release en arrière-plan (journal : <workspace>/logs/build-<nom>.log) ; le \
     binaire arrive dans <workspace>/bin/<nom>. Sans cargo : erreur claire avec le lien rustup \
     (https://rustup.rs), l'agent reste créé. unit:true (Linux) écrit en plus une unit systemd \
     --headless (écrite, non activée).";
-
-const LIST_DESCRIPTION: &str = "Liste les modèles d'agents : intégrés (assets/templates/) et \
-    surcharges du workspace (<workspace>/templates/) — nom, description, classe, variables \
-    requises, serveurs MCP attendus et défauts. `create_agent {template}` les instancie, \
-    `doctor --agent X` vérifie leurs prérequis.";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,11 +41,6 @@ struct Args {
     config: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct ListArgs {
-    config: Option<String>,
-}
-
 pub fn register(builder: ServerBuilder) -> ServerBuilder {
     let schema = zod::object()
         .field("name", name_schema("Nom unique [a-zA-Z0-9_-] (Hermes : minuscules uniquement)"))
@@ -65,7 +55,7 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         .opt(
             "template",
             zod::describe(
-                "Modèle d'agent à instancier (voir list_templates) : persona, serveurs MCP \
+                "Modèle d'agent à instancier (voir list_agents {templates:true}) : persona, serveurs MCP \
                  attendus, variables requises, défauts executable/unit/port de pont. \
                  Surchargeable par <workspace>/templates/<nom>.json",
                 zod::string().min(1),
@@ -103,12 +93,7 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         )
         .opt("config", config_opt())
         .strict();
-    let builder = builder.tool_parse("create_agent", DESCRIPTION, schema, handle);
-    let list_schema = zod::object().opt("config", config_opt()).strict();
-    builder.tool_parse("list_templates", LIST_DESCRIPTION, list_schema, list_handle).annotate(
-        "list_templates",
-        ToolAnnotations::new().title("Lister les modèles d'agents").read_only(true),
-    )
+    builder.tool_parse("create_agent", DESCRIPTION, schema, handle)
 }
 
 fn handle(a: Args) -> ToolResult {
@@ -149,14 +134,14 @@ fn handle(a: Args) -> ToolResult {
             None => {
                 return Err(invalid(
                     "prompt ou template requis : donne un prompt, ou un template (voir \
-                     list_templates).",
+                     list_agents {templates:true}).",
                 ));
             }
         },
     };
     if agents::exists_for(&ws, &a.name, runner) {
         return Err(invalid(format!(
-            "L'agent '{}' existe déjà ({}). update_agent_config pour le modifier, ou delete_agent d'abord.",
+            "L'agent '{}' existe déjà ({}). agent_config(set) pour le modifier, ou delete_agent d'abord.",
             a.name,
             runner.as_str()
         )));
@@ -252,13 +237,6 @@ fn effective(explicit: Option<bool>, template_default: bool) -> bool {
     explicit.unwrap_or(template_default)
 }
 
-fn list_handle(a: ListArgs) -> ToolResult {
-    let ws = config::workspace_for(a.config.as_deref());
-    let items: Vec<serde_json::Value> =
-        templates::list(&ws).iter().map(templates::TemplateInfo::to_json).collect();
-    Ok(json!({ "count": items.len(), "templates": items }))
-}
-
 /// L'unit systemd n'a de sens que sous Linux : hors Linux, l'option est
 /// refusée avant toute copie de binaire, avec l'erreur claire attendue.
 #[cfg(target_os = "linux")]
@@ -311,7 +289,7 @@ fn install_binary(
     }
     let started = compile::spawn_build(ws, name, compile::BuildOptions::default())?;
     build["status"] = json!("building");
-    // Le build est un run suivi : `agent_control status|list|kill` l'atteint par son id.
+    // Le build est un run suivi : `run_control status|list|kill` l'atteint par son id.
     build["runId"] = json!(started.run_id);
     Ok(build)
 }

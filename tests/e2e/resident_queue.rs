@@ -80,7 +80,7 @@ fn ask_waits_for_an_on_demand_run_instead_of_failing() {
         json!({"runner": "claude", "agentName": "alice", "prompt": "SLEEP", "background": true}),
     );
     assert!(eventually(10, || {
-        let status = ok(&h, "agent_control", json!({"action": "status", "agentName": "alice"}));
+        let status = ok(&h, "run_control", json!({"action": "status", "agentName": "alice"}));
         status["pid"].is_number()
     }));
 
@@ -95,7 +95,7 @@ fn ask_waits_for_an_on_demand_run_instead_of_failing() {
         std::thread::sleep(Duration::from_millis(50));
     }
 
-    ok(&h, "agent_control", json!({"action": "kill", "agentName": "alice"}));
+    ok(&h, "run_control", json!({"action": "kill", "agentName": "alice"}));
     let (is_error, reply) = done.recv_timeout(Duration::from_secs(20)).expect("la demande reprend");
     assert!(!is_error, "{reply}");
     assert!(reply["reply"].as_str().unwrap().contains("echo:attends ton tour"));

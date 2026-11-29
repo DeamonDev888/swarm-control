@@ -1,4 +1,4 @@
-//! Arguments d'un run, communs à `run_agent` et `run_agents_parallel`.
+//! Arguments d'un run, communs à `run_agent` et `run_agent {tasks}`.
 //!
 //! Porte aussi l'archétype du tour (PLAN §4.3) : un archétype = la persona d'un
 //! modèle (`assets/templates/` ou surcharge `<workspace>/templates/`), seule et

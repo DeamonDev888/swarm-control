@@ -50,10 +50,10 @@ fn refuse_if_busy(ws: &Path, name: &str, runner: Runner) -> Result<(), String> {
     let running_here = registry::find(name, Some(runner.as_str()))
         .is_some_and(|run| run.snapshot().status == registry::Status::Running);
     if running_here || owners::holder_of(ws, runner.as_str(), name).is_some() {
-        return Err(format!("L'agent '{name}' a un run en cours : agent_control(kill) d'abord."));
+        return Err(format!("L'agent '{name}' a un run en cours : run_control(kill) d'abord."));
     }
     if owners::host_of(ws, runner.as_str(), name).is_some() {
-        return Err(format!("L'agent '{name}' est résident : agent_stop d'abord."));
+        return Err(format!("L'agent '{name}' est résident : agent_resident(stop) d'abord."));
     }
     Ok(())
 }

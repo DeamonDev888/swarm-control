@@ -17,9 +17,18 @@ fn instances_get_distinct_numbers_and_announce_themselves() {
     ok(&a, "create_agent", json!({"name": "alice", "prompt": "p"}));
     ok(&b, "create_agent", json!({"name": "bob", "prompt": "p"}));
     ok(&c, "create_agent", json!({"name": "carol", "prompt": "p"}));
-    assert_eq!(ok(&a, "agent_start", json!({"name": "alice"}))["instance"], "swarm-control-1");
-    assert_eq!(ok(&b, "agent_start", json!({"name": "bob"}))["instance"], "swarm-control-2");
-    assert_eq!(ok(&c, "agent_start", json!({"name": "carol"}))["instance"], "swarm-control-7");
+    assert_eq!(
+        ok(&a, "agent_resident", json!({"action": "start", "name": "alice"}))["instance"],
+        "swarm-control-1"
+    );
+    assert_eq!(
+        ok(&b, "agent_resident", json!({"action": "start", "name": "bob"}))["instance"],
+        "swarm-control-2"
+    );
+    assert_eq!(
+        ok(&c, "agent_resident", json!({"action": "start", "name": "carol"}))["instance"],
+        "swarm-control-7"
+    );
 }
 
 #[test]
@@ -39,7 +48,7 @@ fn run_agent_is_routed_to_the_instance_hosting_the_agent() {
     let a = start(&[]);
     let b = start_sharing(&a, &[]);
     ok(&a, "create_agent", json!({"name": "alice", "prompt": "p"}));
-    ok(&a, "agent_start", json!({"name": "alice"}));
+    ok(&a, "agent_resident", json!({"action": "start", "name": "alice"}));
 
     // B reçoit la demande ; A, l'hôte, l'exécute : la file et la session sont les siennes.
     let first =
@@ -61,7 +70,7 @@ fn runs_that_cannot_be_forwarded_or_have_no_host_stay_local() {
     let b = start_sharing(&a, &[]);
     ok(&a, "create_agent", json!({"name": "alice", "prompt": "p"}));
     ok(&a, "create_agent", json!({"name": "bob", "prompt": "p"}));
-    ok(&a, "agent_start", json!({"name": "alice"}));
+    ok(&a, "agent_resident", json!({"action": "start", "name": "alice"}));
 
     // Sans hôte : à la demande, comme avant.
     let bob = ok(&b, "run_agent", json!({"runner": "claude", "agentName": "bob", "prompt": "x"}));
@@ -74,7 +83,7 @@ fn runs_that_cannot_be_forwarded_or_have_no_host_stay_local() {
     );
     assert!(fresh.get("routedTo").is_none(), "{fresh}");
     // Un agent arrêté n'est plus routé.
-    ok(&a, "agent_stop", json!({"name": "alice"}));
+    ok(&a, "agent_resident", json!({"action": "stop", "name": "alice"}));
     let after =
         ok(&b, "run_agent", json!({"runner": "claude", "agentName": "alice", "prompt": "z"}));
     assert!(after.get("routedTo").is_none(), "{after}");
@@ -86,12 +95,12 @@ fn parallel_tasks_for_hosted_agents_are_routed_too() {
     let b = start_sharing(&a, &[]);
     ok(&a, "create_agent", json!({"name": "alice", "prompt": "p"}));
     ok(&a, "create_agent", json!({"name": "bob", "prompt": "p"}));
-    let info = ok(&a, "agent_start", json!({"name": "alice"}));
+    let info = ok(&a, "agent_resident", json!({"action": "start", "name": "alice"}));
 
     let r = ok(
         &b,
-        "run_agents_parallel",
-        json!({"agents": [
+        "run_agent",
+        json!({"tasks": [
             {"runner": "claude", "agentName": "alice", "prompt": "un", "taskId": "h"},
             {"runner": "claude", "agentName": "bob", "prompt": "deux", "taskId": "l"}
         ]}),

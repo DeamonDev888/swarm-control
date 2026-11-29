@@ -27,7 +27,7 @@ fn background_run_can_be_listed_and_killed() {
     // Le PID apparaît, puis l'état de l'agent l'enregistre sur disque.
     let mut status = Value::Null;
     for _ in 0..50 {
-        status = ok(&h, "agent_control", json!({"action": "status", "agentName": "carl"}));
+        status = ok(&h, "run_control", json!({"action": "status", "agentName": "carl"}));
         if status["pid"].is_number() {
             break;
         }
@@ -36,9 +36,9 @@ fn background_run_can_be_listed_and_killed() {
     assert_eq!(status["status"], "running");
     assert!(status["pid"].is_number());
     assert_eq!(last_run(&h.ws, "claude", "carl")["status"], "running");
-    assert_eq!(ok(&h, "agent_control", json!({"action": "list"}))["count"], 1);
+    assert_eq!(ok(&h, "run_control", json!({"action": "list"}))["count"], 1);
 
-    let killed = ok(&h, "agent_control", json!({"action": "kill", "runId": run_id}));
+    let killed = ok(&h, "run_control", json!({"action": "kill", "runId": run_id}));
     assert_eq!(killed["killed"], true);
     assert_eq!(killed["run"]["status"], "killed");
     // Le run tué écrit son état et libère son bail en se terminant, juste après `kill`.

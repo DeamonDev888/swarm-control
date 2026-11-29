@@ -36,7 +36,7 @@ fn hermes_agent_lifecycle() {
     assert!(second["result"].as_str().unwrap().contains(&format!("resumed:{sid}")));
 
     // update → SOUL.md et listing.
-    ok(&h, "update_agent_config", json!({"name": "hera", "prompt": "Nouveau prompt"}));
+    ok(&h, "agent_config", json!({"action": "set", "name": "hera", "prompt": "Nouveau prompt"}));
     assert_eq!(std::fs::read_to_string(profile.join("SOUL.md")).unwrap(), "Nouveau prompt");
     let listed = ok(&h, "list_agents", json!({"details": true}));
     let hera = listed["agents"].as_array().unwrap().iter().find(|a| a["name"] == "hera").unwrap();

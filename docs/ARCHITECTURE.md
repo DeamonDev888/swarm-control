@@ -26,7 +26,7 @@ Un module ne dépend que des couches **au-dessus** de lui dans ce tableau (plus 
 | 11 | `residents` | **agents résidents** : serveur MCP propre, file, fil de travail, hébergement | `start.rs`, `stop.rs`, `host.rs`, `ctx.rs`, `inbox.rs`, `worker.rs`, `waiting.rs`, `server.rs`, `reset.rs`, `mcp/`, `bridge/` (pont HTTP, dialecte Discord) |
 | 11b | `routing` | un run d'agent hébergé est transmis à son hôte (`ask`) | `eligible.rs`, `forward.rs` |
 | 11c | `instance` | numéro d'instance `swarm-control-N` (bail + battement) | `claim.rs` |
-| 12 | `tools` | les 11 outils MCP de l'instance (schéma + handler) | un fichier ou dossier par outil |
+| 12 | `tools` | les 7 outils MCP de l'instance (schéma + handler) | un fichier ou dossier par outil |
 | 13 | `server` | serveur LiteMCP de l'instance : construction, écoute, annonce | `builder.rs`, `bind.rs`, `banner.rs` |
 | 14 | `cli` | ligne de commande (`--resident`, `--workspace`…) | `args.rs`, `help.rs`, `serve.rs` |
 

@@ -80,7 +80,7 @@ fn no_longer_serves_agent(port: u16) -> bool {
 fn agent_stop_closes_the_server_and_frees_everything() {
     let h = start(&[]);
     ok(&h, "create_agent", json!({"name": "alice", "prompt": "p"}));
-    let info = ok(&h, "agent_start", json!({"name": "alice"}));
+    let info = ok(&h, "agent_resident", json!({"action": "start", "name": "alice"}));
     let port = port_of(info["url"].as_str().unwrap());
     assert!(eventually(5, || h.announce_file("swarm-alice").is_file()));
     assert!(is_listening(port));
@@ -89,7 +89,7 @@ fn agent_stop_closes_the_server_and_frees_everything() {
     let (err, msg) = call(&h, "delete_agent", json!({"name": "alice"}));
     assert!(err && msg.to_string().contains("résident"), "{msg}");
 
-    ok(&h, "agent_stop", json!({"name": "alice"}));
+    ok(&h, "agent_resident", json!({"action": "stop", "name": "alice"}));
     // Le port peut être repris à chaud par un autre test : on vérifie que **cet** agent
     // n'y est plus servi, pas que le port soit fermé (voir `no_longer_serves_agent`).
     assert!(eventually(10, || no_longer_serves_agent(port)), "le serveur de l'agent écoute encore");
@@ -97,9 +97,9 @@ fn agent_stop_closes_the_server_and_frees_everything() {
     assert!(eventually(5, || !host_file(&h.ws, "claude", "alice").exists()), "bail non libéré");
 
     // L'agent reste défini : il se supprime maintenant, et se relance sans problème.
-    let again = ok(&h, "agent_start", json!({"name": "alice"}));
+    let again = ok(&h, "agent_resident", json!({"action": "start", "name": "alice"}));
     assert!(again["url"].is_string());
-    let (err, _) = call(&h, "agent_stop", json!({"name": "ghost"}));
+    let (err, _) = call(&h, "agent_resident", json!({"action": "stop", "name": "ghost"}));
     assert!(err, "arrêter un agent non résident est une erreur");
 }
 
@@ -108,23 +108,23 @@ fn only_one_instance_hosts_an_agent_and_the_host_can_change() {
     let a = start(&[]);
     let b = start_sharing(&a, &[]);
     ok(&a, "create_agent", json!({"name": "alice", "prompt": "p"}));
-    let hosted = ok(&a, "agent_start", json!({"name": "alice"}));
+    let hosted = ok(&a, "agent_resident", json!({"action": "start", "name": "alice"}));
     let url_a = hosted["url"].as_str().unwrap().to_string();
 
     // B ne peut pas héberger ce qu'A héberge, et l'erreur dit où il se trouve.
-    let (err, msg) = call(&b, "agent_start", json!({"name": "alice"}));
+    let (err, msg) = call(&b, "agent_resident", json!({"action": "start", "name": "alice"}));
     let msg = msg.to_string();
     assert!(err && msg.contains("AGENT_HOSTED") && msg.contains(&url_a), "{msg}");
     // B ne peut pas l'arrêter non plus : il ne l'héberge pas.
-    let (err, msg) = call(&b, "agent_stop", json!({"name": "alice"}));
+    let (err, msg) = call(&b, "agent_resident", json!({"action": "stop", "name": "alice"}));
     assert!(err && msg.to_string().contains("n'est pas hébergé par cette instance"), "{msg}");
     // Les deux instances voient la même résidence.
     let seen = ok(&b, "list_agents", json!({}));
     assert_eq!(seen["agents"][0]["resident"]["url"], url_a.as_str());
 
     // Une fois arrêté chez A, B peut en devenir l'hôte.
-    ok(&a, "agent_stop", json!({"name": "alice"}));
-    let moved = ok(&b, "agent_start", json!({"name": "alice"}));
+    ok(&a, "agent_resident", json!({"action": "stop", "name": "alice"}));
+    let moved = ok(&b, "agent_resident", json!({"action": "start", "name": "alice"}));
     // L'hôte a changé (le port, lui, peut être réutilisé : premier port libre de la tranche).
     assert_ne!(moved["instance"], hosted["instance"], "{moved}");
     let url_b = moved["url"].as_str().unwrap();

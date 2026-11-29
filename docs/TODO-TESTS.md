@@ -11,12 +11,12 @@ modules entiers sans test (`binaires`, `store`) ou presque (`sessions`, `routing
 Légende : `[ ]` à faire · `[ ] 🟡` **écrit dans l'arbre, vérifié vert globalement, à cocher item par
 item** · `[x]` vérifié vert.
 
-Sur `main` (048f015) : `cargo test --all-features` → **580 tests de la bibliothèque + 84 e2e, 0
+Sur `main` : `cargo test --all-features` → **580 tests de la bibliothèque + 94 e2e, 0
 échec** (aucun test `#[ignore]` ; 2 doc-tests ignorés). `fmt`, `clippy -D warnings` (avec et sans la TUI),
 `cargo deny` et la compilation sous Rust 1.85 sont propres. Les fichiers témoins de la 0.1.2 sont
 relus (§2). La création d'un agent est aussi validée à la main de bout en bout (compilation réelle
-de l'exécutable comprise) : voir `TODO.md` §0. Restent : `tests/e2e/tools_merge.rs` et
-`publish_guard.rs` vides, le profil Hermes témoin, un test automatisé de vraie compilation, un
+de l'exécutable comprise) : voir `TODO.md` §0. Les outils sont regroupés en 7, sans alias (`tools_merge.rs`, 10 tests). Restent :
+`tests/e2e/publish_guard.rs` vide, le profil Hermes témoin, un test automatisé de vraie compilation, un
 tour Claude réel (jeton requis), la relecture item par item des 🟡, l'essentiel de §3 et §6.
 
 ## Règles
@@ -143,9 +143,10 @@ test.*
 - [ ] 🟡 **OverMind retiré** (0.2.0) : `OVERMIND_*` ignorées, `~/.overmind` et `bridge/agents.json`
       plus lus, aucune chaîne « overmind » dans le binaire hors exemple de doc. *(`sessions/legacy.rs`
       supprimé, plus aucune mention dans `src/` ; vérifs dans `contracts.rs` et `agent_cli.rs`.)*
-- [ ] 🟡 **Outils regroupés** (0.2.0) : chaque ancien nom (alias) rend exactement la même chose que le
-      nouvel outil ; `run_agent {tasks}` avec 1 et 10 tâches ; `waitAll:false`. *(`tools_merge.rs`
-      créé, vide.)*
+- [x] **Outils regroupés** (11 → 7, sans alias) : `run_agent {tasks}` avec 1 et 10 tâches, bornes,
+      `waitAll:false`, exclusions ; `agent_resident` start/list/stop ; `agent_config` get/set ;
+      `list_agents {templates}` ; les anciens noms n'existent plus (`tools_merge.rs`, 10 tests ;
+      liste figée dans `tests/golden/tools-instance.json`).
 - [ ] 🟡 **Compilation native** (0.2.0) : crate généré, `agent.json` avec un jeton refusé, `--agent`
       refusé sur un binaire compilé, définition du workspace prioritaire, `.env` relu au tour
       suivant, `rebuildNeeded`, erreur claire sans `cargo` ; vraie compilation en `#[ignore]`,

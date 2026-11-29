@@ -162,7 +162,7 @@ fn run_with(default_agent: Option<String>, args: impl IntoIterator<Item = String
 }
 
 /// `templates` : les modèles d'agents disponibles — intégrés et surcharges du workspace
-/// (`<workspace>/templates/`). Même contenu que l'outil `list_templates`.
+/// (`<workspace>/templates/`). Même contenu que l'outil `list_agents {templates:true}`.
 fn templates(options: &Options, ws: &Path) -> Result<(), String> {
     let list = crate::agents::templates::list(ws);
     if options.json {

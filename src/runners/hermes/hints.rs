@@ -12,7 +12,7 @@ pub fn hint_for(text: &str, agent: Option<&str>) -> Option<String> {
     if lower.contains("billing or credits exhausted") || lower.contains("insufficient balance") {
         return Some(
             "crédits du fournisseur épuisés : change de modèle/provider \
-             (update_agent_config model) ou recharge."
+             (agent_config(set) model) ou recharge."
                 .into(),
         );
     }
