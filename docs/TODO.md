@@ -286,9 +286,10 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       journalisés, `.env` relu à chaud, classe dans `agents` : tests unitaires et e2e ajoutés.
 - [ ] Automatiser ce smoke (création → tour → résident → compilation → pont HTTP) dans
       `scripts/smoke.sh`, avec le faux runner du harnais, lancé avant chaque release.
-- [ ] Profil Hermes témoin (`tests/fixtures/0.1.2/hermes-home/`) : aucun test ne le relit.
+- [x] Profil Hermes témoin (`tests/fixtures/0.1.2/hermes-home/`) relu par les tests
+      (`src/agents/list/hermes.rs`, `tests/e2e/hermes_profiles.rs`, 2026-11-29).
 - [x] `docs/TODO-TESTS.md` §2 : fichiers témoins `tests/fixtures/0.1.2/` relus par les tests
-      (`src/temoins.rs`), `owners/` et `history/*.jsonl` ajoutés ; reste le profil Hermes.
+      (`src/temoins.rs`), `owners/`, `history/*.jsonl` et profil Hermes `hermes-home/` compris.
 - [ ] `docs/TODO-TESTS.md` §3 : tests fonctionnels listés (sessions, résidents, pont, CLI, TUI,
       sécurité).
 - [x] CI : `cargo clippy -- -D warnings` (clippy et deny verts au 2026-11-28) et
@@ -330,7 +331,8 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
       lot (`scripts/measure.sh`), mémoire et fils mesurés avant / après.
 - [ ] Robustesse du pont : corps JSON invalide, `Content-Length` menteur, deux `/reset` de suite,
       client qui part en plein tour — un test par cas, sans panique.
-- [ ] Hermes et Antigravity : les 12 modèles sur chaque runner (aujourd'hui seul `coder`).
+- [x] Hermes et Antigravity : les 12 modèles sur chaque runner (`tests/e2e/all_agents.rs`,
+      36 tests nominaux, 2026-11-29).
 - [x] Publier la **0.3.0** (rupture : 7 outils) : bump, date du CHANGELOG, tag (2026-11-28).
 - [ ] Adapter MCP Control aux 7 outils (dépôt à part) : il appelle encore les anciens noms.
 - [ ] Vérifier `cargo install swarm-control` sur Windows, Linux et macOS après la 0.3.0.

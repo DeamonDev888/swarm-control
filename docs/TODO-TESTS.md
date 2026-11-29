@@ -63,8 +63,7 @@ binaire release : 57 / 57, cinq exécutables persistants compilés pour de vrai 
 *Fichiers témoins posés dans `tests/fixtures/0.1.2/` (state, hosts, annonces LiteMCP, profils
 Claude / Hermes / Antigravity, `owners/`, `history/*.jsonl`) + `0.1.2-files.txt` et
 `0.1.2-tools.json`. Ils sont relus par les tests unitaires via `src/temoins.rs` (copie dans un
-dossier temporaire, jamais modifiés). Seul le profil Hermes (`hermes-home/`) n'est relu par aucun
-test.*
+dossier temporaire, jamais modifiés), y compris le profil Hermes (`hermes-home/`).*
 
 - [x] `bridge/state/<runner>-<agent>.json` : session `{id, ts}` (TTL 30 j), `lastRun` —
       `sessions/tests.rs` (témoins `claude-alice`, `hermes-bob`, TTL à la limite).
@@ -75,8 +74,8 @@ test.*
 - [ ] 🟡 `bridge/memory/*.jsonl` (mémoire native) : relecture, compaction, ligne corrompue ignorée.
 - [x] Annonce LiteMCP `%TEMP%/litemcp-registry/swarm-<agent>.json` : ce que `peers::discover`
       en lit (nom, adresse, PID, instance).
-- [ ] Profils d'agents : `.claude/` et `.antigravity/` de la 0.1.2 relus par `agents::list` et
-      `agents::lookup` (fait) ; reste le profil Hermes (`hermes-home/profiles/bob`).
+- [x] Profils d'agents : `.claude/`, `.antigravity/` et le profil Hermes (`hermes-home/profiles/bob`)
+      de la 0.1.2 relus par `agents::list`, `agents::lookup` et `tests/e2e/hermes_profiles.rs`.
 - [ ] `.swarm-peers.json` (trace des pairs injectés) et serveurs MCP de l'utilisateur jamais
       écrasés.
 

@@ -25,6 +25,8 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - `tests/e2e/agent_mode.rs` et tests unitaires `cli/args`, `cli/agent`, `agents/executable` : couverture de `--bridge` sans valeur, priorité explicite et unit systemd `--bridge`.
 - `tests/e2e/multi_instance.rs` et unitaires (`registry/disk`, `residents/control`, `tools/run_control/{disk,mod}`) : 3 tests e2e à deux instances pour `run_control {action:"kill"}` (autre instance + file, run terminé < 1 h en mémoire, repli disque par `runId`).
 - `tests/e2e/templates.rs` et unitaires (`agents/templates`) : validation, exposition dans `list_agents {templates:true}` et estampillage à la création des `schedule` par défaut (`x`, `google`, `monitor`).
+- `tests/e2e/all_agents.rs` : couverture étendue aux 12 modèles sur `hermes` et `antigravity` (36 tests nominaux).
+- `src/agents/list/hermes.rs` et `tests/e2e/hermes_profiles.rs` : relecture du profil témoin Hermes 0.1.2 (`tests/fixtures/0.1.2/hermes-home/profiles/bob`).
 
 ### Documentation
 

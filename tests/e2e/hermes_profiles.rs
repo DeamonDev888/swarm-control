@@ -45,3 +45,39 @@ fn hermes_names_credentials_and_clone() {
     assert!(deleted.get("errors").is_none(), "{deleted}");
     assert!(!h.hermes_home.join("profiles/c2").exists());
 }
+
+fn copy_tree(src: &std::path::Path, dst: &std::path::Path) {
+    let mut stack = vec![(src.to_path_buf(), dst.to_path_buf())];
+    while let Some((from, to)) = stack.pop() {
+        std::fs::create_dir_all(&to).unwrap();
+        for entry in std::fs::read_dir(&from).unwrap().flatten() {
+            let target = to.join(entry.file_name());
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                stack.push((entry.path(), target));
+            } else {
+                std::fs::copy(entry.path(), &target).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn hermes_fixture_profile_is_listed_with_details() {
+    let h = start(&[]);
+    let src = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/0.1.2/hermes-home");
+    copy_tree(&src, &h.hermes_home);
+
+    let listed = ok(&h, "list_agents", json!({"details": true}));
+    let agents = listed["agents"].as_array().unwrap();
+    let bob = agents.iter().find(|a| a["name"] == "bob").expect("profil témoin bob listé");
+    assert_eq!(bob["runner"], "hermes", "{bob}");
+    assert_eq!(bob["model"], "MiniMax-M3", "{bob}");
+    assert_eq!(bob["mcpServers"], json!([]), "{bob}");
+    assert_eq!(
+        bob["promptBytes"].as_u64(),
+        Some(std::fs::metadata(src.join("profiles/bob/SOUL.md")).unwrap().len()),
+        "{bob}"
+    );
+    assert!(bob.get("warning").is_none(), "{bob}");
+}
