@@ -5,7 +5,7 @@ use crate::harness::{command, start, start_agent};
 use crate::rpc::{ok, ok_at, rpc_at};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
 
 /// Requête HTTP brute sur le pont ; rend (statut, corps JSON).
@@ -152,7 +152,93 @@ fn bad_agent_mode_launches_fail_clearly() {
     let (code, err) = run(&["--bridge", "0"]);
     assert_eq!(code, Some(2), "{err}");
     assert!(err.contains("--agent"), "{err}");
+    let (code, err) = run(&["--bridge"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("--agent"), "{err}");
     let (code, err) = run(&["--agent", "fantome"]);
     assert_ne!(code, Some(0));
     assert!(err.contains("fantome") && err.contains("introuvable"), "{err}");
+
+    ok(&h, "create_agent", json!({"name": "sans_pont", "prompt": "Tu es SansPont."}));
+    let (code, err) = run(&["--agent", "sans_pont", "--bridge"]);
+    assert_ne!(code, Some(0));
+    assert!(err.contains("--bridge sans port") && err.contains("sans_pont"), "{err}");
+    assert!(err.contains("bridgePort"), "{err}");
+}
+
+#[test]
+fn bridge_without_value_uses_definition_port_and_explicit_overrides() {
+    let h = start(&[]);
+    let exe = std::path::Path::new(env!("CARGO_BIN_EXE_swarm-control"));
+    let templates_dir = h.ws.join("templates");
+    std::fs::create_dir_all(&templates_dir).unwrap();
+
+    // 1a. `bridgePort: 0` dans la définition : `--bridge` sans valeur ouvre un port éphémère.
+    std::fs::write(
+        templates_dir.join("pont_zero.json"),
+        r#"{"name":"pont_zero","description":"test","defaults":{"bridgePort":0}}"#,
+    )
+    .unwrap();
+    std::fs::write(templates_dir.join("pont_zero.md"), "Tu es PontZero.").unwrap();
+    ok(&h, "create_agent", json!({"name": "pont_zero", "template": "pont_zero"}));
+    {
+        let agent = start_agent(&h, exe, &["--agent", "pont_zero", "--bridge"]);
+        let port = agent.bridge.expect("port du pont dans la bannière");
+        assert_eq!(
+            http(port, "GET", "/health", None),
+            (200, json!({"status": "ok", "agent": "pont_zero"}))
+        );
+        let reply = send(port, "bonjour pont");
+        assert!(reply["result"].as_str().unwrap().contains("MESSAGE: bonjour pont"), "{reply}");
+    }
+
+    // 1b. `bridgePort` explicite (> 0) dans la définition : `--bridge` sans valeur l'utilise.
+    let free_port = {
+        let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap().port()
+    };
+    std::fs::write(
+        templates_dir.join("pont_fixe.json"),
+        format!(
+            r#"{{"name":"pont_fixe","description":"test","defaults":{{"bridgePort":{free_port}}}}}"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(templates_dir.join("pont_fixe.md"), "Tu es PontFixe.").unwrap();
+    ok(&h, "create_agent", json!({"name": "pont_fixe", "template": "pont_fixe"}));
+    {
+        let agent = start_agent(&h, exe, &["--agent", "pont_fixe", "--bridge"]);
+        assert_eq!(agent.bridge, Some(free_port));
+        assert_eq!(
+            http(free_port, "GET", "/health", None),
+            (200, json!({"status": "ok", "agent": "pont_fixe"}))
+        );
+        let reply = send(free_port, "port exact");
+        assert!(reply["result"].as_str().unwrap().contains("MESSAGE: port exact"), "{reply}");
+    }
+
+    // 2. `--bridge <autre_port>` explicite prime sur le `bridgePort` de la définition.
+    let blocked = TcpListener::bind("127.0.0.1:0").unwrap();
+    let blocked_port = blocked.local_addr().unwrap().port();
+    std::fs::write(
+        templates_dir.join("pont_priorite.json"),
+        format!(
+            r#"{{"name":"pont_priorite","description":"test","defaults":{{"bridgePort":{blocked_port}}}}}"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(templates_dir.join("pont_priorite.md"), "Tu es PontPriorite.").unwrap();
+    ok(&h, "create_agent", json!({"name": "pont_priorite", "template": "pont_priorite"}));
+    {
+        let agent = start_agent(&h, exe, &["--agent", "pont_priorite", "--bridge", "0"]);
+        let port = agent.bridge.expect("port explicite dans la bannière");
+        assert_ne!(port, blocked_port);
+        assert_eq!(
+            http(port, "GET", "/health", None),
+            (200, json!({"status": "ok", "agent": "pont_priorite"}))
+        );
+        let reply = send(port, "priorite");
+        assert!(reply["result"].as_str().unwrap().contains("MESSAGE: priorite"), "{reply}");
+    }
+    drop(blocked);
 }

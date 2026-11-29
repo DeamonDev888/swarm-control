@@ -11,10 +11,11 @@
 //!
 //! Une TUI qui échoue ne tue pas l'agent : message, puis comportement headless.
 
-use super::args::Options;
+use super::args::{Bridge, Options};
 use crate::residents::{Ctx, Schedule};
 use crate::{agents, config, instance, registry, residents};
 use std::io::IsTerminal;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -44,11 +45,12 @@ fn boot(options: Options) -> Result<(Arc<Ctx>, bool, bool), String> {
 
     let runner =
         agents::resolve(&cfg.workspace, &agent, None).map_err(|e| format!("agent {agent}: {e}"))?;
+    let bridge_port = resolve_bridge_port(&cfg.workspace, &agent, runner, options.bridge)?;
     let listen = options.port.map(|port| format!("{}:{port}", options.host));
     let info =
         residents::start_on(&cfg.workspace, runner, &agent, listen.as_deref(), schedule.as_ref())
             .map_err(|e| format!("agent {agent}: {e}"))?;
-    let bridge = match options.bridge {
+    let bridge = match bridge_port {
         Some(port) => {
             let addr = residents::open_bridge(runner, &agent, &format!("{}:{port}", options.host))
                 .map_err(|e| format!("--bridge {port}: {e}"))?;
@@ -68,6 +70,27 @@ fn boot(options: Options) -> Result<(Arc<Ctx>, bool, bool), String> {
     let ctx = residents::ctx_of(&agent, runner)
         .ok_or_else(|| format!("agent {agent}: contexte résident introuvable après démarrage"))?;
     Ok((ctx, options.headless, options.debug))
+}
+
+/// Résout le port du pont avant le démarrage du résident : port explicite prioritaire,
+/// sinon `bridgePort` de la définition de l'agent.
+fn resolve_bridge_port(
+    ws: &Path,
+    agent: &str,
+    runner: agents::Runner,
+    bridge: Option<Bridge>,
+) -> Result<Option<u16>, String> {
+    match bridge {
+        Some(Bridge::Port(port)) => Ok(Some(port)),
+        Some(Bridge::FromDefinition) => {
+            agents::templates::bridge_port_of(ws, agent, runner).map(Some).ok_or_else(|| {
+                format!(
+                    "--bridge sans port : aucun bridgePort dans la définition de '{agent}' — passe --bridge <PORT>"
+                )
+            })
+        }
+        None => Ok(None),
+    }
 }
 
 /// La tâche planifiée de la ligne de commande (PLAN §4.4) : `--every`, le prompt positionnel de
@@ -125,8 +148,11 @@ fn open_tui(_ctx: Arc<Ctx>, _debug: bool) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Options, boot, schedule_of};
+    use super::{Bridge, Options, boot, resolve_bridge_port, schedule_of};
+    use crate::agents::{self, claude_settings_path, templates};
     use crate::cli::exe::renamed;
+    use crate::store::write_json_atomic;
+    use serde_json::json;
     use std::time::Duration;
     fn une_option(agent: Option<&str>) -> Options {
         Options { agent: agent.map(String::from), ..Options::default() }
@@ -205,5 +231,38 @@ mod tests {
         let admin = std::path::Path::new("bin").join("swarm-control.exe");
         assert_eq!(renamed(agent.as_os_str()).as_deref(), Some("discord"));
         assert_eq!(renamed(admin.as_os_str()), None);
+    }
+
+    #[test]
+    fn bridge_sans_port_lit_la_definition_ou_refuse_clairement() {
+        let ws =
+            std::env::temp_dir().join(format!("swarm-cli-agent-bridge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        let settings = claude_settings_path(&ws, "alice");
+        write_json_atomic(&settings, &json!({ "env": {} })).unwrap();
+
+        let runner = agents::resolve(&ws, "alice", None).unwrap();
+        let err = resolve_bridge_port(&ws, "alice", runner, Some(Bridge::FromDefinition))
+            .expect_err("sans bridgePort, --bridge sans valeur doit échouer");
+        assert!(err.contains("--bridge sans port"), "{err}");
+        assert!(err.contains("alice"), "{err}");
+        assert!(err.contains("--bridge <PORT>"), "{err}");
+        assert_eq!(
+            resolve_bridge_port(&ws, "alice", runner, Some(Bridge::Port(4000))),
+            Ok(Some(4000))
+        );
+        assert_eq!(resolve_bridge_port(&ws, "alice", runner, None), Ok(None));
+
+        templates::stamp_with_port(&ws, "alice", runner, "discord", Some("discord"), Some(3011))
+            .unwrap();
+        assert_eq!(
+            resolve_bridge_port(&ws, "alice", runner, Some(Bridge::FromDefinition)),
+            Ok(Some(3011))
+        );
+        assert_eq!(
+            resolve_bridge_port(&ws, "alice", runner, Some(Bridge::Port(4000))),
+            Ok(Some(4000))
+        );
+        let _ = std::fs::remove_dir_all(&ws);
     }
 }

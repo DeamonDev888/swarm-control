@@ -5,7 +5,7 @@ pub fn text() -> String {
         "swarm-control {} — agents persistants (Claude Code, Hermes, Antigravity) en MCP\n\n\
          USAGE (instance) : swarm-control [--port N] [--host H] [--workspace DIR] [--instance N] [--resident AGENT[,AGENT…]]\n\
          \x20                  | swarm-control <commande>\n\
-         USAGE (agent)    : swarm-control --agent AGENT [--port N] [--bridge N] [--host H] [--workspace DIR]\n\
+         USAGE (agent)    : swarm-control --agent AGENT [--port N] [--bridge [N]] [--host H] [--workspace DIR]\n\
          \x20                  [--every DURÉE \"<prompt>\" [--window HH:MM-HH:MM]]\n\
          \x20                  (développement et tests) ou le binaire compilé de l'agent (`discord`,\n\
          \x20                  `discord.exe` : create_agent {{executable:true}} ou `build <agent>`)\n\
@@ -39,8 +39,9 @@ pub fn text() -> String {
          --resident AGENT,…    rend ces agents résidents au démarrage (répétable)\n\
          --agent AGENT         vise cet agent (mode agent pour `serve`, cible des commandes ;\n\
          \x20                     refusé par un binaire compilé, qui ne sert que son agent)\n\
-         --bridge N            mode agent : pont HTTP parlant le dialecte Discord sur le port N\n\
-         \x20                     (POST /send, POST /reset, GET /status, GET /health)\n\
+         --bridge [N]          mode agent : pont HTTP parlant le dialecte Discord sur le port N\n\
+         \x20                     (sans N, utilise le bridgePort de la définition de l'agent ;\n\
+         \x20                     POST /send, POST /reset, GET /status, GET /health)\n\
          --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)\n\
          --runner R            claude | hermes | antigravity (si l'agent existe sous plusieurs)\n\
          --model M             modèle imposé au tour (`ask`, `run`)\n\

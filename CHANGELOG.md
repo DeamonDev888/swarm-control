@@ -10,6 +10,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 ### Ajouté
 
 - Compilation d'agent local (K12) : `SWARM_AGENT_PATH=<dossier>` et `swarm-control build <agent> --path <dossier>` font pointer la dépendance `swarm-control` du crate généré vers un dossier local (jamais par défaut ; sans eux, la version publiée reste épinglée).
+- Pont HTTP par défaut (K13) : `--bridge` sans valeur et les units systemd générées (`unit:true`) lisent `bridgePort` depuis la définition de l'agent (`--bridge N` garde la priorité).
 
 ### Corrigé
 

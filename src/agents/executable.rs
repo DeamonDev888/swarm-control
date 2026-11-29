@@ -32,15 +32,23 @@ pub fn remove(ws: &Path, agent: &str) -> Option<PathBuf> {
     compile::remove(ws, agent).contains(&binary).then_some(binary)
 }
 
-/// Contenu de l'unit systemd : `--headless`, workspace en argument, redémarrage
-/// sur échec. `%` est doublé (spécificateur systemd) et les chemins sont cités.
+/// Contenu de l'unit systemd sans `--bridge` (délègue à [`unit_text_with_bridge`]).
+#[allow(dead_code)] // conservée pour compatibilité de signature ; write_unit passe par unit_text_with_bridge.
 pub fn unit_text(agent: &str, exe: &Path, ws: &Path) -> String {
+    unit_text_with_bridge(agent, exe, ws, false)
+}
+
+/// Contenu de l'unit systemd : `--headless`, `--bridge` optionnel (quand l'agent déclare un
+/// `bridgePort`), workspace en argument, redémarrage sur échec. `%` est doublé
+/// (spécificateur systemd) et les chemins sont cités.
+pub fn unit_text_with_bridge(agent: &str, exe: &Path, ws: &Path, bridge: bool) -> String {
     let description = format!("Agent swarm-control '{agent}'").replace('%', "%%");
     let exe = quoted(exe);
     let ws = quoted(ws);
+    let bridge_flag = if bridge { " --bridge" } else { "" };
     format!(
         "[Unit]\nDescription={description}\n\n\
-         [Service]\nType=simple\nExecStart={exe} --headless --workspace {ws}\n\
+         [Service]\nType=simple\nExecStart={exe} --headless{bridge_flag} --workspace {ws}\n\
          Restart=on-failure\nRestartSec=5\n\n\
          [Install]\nWantedBy=default.target\n"
     )
@@ -53,8 +61,12 @@ pub fn write_unit(ws: &Path, agent: &str, exe: &Path) -> Result<PathBuf, String>
     let dir = ws.join("bridge").join("units");
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("Dossier '{}' impossible à créer : {e}", dir.display()))?;
+    let has_bridge = super::resolve(ws, agent, None)
+        .ok()
+        .and_then(|r| super::templates::bridge_port_of(ws, agent, r))
+        .is_some();
     let path = service_path(ws, agent);
-    std::fs::write(&path, unit_text(agent, exe, ws))
+    std::fs::write(&path, unit_text_with_bridge(agent, exe, ws, has_bridge))
         .map_err(|e| format!("Écriture de '{}' impossible : {e}", path.display()))?;
     Ok(path)
 }
@@ -74,8 +86,13 @@ fn quoted(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{install_hint, path, remove, service_path, unit_text, write_unit};
+    use super::{
+        install_hint, path, remove, service_path, unit_text, unit_text_with_bridge, write_unit,
+    };
     use crate::agents::compile::build_dir;
+    use crate::agents::{Runner, claude_settings_path, templates};
+    use crate::store::write_json_atomic;
+    use serde_json::json;
     use std::path::{Path, PathBuf};
 
     fn temp_ws(tag: &str) -> PathBuf {
@@ -144,6 +161,45 @@ mod tests {
         assert!(unit.ends_with(Path::new("bridge/units/swarm-alice.service")));
         assert!(std::fs::read_to_string(&unit).unwrap().contains("--headless"));
         assert!(install_hint("alice").contains("systemctl enable --now swarm-alice.service"));
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn unit_text_with_bridge_emits_flag_only_when_requested() {
+        let ws = Path::new("/srv/ws");
+        let exe = path(ws, "discord");
+        let with = unit_text_with_bridge("discord", &exe, ws, true);
+        assert!(with.contains("--headless --bridge --workspace \"/srv/ws\""), "{with}");
+        let without = unit_text_with_bridge("discord", &exe, ws, false);
+        assert!(without.contains("--headless --workspace \"/srv/ws\""), "{without}");
+        assert!(!without.contains("--bridge"), "{without}");
+    }
+
+    #[test]
+    fn write_unit_adds_bridge_only_when_agent_defines_bridge_port() {
+        let ws = temp_ws("unit-bridge");
+        let _ = std::fs::remove_dir_all(&ws);
+
+        write_json_atomic(&claude_settings_path(&ws, "discord"), &json!({ "env": {} })).unwrap();
+        templates::stamp_with_port(
+            &ws,
+            "discord",
+            Runner::Claude,
+            "discord",
+            Some("discord"),
+            Some(3011),
+        )
+        .unwrap();
+        let with_unit = write_unit(&ws, "discord", &path(&ws, "discord")).unwrap();
+        let with_text = std::fs::read_to_string(&with_unit).unwrap();
+        assert!(with_text.contains("--headless --bridge --workspace"), "{with_text}");
+
+        write_json_atomic(&claude_settings_path(&ws, "coder"), &json!({ "env": {} })).unwrap();
+        let without_unit = write_unit(&ws, "coder", &path(&ws, "coder")).unwrap();
+        let without_text = std::fs::read_to_string(&without_unit).unwrap();
+        assert!(without_text.contains("--headless --workspace"), "{without_text}");
+        assert!(!without_text.contains("--bridge"), "{without_text}");
+
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

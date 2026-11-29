@@ -247,9 +247,10 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       `path_dependency` de `compile::generate_with_path` / `compile::regenerate_with_path` (jamais
       par défaut ; sans la variable, le `Cargo.toml` généré épingle la version publiée). Preuve :
       `src/agents/compile.rs`, `src/cli/build.rs`, `tests/e2e/compiled.rs`.
-- [ ] **K13** Le `bridgePort` d'un modèle (3011 discord, 3012 whatsapp, 3013 custom) est posé à la
-      création mais **jamais lu** (`templates::bridge_port_of` n'est appelée nulle part) : `--bridge`
-      sans valeur doit prendre celui de la définition, l'argument explicite gardant la priorité.
+- [x] **K13** `--bridge` sans valeur (et le service systemd `unit:true`) lit `bridgePort` dans la
+      définition via `templates::bridge_port_of` (l'argument explicite `--bridge N` garde la
+      priorité ; refus explicite si aucun `bridgePort` n'est défini). Preuve : `src/cli/args.rs`,
+      `src/cli/agent.rs`, `src/agents/executable.rs`, `tests/e2e/agent_mode.rs`.
 
 ## 5. Optimisations
 

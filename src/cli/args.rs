@@ -24,6 +24,15 @@ pub const DEFAULT_TIMEOUT_MS: u64 = 3_600_000;
 /// Attente maximale acceptée par l'outil `ask` d'un agent (`timeoutMs`).
 pub const ASK_MAX_TIMEOUT_MS: u64 = 3_600_000;
 
+/// Configuration du pont HTTP (`--bridge [N]`, mode agent seulement).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bridge {
+    /// `--bridge` sans valeur : lit le `bridgePort` de la définition de l'agent.
+    FromDefinition,
+    /// `--bridge N` explicite : impose ce port (prioritaire sur la définition).
+    Port(u16),
+}
+
 /// Options de la ligne de commande, partagées par toutes les commandes.
 #[derive(Debug)]
 pub struct Options {
@@ -39,8 +48,8 @@ pub struct Options {
     /// Agent visé : mode agent (`--agent NAME`, ou exécutable nommé d'après l'agent) pour
     /// `serve` ; cible des autres commandes.
     pub agent: Option<String>,
-    /// Port du pont HTTP parlant le dialecte Discord (`--bridge N`, mode agent seulement).
-    pub bridge: Option<u16>,
+    /// Port du pont HTTP parlant le dialecte Discord (`--bridge [N]`, mode agent seulement).
+    pub bridge: Option<Bridge>,
     /// Dialecte du pont (`--bridge-dialect discord|whatsapp|raw`, défaut `discord`).
     pub bridge_dialect: Option<Dialect>,
     /// Tâche planifiée : `--every 5m "<prompt>"` (intervalle + prompt positionnel).
@@ -230,7 +239,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
     let mut command_options = CommandOptions::default();
     let mut kind: Option<Kind> = None;
     let mut positional: Vec<String> = Vec::new();
-    let mut args = args.into_iter();
+    let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--" => {
@@ -249,7 +258,27 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
                 options.instance = Some(parse_instance(&value(&mut args, "--instance")?)?)
             }
             "--agent" | "-a" => options.agent = Some(value(&mut args, "--agent")?),
-            "--bridge" | "-b" => options.bridge = Some(parse_port(&value(&mut args, "--bridge")?)?),
+            "--bridge" | "-b" => {
+                let consume = match args.peek() {
+                    None => false,
+                    Some(next) if next.starts_with('-') => false,
+                    Some(next)
+                        if kind.is_none()
+                            && options.every.is_none()
+                            && options.window.is_none()
+                            && Kind::of(next).is_ok() =>
+                    {
+                        false
+                    }
+                    Some(_) => true,
+                };
+                options.bridge = Some(if consume {
+                    let next = args.next().expect("peeked");
+                    Bridge::Port(parse_port(&next)?)
+                } else {
+                    Bridge::FromDefinition
+                });
+            }
             "--bridge-dialect" => {
                 let raw = value(&mut args, "--bridge-dialect")?;
                 options.bridge_dialect = Some(parse_dialect(&raw)?);
@@ -475,7 +504,7 @@ fn memory_rest(
 
 #[cfg(test)]
 mod tests {
-    use super::{Command, DEFAULT_TIMEOUT_MS, Options, Parsed, parse};
+    use super::{Bridge, Command, DEFAULT_TIMEOUT_MS, Options, Parsed, parse};
     use crate::agents::Runner;
     use crate::residents::Dialect;
 
@@ -528,7 +557,17 @@ mod tests {
     #[test]
     fn reads_agent_mode_and_bridge() {
         let o = serve(&["--agent", "discord", "-b", "3001"]);
-        assert_eq!((o.agent.as_deref(), o.bridge), (Some("discord"), Some(3001)));
+        assert_eq!((o.agent.as_deref(), o.bridge), (Some("discord"), Some(Bridge::Port(3001))));
+        let o = serve(&["--agent", "discord", "--bridge"]);
+        assert_eq!((o.agent.as_deref(), o.bridge), (Some("discord"), Some(Bridge::FromDefinition)));
+        let o = serve(&["--bridge", "--headless"]);
+        assert_eq!(o.bridge, Some(Bridge::FromDefinition));
+        assert!(o.headless);
+        let o = serve(&["--bridge", "serve"]);
+        assert_eq!(o.bridge, Some(Bridge::FromDefinition));
+        assert_eq!(serve(&["-b", "3011"]).bridge, Some(Bridge::Port(3011)));
+        assert_eq!(serve(&["-b"]).bridge, Some(Bridge::FromDefinition));
+        assert_eq!(serve(&["--bridge", "0"]).bridge, Some(Bridge::Port(0)));
         assert!(run(&["--bridge", "x"]).is_err());
         assert!(run(&["--agent"]).is_err());
     }
@@ -639,6 +678,7 @@ mod tests {
     #[test]
     fn reads_the_bridge_dialect_and_the_schedule() {
         let o = serve(&["-b", "3011", "--bridge-dialect", "whatsapp"]);
+        assert_eq!(o.bridge, Some(Bridge::Port(3011)));
         assert_eq!(o.bridge_dialect, Some(Dialect::Whatsapp));
         let o = serve(&["--every", "5m", "--window", "09:00-18:00", "résumé"]);
         assert_eq!(o.every.as_deref(), Some("5m"));

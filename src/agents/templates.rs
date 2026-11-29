@@ -483,10 +483,8 @@ pub fn class_of(ws: &Path, name: &str, runner: Runner) -> Option<String> {
 }
 
 /// Port de pont conseillé pour cet agent, posé par son modèle à la création
-/// ([`stamp_with_port`]). `None` : rien de posé — le lancement (vague suivante) gardera
-/// le comportement actuel (pas de pont sans `--bridge` explicite).
-#[allow(dead_code)] // pas encore appelé dans la lib : gardé comme contrat, la vague
-// lancement en fera le défaut de `--bridge` (PLAN §4.1).
+/// ([`stamp_with_port`]). Consommé par `cli::agent` (défaut de `--bridge` sans valeur) et
+/// `agents::executable` (unit systemd `--bridge`) ; `None` si aucun port n'est défini.
 pub fn bridge_port_of(ws: &Path, name: &str, runner: Runner) -> Option<u16> {
     stamped(ws, name, runner).2
 }

@@ -2,7 +2,7 @@ swarm-control <version> — agents persistants (Claude Code, Hermes, Antigravity
 
 USAGE (instance) : swarm-control [--port N] [--host H] [--workspace DIR] [--instance N] [--resident AGENT[,AGENT…]]
                    | swarm-control <commande>
-USAGE (agent)    : swarm-control --agent AGENT [--port N] [--bridge N] [--host H] [--workspace DIR]
+USAGE (agent)    : swarm-control --agent AGENT [--port N] [--bridge [N]] [--host H] [--workspace DIR]
                    [--every DURÉE "<prompt>" [--window HH:MM-HH:MM]]
                    (développement et tests) ou le binaire compilé de l'agent (`discord`,
                    `discord.exe` : create_agent {executable:true} ou `build <agent>`)
@@ -39,8 +39,9 @@ Commandes d'instance :
 --resident AGENT,…    rend ces agents résidents au démarrage (répétable)
 --agent AGENT         vise cet agent (mode agent pour `serve`, cible des commandes ;
                       refusé par un binaire compilé, qui ne sert que son agent)
---bridge N            mode agent : pont HTTP parlant le dialecte Discord sur le port N
-                      (POST /send, POST /reset, GET /status, GET /health)
+--bridge [N]          mode agent : pont HTTP parlant le dialecte Discord sur le port N
+                      (sans N, utilise le bridgePort de la définition de l'agent ;
+                      POST /send, POST /reset, GET /status, GET /health)
 --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)
 --runner R            claude | hermes | antigravity (si l'agent existe sous plusieurs)
 --model M             modèle imposé au tour (`ask`, `run`)
