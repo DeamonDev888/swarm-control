@@ -287,8 +287,9 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       épargnés, 2026-11-29). (`tools_merge.rs` : fait, 10 tests.) (`compiled.rs` : 5 tests.)
 - [x] Création d'un agent validée à la main de bout en bout (voir §0) ; tours d'instance
       journalisés, `.env` relu à chaud, classe dans `agents` : tests unitaires et e2e ajoutés.
-- [ ] Automatiser ce smoke (création → tour → résident → compilation → pont HTTP) dans
-      `scripts/smoke.sh`, avec le faux runner du harnais, lancé avant chaque release.
+- [x] Automatiser ce smoke (création → tour → résident → compilation → pont HTTP) dans
+      `scripts/smoke.sh`, avec le faux runner du harnais, lancé avant chaque release
+      (`scripts/smoke.sh`, 44 / 44 contrôles OK, 2026-11-29).
 - [x] Profil Hermes témoin (`tests/fixtures/0.1.2/hermes-home/`) relu par les tests
       (`src/agents/list/hermes.rs`, `tests/e2e/hermes_profiles.rs`, 2026-11-29).
 - [x] `docs/TODO-TESTS.md` §2 : fichiers témoins `tests/fixtures/0.1.2/` relus par les tests
@@ -302,8 +303,10 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 - [x] Job nocturne 3 OS × 3 passages, couverture (`cargo llvm-cov`), MSRV 1.85,
       `--no-default-features` (`.github/workflows/ci.yml`, `.github/workflows/nightly.yml`,
       `scripts/check-encoding.sh`, 2026-11-29).
-- [ ] Avant release : `scripts/verify.sh` + vraie compilation d'agent + relecture des fichiers
-      témoins de la version précédente.
+- [x] Avant release : `scripts/verify.sh` + `scripts/smoke.sh` + vraie compilation d'agent
+      (`tests/e2e/compiled.rs::real_compilation_builds_and_serves_a_compiled_agent`) +
+      relecture des fichiers témoins `tests/fixtures/0.1.2/` (job `smoke-release` dans
+      `.github/workflows/release.yml`, 2026-11-29).
 
 ## 5. Qualité : tout tester, agent par agent et outil par outil *(ajouté le 2026-11-28)*
 
@@ -324,9 +327,9 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
       `residents/{mod,host,server}.rs` (2 + 3 + 5), `agents/update.rs` (5),
       `agents/claude/create.rs` (4), `agents/hermes/{create,exec}.rs` (3 + 4),
       `tools/{schema,delete_agent}.rs` (4 + 5).
-- [ ] Automatiser le smoke release (12 agents + compilation réelle de 2 persistants) :
-      `scripts/smoke.sh` et job CI Linux « smoke-release » (cargo + faux runner), lancé avant
-      chaque tag.
+- [x] Automatiser le smoke release (12 agents + lot parallèle de 10 + compilation réelle de 2
+      persistants) : `scripts/smoke.sh` (44 / 44 contrôles OK) et job CI Linux `smoke-release`
+      (`.github/workflows/release.yml`, 2026-11-29).
 - [x] Test e2e : un tour **écrit** un souvenir (l'agent appelle `memory_store` par son MCP), le tour
       suivant après reset le retrouve (`examples/fake_cli/mcp.rs`, `tests/e2e/resident.rs`,
       2026-11-29).

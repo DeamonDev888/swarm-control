@@ -4,7 +4,8 @@
 //! La vraie compilation (`cargo build --release`) est un test `#[ignore]` : lent, il a
 //! besoin du réseau et d'une chaîne Rust complète.
 
-use crate::harness::{Harness, fake_cli, start};
+use crate::agent_mode::http;
+use crate::harness::{Harness, fake_cli, start, start_agent};
 use crate::rpc::ok;
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -112,8 +113,58 @@ fn cli_build_with_path_regenerates_cargo_toml_with_local_path() {
     assert!(regenerated.contains(&format!("version = \"={version}\"")), "{regenerated}");
 }
 
-/// La commande prête : workspace du harnais, faux CLI, `TEMP` isolé (annonces LiteMCP).
-fn cli(h: &Harness, exe: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
+/// Vraie compilation (`cargo build --release`) d'un agent persistant avec `SWARM_AGENT_PATH`
+/// local, suivie des vérifications directes du binaire compilé (`--version`, refus `--agent`,
+/// mode agent + `GET /health` sur le pont HTTP).
+#[test]
+#[ignore = "compilation release complète (lente, nécessite cargo + chaîne Rust)"]
+fn real_compilation_builds_and_serves_a_compiled_agent() {
+    let local = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let local_str = local.display().to_string();
+    let h = start(&[("SWARM_AGENT_PATH", &local_str)]);
+
+    ok(&h, "create_agent", json!({"name": "whatsapp", "template": "whatsapp", "executable": true}));
+
+    let exe = PathBuf::from(env!("CARGO_BIN_EXE_swarm-control"));
+    let build = cli_cmd(&h, &exe, &["build", "whatsapp"])
+        .env("SWARM_AGENT_PATH", &local_str)
+        .output()
+        .expect("lancement de swarm-control build");
+    assert!(
+        build.status.success(),
+        "build échoué ({:?})\nstdout:\n{}\nstderr:\n{}",
+        build.status.code(),
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+
+    let bin_name = if cfg!(windows) { "whatsapp.exe" } else { "whatsapp" };
+    let bin = h.ws.join("bin").join(bin_name);
+    assert!(bin.is_file(), "binaire compilé absent : {}", bin.display());
+
+    let ver = Command::new(&bin).arg("--version").output().expect("lancement --version");
+    assert_eq!(ver.status.code(), Some(0), "{}", String::from_utf8_lossy(&ver.stderr));
+    let ver_out = String::from_utf8_lossy(&ver.stdout);
+    assert!(ver_out.contains("whatsapp"), "{ver_out}");
+    assert!(ver_out.contains(env!("CARGO_PKG_VERSION")), "{ver_out}");
+
+    let refused = cli_cmd(&h, &bin, &["--agent", "autre", "--port", "0"])
+        .output()
+        .expect("lancement avec --agent");
+    assert_ne!(refused.status.code(), Some(0), "--agent doit être refusé par un binaire compilé");
+    let refused_err = String::from_utf8_lossy(&refused.stderr);
+    assert!(refused_err.contains("--agent"), "{refused_err}");
+
+    let agent = start_agent(&h, &bin, &["--bridge", "0"]);
+    let bridge = agent.bridge.expect("port du pont dans la bannière");
+    assert_eq!(
+        http(bridge, "GET", "/health", None),
+        (200, json!({"status": "ok", "agent": "whatsapp"}))
+    );
+}
+
+/// Prépare une commande CLI isolée : workspace du harnais, faux CLI, `TEMP` isolé.
+fn cli_cmd(h: &Harness, exe: &Path, args: &[&str]) -> Command {
     let root = h.ws.parent().expect("ws sous la racine du harnais").to_path_buf();
     let mut cmd = Command::new(exe);
     cmd.arg("--workspace").arg(&h.ws).args(args);
@@ -132,5 +183,10 @@ fn cli(h: &Harness, exe: &Path, args: &[&str]) -> std::io::Result<std::process::
     ] {
         cmd.env(key, value);
     }
-    cmd.output()
+    cmd
+}
+
+/// La commande prête : workspace du harnais, faux CLI, `TEMP` isolé (annonces LiteMCP).
+fn cli(h: &Harness, exe: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
+    cli_cmd(h, exe, args).output()
 }

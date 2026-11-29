@@ -17,8 +17,9 @@ Sur `main` : `cargo test --all-features` → **700 tests de la bibliothèque + 1
 tous relus (§2, profil Hermes compris). `tests/e2e/publish_guard.rs` (4 tests), la mémoire MCP
 bout-en-bout (`tests/e2e/resident.rs`), les 12 modèles sur `hermes` et `antigravity`
 (`tests/e2e/all_agents.rs`) et la robustesse du pont (`tests/e2e/agent_mode.rs`) sont désormais
-couverts. Restent : un test automatisé de vraie compilation, un tour Claude réel (jeton requis),
-la relecture item par item des 🟡, l'essentiel de §3 et §6.
+couverts. Restent : un tour Claude réel (jeton requis), la relecture item par item des 🟡,
+l'essentiel de §3 et §6. *(Vraie compilation : `scripts/smoke.sh` + test `#[ignore]` dans
+`tests/e2e/compiled.rs`, exécutés à chaque release par le job `smoke-release`.)*
 
 **Couverture ajoutée le 2026-11-28** : `tests/e2e/all_agents.rs` (les 12 agents modèles de bout en
 bout + garde « un modèle = un test »), `tests/e2e/all_tools.rs` (`run_control`, trois runners,
@@ -154,11 +155,12 @@ dossier temporaire, jamais modifiés), y compris le profil Hermes (`hermes-home/
       `waitAll:false`, exclusions ; `agent_resident` start/list/stop ; `agent_config` get/set ;
       `list_agents {templates}` ; les anciens noms n'existent plus (`tools_merge.rs`, 10 tests ;
       liste figée dans `tests/golden/tools-instance.json`).
-- [ ] 🟡 **Compilation native** (0.2.0) : crate généré, `agent.json` avec un jeton refusé, `--agent`
-      refusé sur un binaire compilé, définition du workspace prioritaire, `.env` relu au tour
-      suivant, `rebuildNeeded`, erreur claire sans `cargo` ; vraie compilation en `#[ignore]`,
-      lancée en CI à chaque release. *(12 tests dans `agents/compile.rs`, 2 dans `cli/build.rs`,
-      5 dans `cli/compiled.rs` ; e2e `compiled.rs` vide.)*
+- [x] **Compilation native** (0.2.0 + K12 + L11) : crate généré, `agent.json` avec un jeton refusé,
+      `--agent` refusé sur un binaire compilé, définition du workspace prioritaire, `.env` relu au
+      tour suivant, `rebuildNeeded`, erreur claire sans `cargo` ; vraie compilation en `#[ignore]`
+      et `scripts/smoke.sh`, lancés en CI à chaque release (job `smoke-release`).
+      *(Unitaires `agents/compile.rs`, `cli/build.rs`, `cli/compiled.rs` ; `tests/e2e/compiled.rs` :
+      5 tests actifs + `#[ignore] real_compilation_builds_and_serves_a_compiled_agent`.)*
 - [ ] 🟡 **Tâches planifiées** : pas de rafale après une veille, jamais de tour concurrent, `from:
       "schedule"` au journal. *(18 tests unitaires dans `residents/schedule.rs`.)*
 - [ ] 🟡 **Dialectes du pont** : `whatsapp` et `raw` en golden, `/send {async:true}` → `202` puis

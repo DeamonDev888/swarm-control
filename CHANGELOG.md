@@ -14,6 +14,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - Tâches planifiées par défaut des modèles : `x` (`15m`, `08:00-22:00`), `google` (`30m`, `08:00-20:00`) et `monitor` (`5m`) exposent `defaults.schedule` et l'estampillent à la création (`create_agent`) si aucun `schedule` explicite n'est déjà posé.
 - Garde-fou de publication (`config::publish::guard`) branché dans le fil de travail des résidents (`src/residents/worker.rs` après `reload_env()`) : les tours des agents `x` et `google` reçoivent le marqueur `[PUBLICATION] verrouillée (mode brouillon uniquement)` tant que `SWARM_ALLOW_PUBLISH=1` n'est pas posé (y compris à chaud dans `.env`).
 - Durcissement CI : workflow nocturne `.github/workflows/nightly.yml` (matrice 3 OS × 3 passages + `--no-default-features` + couverture `cargo-llvm-cov`), étape `clippy --no-default-features`, job `coverage` et auto-test de `scripts/check-encoding.sh` dans `.github/workflows/ci.yml`.
+- Smoke release automatisé (`scripts/smoke.sh`, `44 / 44` contrôles) et job CI `smoke-release` dans `.github/workflows/release.yml` (bloquant `publish`) : création des 12 modèles, `list_agents {details:true}`, 12 tours `run_agent`, lot de 10 tâches parallèles, compilation réelle de `discord` et `whatsapp`, vérifications CLI et pont HTTP.
 - Mesures de charge (`scripts/measure.sh --load [--json]` et `docs/BENCHMARKS.md`, mesurés sous Windows 11 le 2026-11-29 sur `swarm-control 0.3.0` release) :
   - Binaire release : `3.61 Mio` (`3 785 216` octets) ; agent headless au repos : `6.61 Mio` (`6 926 336` octets).
   - 24 résidents au repos : `6.42 Mio` (`6` fils) → `8.74 Mio` (`54` fils) actifs → `7.56 Mio` (`4` fils) après arrêt.
@@ -37,6 +38,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - `tests/e2e/publish_guard.rs` et `src/residents/worker.rs` (3 unitaires + 4 e2e) : verrouillage brouillon des résidents `x` et `google`, rechargement à chaud via `.env` et exclusion des autres modèles.
 - `tests/e2e/resident.rs` et `examples/fake_cli/mcp.rs` : test e2e d'écriture d'un souvenir par `memory_store` sur le serveur MCP du résident, réinitialisation de session, puis relecture par `memory_search` au tour suivant.
 - `tests/e2e/agent_mode.rs` : 4 tests e2e de robustesse du pont HTTP (JSON invalide, `Content-Length` menteur, deux `/reset` consécutifs, déconnexion client en plein tour).
+- `tests/e2e/compiled.rs` : test `#[ignore]` `real_compilation_builds_and_serves_a_compiled_agent` (vraie compilation `--release` via `SWARM_AGENT_PATH`, `--version`, refus `--agent` et `GET /health` sur le binaire compilé).
 
 ### Documentation
 
