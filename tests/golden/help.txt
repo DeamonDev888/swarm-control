@@ -50,6 +50,7 @@ Commandes d'instance :
                       demandes ; prime sur le schedule de la définition de l'agent
 --window HH:MM-HH:MM  fenêtre horaire locale de la tâche planifiée (ex. 09:00-18:00)
 --offline             build : `cargo build --offline` (registre local déjà complet)
+--path DIR            build : dépendance swarm-control locale (développement / CI ; idem SWARM_AGENT_PATH)
 --json                sortie JSON brute au lieu du résumé lisible
 --debug               une ligne par requête MCP, commande lancée (secrets masqués),
                       session reprise ou oubliée, retente, bail pris ou repris —

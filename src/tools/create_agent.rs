@@ -278,7 +278,15 @@ fn install_binary(
 ) -> Result<serde_json::Value, String> {
     compile::refuse_secrets(args)?;
     let class = args.get("class").and_then(serde_json::Value::as_str).unwrap_or("custom");
-    let dir = compile::generate(ws, name, class, env!("CARGO_PKG_VERSION"), args)?;
+    let path_dep = compile::agent_path_from_env().map(compile::absolutize);
+    let dir = compile::generate_with_path(
+        ws,
+        name,
+        class,
+        env!("CARGO_PKG_VERSION"),
+        args,
+        path_dep.as_deref(),
+    )?;
     let mut build = json!({
         "buildDir": dir.display().to_string(),
         "log": compile::log_path(ws, name).display().to_string(),

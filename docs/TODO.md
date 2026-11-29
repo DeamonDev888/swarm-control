@@ -243,10 +243,10 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       modifie les mêmes fichiers. Fast-forward/merge avant le commit, sans écraser les visuels
       distants.
 
-- [ ] **K12** Un agent compilé dépend de la version **publiée** de `swarm-control` (`=0.2.1`) :
-      compiler un agent avec des changements non publiés est impossible. `compile::generate` accepte
-      déjà `path_dependency`, rien ne l'active. Ajouter `SWARM_AGENT_PATH=<dossier>` (ou
-      `build --path`), jamais par défaut ; tester que le `Cargo.toml` généré pointe sur le dossier.
+- [x] **K12** `SWARM_AGENT_PATH=<dossier>` et `swarm-control build <agent> --path <dossier>` activent
+      `path_dependency` de `compile::generate_with_path` / `compile::regenerate_with_path` (jamais
+      par défaut ; sans la variable, le `Cargo.toml` généré épingle la version publiée). Preuve :
+      `src/agents/compile.rs`, `src/cli/build.rs`, `tests/e2e/compiled.rs`.
 - [ ] **K13** Le `bridgePort` d'un modèle (3011 discord, 3012 whatsapp, 3013 custom) est posé à la
       création mais **jamais lu** (`templates::bridge_port_of` n'est appelée nulle part) : `--bridge`
       sans valeur doit prendre celui de la définition, l'argument explicite gardant la priorité.

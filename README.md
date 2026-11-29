@@ -329,6 +329,7 @@ Tout est optionnel. Les variables peuvent aussi être mises dans un fichier `.en
 | `SWARM_ALLOW_PUBLISH=1` | lève le garde-fou de publication des agents `x` et `google` ; absente = brouillon seulement |
 | `SWARM_ANTIGRAVITY_PERMISSIONS` | permissions passées au runner Antigravity (défaut `--dangerously-skip-permissions`) |
 | `SWARM_AGENT_PORT` | port imposé au serveur d'un agent résident (`0` = port éphémère ; sert surtout au harnais de tests) |
+| `SWARM_AGENT_PATH` | chemin local du crate `swarm-control` pour compiler un agent avec des changements non publiés (développement, CI ; sinon version publiée) |
 | `SWARM_SKIP_AGENT_BUILD=1` | saute la compilation du binaire dédié d'un agent (tests, CI sans Rust) |
 | `SWARM_AGENT_NAME`, `SWARM_RUNNER` | posées par swarm-control pour le processus du runner (internes, à ne pas régler) |
 

@@ -110,8 +110,9 @@ pub enum Command {
     Run { agent: String, prompt: String },
     /// `runs` : dernier run de chaque agent.
     Runs,
-    /// `build <agent>` : recompile le binaire dédié de l'agent (`--offline` : sans réseau).
-    Build { agent: String, offline: bool },
+    /// `build <agent>` : recompile le binaire dédié de l'agent (`--offline` : sans réseau,
+    /// `--path DIR` : dépendance `swarm-control` locale).
+    Build { agent: String, offline: bool, path: Option<PathBuf> },
     /// `memory <action> [args…]` : la mémoire native de l'agent (`search`, `add`, `forget`).
     Memory { action: String, rest: Vec<String> },
     /// `reload` : relit à chaud les `.env` du workspace de l'agent résident.
@@ -216,6 +217,8 @@ struct CommandOptions {
     file: Option<String>,
     /// `build --offline` : `cargo build --offline`.
     offline: bool,
+    /// `build --path DIR` : dépendance locale `swarm-control`.
+    path: Option<PathBuf>,
     /// `memory add "<texte>" --tags a,b` : rendu à `memory.rs` comme `--tags a,b`.
     tags: Option<String>,
     /// `memory search "<requête>" --swarm` : rendu à `memory.rs` comme `--swarm`.
@@ -257,6 +260,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
             "--debug" => options.debug = true,
             "--json" => options.json = true,
             "--offline" => command_options.offline = true,
+            "--path" => command_options.path = Some(PathBuf::from(value(&mut args, "--path")?)),
             "--runner" | "-R" => {
                 options.runner = Some(parse_runner(&value(&mut args, "--runner")?)?)
             }
@@ -280,7 +284,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
                 return Err(format!("option inconnue: {other} (voir --help)"));
             }
             // `--every` / `--window` n'ont de sens que pour `serve` : leur présence fige la
-            // commande, et le positionnel suivant est le prompt de la tÃ¢che planifiÃ©e.
+            // commande, et le positionnel suivant est le prompt de la tâche planifiée.
             other if kind.is_none() && options.every.is_none() && options.window.is_none() => {
                 kind = Some(Kind::of(other)?)
             }
@@ -324,7 +328,7 @@ fn build(
     positional: &[String],
     command_options: CommandOptions,
 ) -> Result<Command, String> {
-    let CommandOptions { limit, before, file, offline, tags, swarm } = command_options;
+    let CommandOptions { limit, before, file, offline, path, tags, swarm } = command_options;
     Ok(match kind {
         Kind::Serve => unreachable!("serve est traité avant build"),
         Kind::Ask => Command::Ask { prompt: one(positional, "ask", "un prompt : ask \"…\"")? },
@@ -364,9 +368,11 @@ fn build(
             no_more(positional, "runs")?;
             Command::Runs
         }
-        Kind::Build => {
-            Command::Build { agent: one(positional, "build", "un agent : build AGENT")?, offline }
-        }
+        Kind::Build => Command::Build {
+            agent: one(positional, "build", "un agent : build AGENT")?,
+            offline,
+            path,
+        },
         Kind::Memory => {
             // L'action d'abord, le reste (positionnels, puis options rendues sous leur forme
             // d'option) à `memory.rs`, qui les accepte où qu'elles soient.
@@ -749,22 +755,43 @@ mod tests {
 
     #[test]
     fn build_prend_un_agent_et_offline() {
+        use std::path::PathBuf;
         match command(&["build", "discord"]) {
-            Command::Build { agent, offline } => {
-                assert_eq!((agent.as_str(), offline), ("discord", false))
+            Command::Build { agent, offline, path } => {
+                assert_eq!((agent.as_str(), offline, path), ("discord", false, None))
             }
             _ => panic!("build attendu"),
         }
         match command(&["build", "--offline", "discord"]) {
-            Command::Build { agent, offline } => {
-                assert_eq!((agent.as_str(), offline), ("discord", true))
+            Command::Build { agent, offline, path } => {
+                assert_eq!((agent.as_str(), offline, path), ("discord", true, None))
             }
             _ => panic!("build attendu"),
         }
         match run(&["--offline", "build", "discord"]) {
-            Ok(Parsed::Command(_, Command::Build { offline, .. })) => assert!(offline),
+            Ok(Parsed::Command(_, Command::Build { offline, path, .. })) => {
+                assert!(offline);
+                assert_eq!(path, None);
+            }
             _ => panic!("build attendu"),
         }
+        match command(&["build", "discord", "--path", "/chemin"]) {
+            Command::Build { agent, offline, path } => {
+                assert_eq!(agent, "discord");
+                assert!(!offline);
+                assert_eq!(path, Some(PathBuf::from("/chemin")));
+            }
+            _ => panic!("build attendu"),
+        }
+        match command(&["--path", "/chemin", "build", "discord"]) {
+            Command::Build { agent, path, .. } => {
+                assert_eq!(agent, "discord");
+                assert_eq!(path, Some(PathBuf::from("/chemin")));
+            }
+            _ => panic!("build attendu"),
+        }
+        let err = run(&["build", "discord", "--path"]).unwrap_err();
+        assert!(err.contains("--path attend une valeur"), "{err}");
         assert!(run(&["build"]).is_err(), "un agent est requis");
         assert!(run(&["build", "a", "b"]).is_err(), "un seul agent");
     }
@@ -892,6 +919,7 @@ mod tests {
             "json",
             "model",
             "offline",
+            "path",
             "port",
             "resident",
             "runner",

@@ -29,6 +29,39 @@ use std::process::Command;
 /// Lien vers l'installation de Rust, pour le message d'erreur sans `cargo`.
 pub const RUSTUP_URL: &str = "https://rustup.rs";
 
+/// Variable d'environnement pointant vers un dossier local `swarm-control` pour compiler
+/// un agent avec des changements non publiés (développement, CI). Absente ou vide → version
+/// publiée épinglée.
+pub const AGENT_PATH_VAR: &str = "SWARM_AGENT_PATH";
+
+/// Chemin effectif de la dépendance locale `swarm-control` : `cli_path` (`--path`) prime
+/// sur `env_value` (`SWARM_AGENT_PATH`) ; une chaîne vide ou composée uniquement d'espaces
+/// est ignorée → `None`.
+pub fn effective_agent_path(cli_path: Option<&Path>, env_value: Option<&str>) -> Option<PathBuf> {
+    cli_path
+        .filter(|p| !p.as_os_str().is_empty() && p.to_str().is_none_or(|s| !s.trim().is_empty()))
+        .map(PathBuf::from)
+        .or_else(|| env_value.map(str::trim).filter(|s| !s.is_empty()).map(PathBuf::from))
+}
+
+/// Chemin local de `swarm-control` lu depuis `SWARM_AGENT_PATH` (environnement système ou
+/// `.env`), via [`effective_agent_path`].
+pub fn agent_path_from_env() -> Option<PathBuf> {
+    effective_agent_path(None, crate::config::var(AGENT_PATH_VAR).as_deref())
+}
+
+/// Rend un chemin absolu via le répertoire courant s'il est relatif, sans échouer s'il
+/// n'existe pas sur disque (les crates générés vivent sous `<ws>/agents/<nom>/build/`).
+pub fn absolutize(path: PathBuf) -> PathBuf {
+    if path.is_absolute() {
+        return path;
+    }
+    match std::env::current_dir() {
+        Ok(cwd) => cwd.join(path),
+        Err(_) => path,
+    }
+}
+
 /// Message type : `cargo` est introuvable sur cette machine.
 pub fn no_cargo_message() -> String {
     format!(
@@ -64,6 +97,7 @@ pub fn target_dir(ws: &Path) -> PathBuf {
 /// qui contient un secret est **refusé** (même détection que les lectures masquées des
 /// configurations : nom de clé TOKEN / SECRET / KEY / PASSWORD / Authorization, ou valeur
 /// ressemblant à un jeton `sk-…`, `ghp_…`, `Bearer …`).
+#[allow(dead_code)]
 pub fn generate(
     ws: &Path,
     agent: &str,
@@ -138,15 +172,25 @@ pub fn class_icon(class: &str) -> Option<&'static [u8]> {
 }
 
 /// Régénère le crate d'un agent **déjà généré**, à la version de cette instance : relit
-/// `<ws>/agents/<agent>/build/agent.json`, en tire la classe et repasse par [`generate`]
-/// (`Cargo.toml`, `src/main.rs`, `agent.json`, `build.rs` réécrits, de façon idempotente).
-/// C'est le début de `swarm-control build <agent>` : nom, classe et version sont gravés dans
-/// le binaire, seuls un rebuild les prend en compte (PLAN §4.8).
+/// `<ws>/agents/<agent>/build/agent.json`, en tire la classe et repasse par
+/// [`generate_with_path`] (`Cargo.toml`, `src/main.rs`, `agent.json`, `build.rs` réécrits,
+/// de façon idempotente). C'est le début de `swarm-control build <agent>` : nom, classe et
+/// version sont gravés dans le binaire, seuls un rebuild les prend en compte (PLAN §4.8).
 ///
-/// Contrairement aux tests ([`generate_with_path`], dépendance par chemin), la dépendance
-/// `swarm-control` reste épinglée au registre. Erreur claire si `agent.json` manque (crate
-/// jamais généré) ou est illisible.
+/// Sans `path_dependency`, la dépendance `swarm-control` reste épinglée au registre. Erreur
+/// claire si `agent.json` manque (crate jamais généré) ou est illisible.
+#[allow(dead_code)]
 pub fn regenerate(ws: &Path, agent: &str) -> Result<PathBuf, String> {
+    regenerate_with_path(ws, agent, None)
+}
+
+/// Corps de [`regenerate`] : comme [`regenerate`], avec une dépendance locale optionnelle
+/// (`path_dependency`) pour le développement ou la CI (`--path` / `SWARM_AGENT_PATH`).
+pub fn regenerate_with_path(
+    ws: &Path,
+    agent: &str,
+    path_dependency: Option<&Path>,
+) -> Result<PathBuf, String> {
     let file = build_dir(ws, agent).join("agent.json");
     let text = match std::fs::read_to_string(&file) {
         Ok(text) => text,
@@ -176,7 +220,7 @@ pub fn regenerate(ws: &Path, agent: &str) -> Result<PathBuf, String> {
             .collect();
         doc.insert("mcpServers".into(), Value::Object(servers));
     }
-    generate(ws, agent, &class, env!("CARGO_PKG_VERSION"), &args)
+    generate_with_path(ws, agent, &class, env!("CARGO_PKG_VERSION"), &args, path_dependency)
 }
 
 /// Écrit un fichier en UTF-8, seulement si son contenu change (régénération idempotente :
@@ -667,9 +711,10 @@ fn version_matches(bin_version: &str, current: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BUILD_RS, BuildOptions, build_dir, cargo_in, cargo_toml, definition_of, generate,
-        generate_with_path, is_secret_name, log_path, looks_like_token, main_rs, rebuild_needed,
-        rebuild_needed_value, regenerate, remove, spawn_build, target_dir, write,
+        BUILD_RS, BuildOptions, absolutize, build_dir, cargo_in, cargo_toml, definition_of,
+        effective_agent_path, generate, generate_with_path, is_secret_name, log_path,
+        looks_like_token, main_rs, rebuild_needed, rebuild_needed_value, regenerate,
+        regenerate_with_path, remove, spawn_build, target_dir, write,
     };
     use serde_json::{Value, json};
     use std::path::{Path, PathBuf};
@@ -1048,5 +1093,56 @@ mod tests {
         let message = super::no_cargo_message();
         assert!(message.contains("https://rustup.rs"), "{message}");
         assert!(message.contains("cargo"), "{message}");
+    }
+
+    #[test]
+    fn effective_agent_path_donne_la_priorite_au_cli_et_ignore_le_vide() {
+        assert_eq!(
+            effective_agent_path(Some(Path::new("/cli")), Some("/env")),
+            Some(PathBuf::from("/cli"))
+        );
+        assert_eq!(effective_agent_path(None, Some("/env")), Some(PathBuf::from("/env")));
+        assert_eq!(effective_agent_path(None, Some("  /env  ")), Some(PathBuf::from("/env")));
+        assert_eq!(effective_agent_path(None, None), None);
+        assert_eq!(effective_agent_path(None, Some("")), None);
+        assert_eq!(effective_agent_path(None, Some("   \t ")), None);
+        assert_eq!(effective_agent_path(Some(Path::new("")), None), None);
+        assert_eq!(effective_agent_path(Some(Path::new("   ")), None), None);
+        assert_eq!(
+            effective_agent_path(Some(Path::new("")), Some("/env")),
+            Some(PathBuf::from("/env"))
+        );
+    }
+
+    #[test]
+    fn absolutize_rend_absolu_sans_exiger_le_disque() {
+        let rel = PathBuf::from("inexistant/swarm-control");
+        assert_eq!(absolutize(rel.clone()), std::env::current_dir().unwrap().join(rel));
+        let abs = std::env::temp_dir().join("absolu");
+        assert_eq!(absolutize(abs.clone()), abs);
+    }
+
+    #[test]
+    fn regenerate_with_path_epingle_ou_pointe_sur_le_dossier_local() {
+        let ws = TempDir::new("regenere-path");
+        let dir = build_dir(&ws.0, "alice");
+        std::fs::create_dir_all(&dir).unwrap();
+        write(
+            &dir.join("agent.json"),
+            &json!({ "name": "alice", "class": "custom", "prompt": "Tu es Alice." }).to_string(),
+        )
+        .unwrap();
+
+        let local = Path::new("/local/swarm-control");
+        regenerate_with_path(&ws.0, "alice", Some(local)).unwrap();
+        let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap();
+        let version = env!("CARGO_PKG_VERSION");
+        assert!(manifest.contains("{ path = \"/local/swarm-control\""), "{manifest}");
+        assert!(manifest.contains(&format!("version = \"={version}\"")), "{manifest}");
+
+        regenerate_with_path(&ws.0, "alice", None).unwrap();
+        let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap();
+        assert!(manifest.contains(&format!("version = \"={version}\"")), "{manifest}");
+        assert!(!manifest.contains("{ path = "), "{manifest}");
     }
 }

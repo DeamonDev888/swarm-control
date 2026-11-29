@@ -13,7 +13,13 @@ use std::process::ExitCode;
 /// Code de sortie quand `cargo` est absent (l'agent reste utilisable via l'instance).
 pub const NO_CARGO: u8 = 1;
 
-pub fn run(options: &Options, ws: &Path, agent: &str, offline: bool) -> Result<(), String> {
+pub fn run(
+    options: &Options,
+    ws: &Path,
+    agent: &str,
+    offline: bool,
+    path: Option<&Path>,
+) -> Result<(), String> {
     let _ = options;
     agents::validate_name(agent).map_err(|e| format!("build {agent}: {e}"))?;
     let Some(cargo) = compile::cargo_path() else {
@@ -21,7 +27,10 @@ pub fn run(options: &Options, ws: &Path, agent: &str, offline: bool) -> Result<(
     };
     eprintln!("compilation de '{agent}' avec {} (workspace {})", cargo.display(), ws.display());
     // Le crate d'abord : nom, classe et version sont gravés dans le binaire.
-    compile::regenerate(ws, agent)?;
+    let effective =
+        compile::effective_agent_path(path, crate::config::var(compile::AGENT_PATH_VAR).as_deref())
+            .map(compile::absolutize);
+    compile::regenerate_with_path(ws, agent, effective.as_deref())?;
     let outcome = compile::build(ws, agent, &compile::BuildOptions { offline })?;
     println!(
         "binaire : {} ({} ms) — journal : {}",
@@ -51,7 +60,7 @@ mod tests {
 
     #[test]
     fn un_nom_invalide_est_refuse_avant_toute_compilation() {
-        let err = run(&Options::default(), Path::new("ws"), "../x", false).unwrap_err();
+        let err = run(&Options::default(), Path::new("ws"), "../x", false, None).unwrap_err();
         assert!(err.contains("Nom d'agent invalide"), "{err}");
     }
 
@@ -71,13 +80,43 @@ mod tests {
         let ws = std::env::temp_dir().join(format!("swarm-build-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&ws);
         std::fs::create_dir_all(&ws).unwrap();
-        let err = run(&Options::default(), &ws, "alice", false).unwrap_err();
+        let err = run(&Options::default(), &ws, "alice", false, None).unwrap_err();
         assert!(
             err == compile::no_cargo_message()
                 || (err.contains("'alice'") && err.contains("agent.json")),
             "{err}"
         );
         assert!(!ws.join("logs").exists(), "aucune compilation lancée");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    /// Avec `--path`, `build` régénère `Cargo.toml` en pointant sur le chemin absolu avant
+    /// de passer la main à `cargo`.
+    #[test]
+    fn build_avec_path_regenere_cargo_toml_avec_dependance_locale() {
+        let ws = std::env::temp_dir().join(format!("swarm-build-path-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        let dir = compile::build_dir(&ws, "alice");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("agent.json"),
+            r#"{"name":"alice","class":"custom","prompt":"Tu es Alice."}"#,
+        )
+        .unwrap();
+        let rel = Path::new("local-swarm-inexistant");
+        let err = run(&Options::default(), &ws, "alice", true, Some(rel)).unwrap_err();
+        if compile::cargo_path().is_some() {
+            let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap();
+            let expected =
+                compile::absolutize(rel.to_path_buf()).display().to_string().replace('\\', "\\\\");
+            assert!(manifest.contains(&format!("path = \"{expected}\"")), "{manifest}");
+            assert!(
+                manifest.contains(&format!("version = \"={}\"", env!("CARGO_PKG_VERSION"))),
+                "{manifest}"
+            );
+        } else {
+            assert_eq!(err, compile::no_cargo_message());
+        }
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

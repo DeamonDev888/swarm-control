@@ -140,7 +140,9 @@ fn run_with(default_agent: Option<String>, args: impl IntoIterator<Item = String
         Command::Agents => agents::run(&options, &ws),
         Command::Templates => templates(&options, &ws),
         Command::Run { agent, prompt } => ask::run(&options, &ws, agent, prompt),
-        Command::Build { agent, offline } => build::run(&options, &ws, agent, *offline),
+        Command::Build { agent, offline, path } => {
+            build::run(&options, &ws, agent, *offline, path.as_deref())
+        }
         Command::Memory { action, rest } => {
             memory::run(agent.unwrap_or_default(), options.runner, action, rest, options.json)
         }
@@ -231,7 +233,7 @@ mod tests {
         assert!(Command::Status.needs_agent());
         assert!(!Command::Agents.needs_agent());
         assert!(!Command::Runs.needs_agent());
-        assert!(!Command::Build { agent: "a".into(), offline: false }.needs_agent());
+        assert!(!Command::Build { agent: "a".into(), offline: false, path: None }.needs_agent());
         assert!(!Command::Doctor.needs_agent());
         assert!(!Command::Schema { tool: "ask".into() }.needs_agent());
         assert!(Command::Memory { action: "search".into(), rest: Vec::new() }.needs_agent());

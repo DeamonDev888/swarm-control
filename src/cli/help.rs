@@ -50,6 +50,7 @@ pub fn text() -> String {
          \x20                     demandes ; prime sur le schedule de la définition de l'agent\n\
          --window HH:MM-HH:MM  fenêtre horaire locale de la tâche planifiée (ex. 09:00-18:00)\n\
          --offline             build : `cargo build --offline` (registre local déjà complet)\n\
+         --path DIR            build : dépendance swarm-control locale (développement / CI ; idem SWARM_AGENT_PATH)\n\
          --json                sortie JSON brute au lieu du résumé lisible\n\
          --debug               une ligne par requête MCP, commande lancée (secrets masqués),\n\
          \x20                     session reprise ou oubliée, retente, bail pris ou repris —\n\
