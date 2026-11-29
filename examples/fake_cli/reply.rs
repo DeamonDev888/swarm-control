@@ -1,6 +1,7 @@
 //! Réponses du faux CLI, selon les déclencheurs du prompt.
 
 use crate::args::Args;
+use crate::mcp;
 use std::io::Write;
 
 pub fn answer(args: &Args, prompt: &str) {
@@ -47,7 +48,26 @@ pub fn answer(args: &Args, prompt: &str) {
 
     let session =
         resume.clone().unwrap_or_else(|| format!("sess-{}-{}", std::process::id(), prompt.len()));
-    let text = echo_text(args, prompt, resume.as_deref(), &token);
+    let trimmed = prompt.trim();
+    let text = if let Some(mem_text) = trimmed.strip_prefix("MEMSTORE:") {
+        match mcp::store(args, mem_text) {
+            Ok(confirm) => format!("memstore:{confirm}"),
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+    } else if let Some(query) = trimmed.strip_prefix("MEMSEARCH:") {
+        match mcp::search(args, query) {
+            Ok(found) => format!("memsearch:{found}"),
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        echo_text(args, prompt, resume.as_deref(), &token)
+    };
     if is_hermes {
         print!("{text}");
         eprintln!("session_id: {session}");

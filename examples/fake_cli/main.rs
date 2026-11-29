@@ -7,9 +7,11 @@
 //!
 //! Déclencheurs dans le prompt : `SLEEP` (dort 60 s), `DEADSESSION` (échoue si
 //! une session est reprise), `FAIL401` (401 tant que le jeton n'est pas celui
-//! de secours), `PROVIDERFAIL` / `NOCRED` (erreurs fournisseur Hermes).
+//! de secours), `PROVIDERFAIL` / `NOCRED` (erreurs fournisseur Hermes),
+//! `MEMSTORE:<texte>` / `MEMSEARCH:<requête>` (appels MCP sur le serveur `memory`).
 
 mod args;
+mod mcp;
 mod profile;
 mod reply;
 

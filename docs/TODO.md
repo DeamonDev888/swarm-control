@@ -161,7 +161,9 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
 - [ ] Panneau mémoire dans la TUI (lecture, recherche, ajout) — absent de `src/tui/`.
 - [x] README : `memory_store` / `memory_search` / `memory_forget`, portée `swarm`, filtre des
       jetons, différence avec la session (`--resume`).
-- [ ] Test e2e : un tour écrit un souvenir, le tour suivant le retrouve via `memory_search`.
+- [x] Test e2e : un tour écrit un souvenir via `memory_store` MCP, le tour suivant (après
+      réinitialisation de session) le retrouve via `memory_search`
+      (`examples/fake_cli/mcp.rs`, `tests/e2e/resident.rs`, 2026-11-29).
 
 ## 4.7 Outils MCP de l'instance : de 11 à 7
 
@@ -324,8 +326,9 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
 - [ ] Automatiser le smoke release (12 agents + compilation réelle de 2 persistants) :
       `scripts/smoke.sh` et job CI Linux « smoke-release » (cargo + faux runner), lancé avant
       chaque tag.
-- [ ] Test e2e : un tour **écrit** un souvenir (l'agent appelle `memory_store` par son MCP), le tour
-      suivant le retrouve — aujourd'hui seul l'appel direct des outils `memory_*` est testé.
+- [x] Test e2e : un tour **écrit** un souvenir (l'agent appelle `memory_store` par son MCP), le tour
+      suivant après reset le retrouve (`examples/fake_cli/mcp.rs`, `tests/e2e/resident.rs`,
+      2026-11-29).
 - [ ] Un vrai tour **Claude**, **Hermes** et **Antigravity** avec de vrais jetons (jamais en CI,
       jamais dans un dépôt) : le faux runner ne prouve ni les arguments réels ni l'enveloppe réelle.
 - [ ] Charge : 24 résidents au repos, 10 tâches parallèles de runners mélangés, `kill` pendant un

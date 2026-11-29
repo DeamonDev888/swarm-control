@@ -29,6 +29,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - `tests/e2e/all_agents.rs` : couverture étendue aux 12 modèles sur `hermes` et `antigravity` (36 tests nominaux).
 - `src/agents/list/hermes.rs` et `tests/e2e/hermes_profiles.rs` : relecture du profil témoin Hermes 0.1.2 (`tests/fixtures/0.1.2/hermes-home/profiles/bob`).
 - `tests/e2e/publish_guard.rs` et `src/residents/worker.rs` (3 unitaires + 4 e2e) : verrouillage brouillon des résidents `x` et `google`, rechargement à chaud via `.env` et exclusion des autres modèles.
+- `tests/e2e/resident.rs` et `examples/fake_cli/mcp.rs` : test e2e d'écriture d'un souvenir par `memory_store` sur le serveur MCP du résident, réinitialisation de session, puis relecture par `memory_search` au tour suivant.
 
 ### Documentation
 
