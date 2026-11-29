@@ -1,6 +1,6 @@
 # TODO — swarm-control
 
-*État vérifié le 2026-11-28 sur `main` (version 0.3.0). Mêmes numéros de section que
+*État vérifié le 2026-11-28 sur `main` (version 0.4.0). Mêmes numéros de section que
 [PLAN.md](PLAN.md). Légende : `[x]` fait et vérifié ; `[ ]` reste à faire.*
 
 ## 0. Vérification
@@ -351,8 +351,20 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
 - [x] Hermes et Antigravity : les 12 modèles sur chaque runner (`tests/e2e/all_agents.rs`,
       36 tests nominaux, 2026-11-29).
 - [x] Publier la **0.3.0** (rupture : 7 outils) : bump, date du CHANGELOG, tag (2026-11-28).
-- [ ] Adapter MCP Control aux 7 outils (dépôt à part) : il appelle encore les anciens noms.
-- [ ] Vérifier `cargo install swarm-control` sur Windows, Linux et macOS après la 0.3.0.
+- [ ] **MCP Control (dépôt à part)** — constat du 2026-11-29 : l'adaptation aux 7 outils est faite
+      dans MCP Control 0.8.19 (résolveur `src/swarm/tools.rs`, qui choisit les noms d'après les
+      outils annoncés : famille 0.3.0 *et* 0.2.x ; +782 lignes de scénarios e2e) mais reste **locale**
+      (3 commits non poussés, pas de tag) et mêlée à 28 fichiers modifiés non commités qui touchent
+      les mêmes modules. À faire : trier et commiter ce travail, pousser, publier ; puis (a) laisser
+      saisir un runner **générique** (0.4.0 : `opencode`, `gemini`… — la liste d'options de l'UI est
+      figée sur `claude` · `hermes` · `antigravity`) ; (b) lire `agent_resident {action:"list"}` si
+      on veut un inventaire sans recoupement ; (c) retirer le repli 0.2.x quand plus aucune instance
+      0.2.x ne tourne.
+- [ ] Vérifier `cargo install swarm-control` sur Windows, Linux et macOS après la 0.4.0.
+- [ ] Test instable sous Linux : `control::background_run_can_be_listed_and_killed` a échoué une fois en
+      CI (2026-11-29, `status` du run revenu `null` à `tests/e2e/control.rs:38`), vert au second passage et
+      sur 40 passages locaux. Faire afficher la réponse complète dans l'assertion et attendre
+      `status == "running"` en plus du PID, puis chercher la cause si elle revient.
 
 ## 5. Robustesse, sécurité, distribution
 
@@ -365,7 +377,8 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
 - [x] **0.2.0** : `Cargo.toml` en 0.2.0, note de migration au CHANGELOG (binaire compilé, OverMind
       retiré ; les outils regroupés sont reportés), publication crates.io et binaires par le workflow
       de release (tag `v0.2.0`).
-- [ ] **0.4.0** : runner générique (§4.5), panneau mémoire TUI (les outils regroupés §4.7 ont été publiés en 0.3.0).
+- [x] **0.4.0** publiée le 2026-11-29 : runner générique (§4.5), panneau mémoire TUI, lots L1-L13 (K12, K13,
+      `kill` complet, garde-fou de publication, smoke release, mesures de charge, CI nocturne).
 
 ## 6. Agent Discord — serveur 192.168.40.9
 
