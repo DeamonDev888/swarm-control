@@ -1,0 +1,22 @@
+{
+  "name": "opencode",
+  "description": "OpenCode CLI en mode non interactif (opencode run --format json)",
+  "command": "opencode",
+  "commandEnv": "OPENCODE_BIN",
+  "args": ["run", "--format", "json"],
+  "prompt": {
+    "mode": "arg"
+  },
+  "resume": {
+    "flag": "--session"
+  },
+  "model": {
+    "flag": "--model"
+  },
+  "response": {
+    "mode": "json",
+    "resultPath": "/part/text",
+    "sessionPath": "/sessionID",
+    "errorPath": "/error"
+  }
+}

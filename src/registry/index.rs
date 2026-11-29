@@ -12,8 +12,6 @@ type Map = HashMap<String, Arc<LiveRun>>;
 
 /// Durée de rétention d'un run terminé.
 const FINISHED_TTL_MS: u64 = 60 * 60 * 1000;
-/// Runners connus (pour retrouver un agent sans préciser son runner).
-const RUNNERS: [&str; 3] = ["claude", "hermes", "antigravity"];
 
 static LIVE: Mutex<Option<Map>> = Mutex::new(None);
 static RUN_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -29,11 +27,7 @@ pub fn key(runner: &str, agent: &str) -> String {
 /// Ouvre un run. Un agent nommé ne peut avoir qu'un run vivant à la fois — dans
 /// ce process (table en mémoire) **et** dans tout autre (bail sur disque) :
 /// deux reprises simultanées de la même session la corrompraient.
-pub fn begin(
-    runner: &'static str,
-    agent: Option<&str>,
-    workspace: &Path,
-) -> Result<Arc<LiveRun>, String> {
+pub fn begin(runner: &str, agent: Option<&str>, workspace: &Path) -> Result<Arc<LiveRun>, String> {
     let n = RUN_COUNTER.fetch_add(1, Ordering::Relaxed);
     let now = now_ms();
     let run_id = format!("run-{now}-{n}");
@@ -100,8 +94,14 @@ fn busy_elsewhere(busy: Busy, agent: &str, runner: &str) -> String {
 pub fn find(agent: &str, runner: Option<&str>) -> Option<Arc<LiveRun>> {
     let guard = live();
     let map = guard.as_ref()?;
-    let runners: Vec<&str> = runner.map_or_else(|| RUNNERS.to_vec(), |r| vec![r]);
-    runners.iter().filter_map(|r| map.get(&key(r, agent))).max_by_key(|run| run.started_at).cloned()
+    match runner {
+        Some(r) => map.get(&key(r, agent)).cloned(),
+        None => map
+            .values()
+            .filter(|run| run.agent.as_deref() == Some(agent))
+            .max_by_key(|run| run.started_at)
+            .cloned(),
+    }
 }
 
 pub fn find_by_run_id(run_id: &str) -> Option<Arc<LiveRun>> {

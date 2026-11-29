@@ -1,0 +1,22 @@
+{
+  "name": "cline",
+  "description": "Cline CLI en mode headless JSON (cline --json)",
+  "command": "cline",
+  "commandEnv": "CLINE_BIN",
+  "args": ["--json"],
+  "prompt": {
+    "mode": "arg"
+  },
+  "resume": {
+    "flag": "--id"
+  },
+  "model": {
+    "flag": "--model"
+  },
+  "response": {
+    "mode": "json",
+    "resultPath": "/text",
+    "sessionPath": "/id",
+    "errorPath": "/message"
+  }
+}

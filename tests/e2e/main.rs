@@ -14,6 +14,7 @@ mod compiled;
 mod configs;
 mod contracts;
 mod control;
+mod generic_runner;
 mod golden;
 mod harness;
 mod hermes_errors;

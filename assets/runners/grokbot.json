@@ -1,0 +1,23 @@
+{
+  "name": "grokbot",
+  "description": "Grokbot CLI en mode headless JSON (grokbot -p ... --output-format json)",
+  "command": "grokbot",
+  "commandEnv": "GROKBOT_BIN",
+  "args": ["--output-format", "json"],
+  "prompt": {
+    "mode": "flag",
+    "flag": "-p"
+  },
+  "resume": {
+    "flag": "--resume"
+  },
+  "model": {
+    "flag": "--model"
+  },
+  "response": {
+    "mode": "json",
+    "resultPath": "/result",
+    "sessionPath": "/session_id",
+    "errorPath": "/error"
+  }
+}

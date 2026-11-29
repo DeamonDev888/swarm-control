@@ -463,8 +463,8 @@ fn mcp_errors_are_frozen() {
     let invalid = rpc_at(
         h.port,
         "tools/call",
-        Some("run_agent"),
-        json!({ "name": "run_agent", "arguments": { "runner": "gemini", "prompt": "x" } }),
+        Some("create_agent"),
+        json!({ "name": "create_agent", "arguments": { "name": "alice", "prompt": "x", "runner": "runner-inconnu" } }),
     );
     assert_eq!(invalid["error"]["code"], -32602, "{invalid}");
     let issues = invalid["error"]["data"]["issues"].as_array().cloned().expect("data.issues");

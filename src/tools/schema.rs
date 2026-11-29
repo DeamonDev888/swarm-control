@@ -25,8 +25,9 @@ pub fn str_array(desc: &str) -> impl Schema + 'static {
 /// où `tasks` les remplace).
 pub fn run_object(required: bool) -> Obj {
     let runner = zod::describe(
-        "claude = Claude Code, hermes = Nous Hermes, antigravity = Antigravity CLI (agy)",
-        zod::enumeration(RUNNERS),
+        "Runner : claude | hermes | antigravity (natifs), opencode | kilo | gemini | qwen | cline | \
+         openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
+        zod::string().min(1),
     );
     let prompt = zod::describe("Instruction envoyée à l'agent", zod::string().min(1));
     let head = if required {
@@ -134,6 +135,8 @@ mod tests {
     fn run_object_required_exige_runner_et_prompt_et_rejette_tout_champ_inconnu() {
         let appels = [
             json!({ "runner": "claude", "prompt": "bonjour" }),
+            json!({ "runner": "gemini", "prompt": "bonjour" }),
+            json!({ "runner": "", "prompt": "bonjour" }),
             json!({ "runner": "claude" }),
             json!({ "prompt": "bonjour" }),
             json!({ "runner": "claude", "prompt": "bonjour", "extra": 1 }),
@@ -150,7 +153,7 @@ mod tests {
             }),
         ];
         let (schema, verdicts) = inspecter_schema(run_object(true).strict(), &appels);
-        assert_eq!(verdicts, [true, false, false, false, true]);
+        assert_eq!(verdicts, [true, true, false, false, false, false, true]);
 
         let required: Vec<&str> =
             schema["required"].as_array().unwrap().iter().filter_map(|v| v.as_str()).collect();

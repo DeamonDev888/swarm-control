@@ -16,7 +16,7 @@ pub fn record(req: &RunRequest, result: &RunResult, elapsed: Duration) {
     };
     history::record(
         &req.workspace,
-        req.runner.as_str(),
+        req.runner_name(),
         agent,
         history::Entry {
             from: Some(owners::instance_name()),
@@ -42,6 +42,7 @@ mod tests {
     fn demande(ws: &Path, agent: Option<&str>) -> RunRequest {
         RunRequest {
             runner: Runner::Claude,
+            generic: None,
             prompt: "bonjour".into(),
             agent: agent.map(String::from),
             session_id: None,

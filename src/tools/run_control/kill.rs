@@ -30,7 +30,7 @@ pub fn kill(run: &LiveRun) -> Value {
 
 fn clear_resident_queue(run: &LiveRun) -> Option<usize> {
     let agent = run.agent.as_deref()?;
-    let runner = Runner::parse(run.runner)?;
+    let runner = Runner::parse(&run.runner)?;
     let ctx = residents::ctx_of(agent, runner)?;
     if ctx.current_run_id().as_deref() != Some(run.run_id.as_str()) {
         return None;

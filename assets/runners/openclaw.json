@@ -1,0 +1,23 @@
+{
+  "name": "openclaw",
+  "description": "OpenClaw CLI en mode agent JSON (openclaw agent --json --message ...)",
+  "command": "openclaw",
+  "commandEnv": "OPENCLAW_BIN",
+  "args": ["agent", "--json"],
+  "prompt": {
+    "mode": "flag",
+    "flag": "--message"
+  },
+  "resume": {
+    "flag": "--session-id"
+  },
+  "model": {
+    "flag": "--model"
+  },
+  "response": {
+    "mode": "json",
+    "resultPath": "/result",
+    "sessionPath": "/sessionId",
+    "errorPath": "/error"
+  }
+}

@@ -15,12 +15,15 @@ fn run_validation_errors() {
     let (err, msg) =
         call(&h, "run_agent", json!({"runner": "claude", "agentName": "../etc", "prompt": "x"}));
     assert!(err, "{msg}");
-    // Schéma : runner inconnu → erreur JSON-RPC -32602.
+    // Schéma : runner vide → erreur JSON-RPC -32602.
     let resp = rpc(
         &h,
         "tools/call",
         Some("run_agent"),
-        json!({"name": "run_agent", "arguments": {"runner": "gemini", "prompt": "x"}}),
+        json!({"name": "run_agent", "arguments": {"runner": "", "prompt": "x"}}),
     );
     assert_eq!(resp["error"]["code"], -32602, "{resp}");
+    // Runner inconnu (ni natif, ni intégré, ni dans <ws>/runners/) → refus clair.
+    let (err, msg) = call(&h, "run_agent", json!({"runner": "runner-inconnu", "prompt": "x"}));
+    assert!(err && msg.to_string().contains("runner inconnu 'runner-inconnu'"), "{msg}");
 }

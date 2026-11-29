@@ -84,6 +84,7 @@ impl Ctx {
     pub fn request_for(&self, turn: &Turn) -> RunRequest {
         RunRequest {
             runner: self.runner,
+            generic: None,
             prompt: turn.prompt.clone(),
             agent: Some(self.agent.clone()),
             session_id: None,

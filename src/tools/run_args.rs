@@ -6,7 +6,7 @@
 //! variable de fil (`CURRENT_ARCHETYPE`) jusqu'au runner Claude, qui en déduit
 //! ses permissions (explorer / verifier restreints à la lecture seule).
 
-use super::errors::{invalid, parse_runner};
+use super::errors::invalid;
 use crate::agents::{Runner, templates};
 use crate::config;
 use crate::routing::Forwarded;
@@ -60,8 +60,10 @@ impl RunArgs {
             }
             prompt = prefix_persona(&workspace, name, prompt)?;
         }
+        let (runner, generic) = resolve_runner(&workspace, &self.runner)?;
         Ok(RunRequest {
-            runner: parse_runner(&self.runner)?,
+            runner,
+            generic,
             prompt,
             agent: self.agent_name.clone(),
             session_id: self.session_id.clone(),
@@ -74,6 +76,23 @@ impl RunArgs {
             workspace,
         })
     }
+}
+
+fn resolve_runner(
+    workspace: &Path,
+    name: &str,
+) -> Result<(Runner, Option<runners::generic::RunnerSpec>), ToolError> {
+    if let Some(runner) = Runner::parse(name) {
+        return Ok((runner, None));
+    }
+    if let Some(spec) = runners::generic::resolve(workspace, name).map_err(invalid)? {
+        return Ok((Runner::Claude, Some(spec)));
+    }
+    Err(invalid(format!(
+        "runner inconnu '{name}' (natifs: claude, hermes, antigravity ; \
+         génériques: opencode, kilo, gemini, qwen, cline, openclaw, grokbot, \
+         ou <workspace>/runners/{name}.json)"
+    )))
 }
 
 /// Préfixe la persona de l'archétype au prompt (même forme qu'une persona trop
@@ -119,6 +138,7 @@ pub fn run_verifier(ws: &Path, prompt: &str, result: &str) -> Result<String, Str
         .prompt;
     let req = RunRequest {
         runner: Runner::Claude,
+        generic: None,
         prompt: format!(
             "{persona}\n\n---\n\nRelis le résultat d'un tour de l'essaim et tranche : \
              réponds « OK » s'il répond à la demande, sinon « A_REPRENDRE : <motif> ».\n\n\
@@ -163,7 +183,7 @@ pub fn routed_json(req: &RunRequest, routed: &Forwarded, duration: Duration) -> 
 /// Résultat d'un run au format JSON de l'outil.
 pub fn result_json(req: &RunRequest, result: &RunResult, duration: Duration) -> Value {
     let mut v = json!({
-        "runner": req.runner.as_str(),
+        "runner": req.runner_name(),
         "agentName": req.agent,
         "result": result.result,
         "sessionId": result.session_id,

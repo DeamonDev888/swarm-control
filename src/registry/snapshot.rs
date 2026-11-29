@@ -5,7 +5,7 @@ use super::{Outcome, Status};
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     pub run_id: String,
-    pub runner: &'static str,
+    pub runner: String,
     pub agent: Option<String>,
     pub pid: Option<u32>,
     pub status: Status,

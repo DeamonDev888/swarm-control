@@ -167,6 +167,7 @@ mod tests {
     fn requete(ws: &Path, agent: &str) -> RunRequest {
         RunRequest {
             runner: Runner::Claude,
+            generic: None,
             prompt: "salut".into(),
             agent: Some(agent.to_string()),
             session_id: None,

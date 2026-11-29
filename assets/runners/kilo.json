@@ -1,0 +1,22 @@
+{
+  "name": "kilo",
+  "description": "Kilo Code CLI en mode non interactif (kilo run --auto --format json)",
+  "command": "kilo",
+  "commandEnv": "KILO_BIN",
+  "args": ["run", "--auto", "--format", "json"],
+  "prompt": {
+    "mode": "arg"
+  },
+  "resume": {
+    "flag": "--session"
+  },
+  "model": {
+    "flag": "--model"
+  },
+  "response": {
+    "mode": "json",
+    "resultPath": "/part/text",
+    "sessionPath": "/sessionID",
+    "errorPath": "/error"
+  }
+}

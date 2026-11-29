@@ -140,6 +140,7 @@ mod tests {
         fn requete(&self, agent: Option<&str>) -> RunRequest {
             RunRequest {
                 runner: Runner::Claude,
+                generic: None,
                 prompt: "un tour".into(),
                 agent: agent.map(String::from),
                 session_id: None,

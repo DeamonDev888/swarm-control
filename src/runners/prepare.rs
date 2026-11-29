@@ -16,17 +16,21 @@ pub fn prepare(req: &RunRequest) -> Result<Arc<LiveRun>, RunResult> {
     }
     if let Some(name) = &req.agent {
         validate_name(name).map_err(|e| RunResult::err(format!("INVALID_AGENT_NAME: {e}")))?;
-        check_exists(req, name)?;
+        if req.generic.is_none() {
+            check_exists(req, name)?;
+        }
     }
-    let live = registry::begin(req.runner.as_str(), req.agent.as_deref(), &req.workspace)
+    let live = registry::begin(req.runner_name(), req.agent.as_deref(), &req.workspace)
         .map_err(RunResult::err)?;
     // Tout tour (worker résident, `ask` local, `run_agent`) prépare son run ici :
     // c'est le point où les pairs vivants entrent dans la config MCP, après la
     // réservation (une fois par tour, pas à chaque essai du bail). Un échec de
     // refresh ne fait jamais échouer le tour (doc de `agents::peers`).
-    if let Some(name) = &req.agent {
-        if let Err(e) = agents::peers::refresh(&req.workspace, req.runner, name) {
-            crate::debug!("run {name} ({}): refresh des pairs ignoré · {e}", req.runner.as_str());
+    if req.generic.is_none() {
+        if let Some(name) = &req.agent {
+            if let Err(e) = agents::peers::refresh(&req.workspace, req.runner, name) {
+                crate::debug!("run {name} ({}): refresh des pairs ignoré · {e}", req.runner_name());
+            }
         }
     }
     Ok(live)
@@ -80,6 +84,7 @@ mod tests {
     fn demande(ws: &Path, runner: Runner, agent: Option<&str>, prompt: &str) -> RunRequest {
         RunRequest {
             runner,
+            generic: None,
             prompt: prompt.into(),
             agent: agent.map(String::from),
             session_id: None,

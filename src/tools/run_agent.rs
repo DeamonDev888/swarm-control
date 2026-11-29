@@ -153,7 +153,7 @@ fn spawn_background(req: RunRequest, live: Arc<LiveRun>, archetype: Option<Strin
     let summary = json!({
         "runId": live.run_id,
         "agentName": req.agent,
-        "runner": req.runner.as_str(),
+        "runner": req.runner_name(),
         "status": "running",
         "hint": "suivre avec run_control (status | stream | wait | kill)",
     });

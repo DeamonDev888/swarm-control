@@ -156,6 +156,7 @@ mod tests {
     fn requete(ws: &Path, model: Option<&str>) -> RunRequest {
         RunRequest {
             runner: Runner::Claude,
+            generic: None,
             prompt: "bonjour".into(),
             agent: Some("alice".into()),
             session_id: None,

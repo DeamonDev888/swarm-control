@@ -1,6 +1,6 @@
 //! Cycle de vie d'un run : reprise, lancement, session, clôture du registre.
 
-use super::{RunRequest, RunResult, antigravity, claude, guard, hermes, session};
+use super::{RunRequest, RunResult, antigravity, claude, generic, guard, hermes, session};
 use crate::agents::Runner;
 use crate::registry::{LiveRun, Outcome, Status};
 use crate::sessions;
@@ -30,7 +30,7 @@ fn cycle(req: &RunRequest, live: &Arc<LiveRun>, cancel: Option<&CancelToken>) ->
     crate::debug!(
         "run {} ({}): {}",
         who(req),
-        req.runner.as_str(),
+        req.runner_name(),
         match &resume {
             Some(id) => format!("reprise de la session {id}"),
             None => "session neuve".to_string(),
@@ -60,7 +60,7 @@ fn resume_id(req: &RunRequest) -> Option<String> {
         return req.session_id.clone();
     }
     let agent = req.agent.as_deref().filter(|_| req.auto_resume)?;
-    sessions::get(&req.workspace, req.runner.as_str(), agent)
+    sessions::get(&req.workspace, req.runner_name(), agent)
 }
 
 /// La session reprise n'existe plus, et l'arrêt n'a pas été demandé : un seul
@@ -79,25 +79,29 @@ fn attempt(
     crate::debug!(
         "run {} ({}): tentative avec {}",
         who(req),
-        req.runner.as_str(),
+        req.runner_name(),
         resume.unwrap_or("une nouvelle session")
     );
-    let result = match req.runner {
-        Runner::Claude => claude::run(req, live, resume, cancel),
-        Runner::Hermes => hermes::run(req, live, resume, cancel),
-        Runner::Antigravity => antigravity::run(req, live, resume, cancel),
+    let result = if let Some(spec) = &req.generic {
+        generic::run(spec, req, live, resume, cancel)
+    } else {
+        match req.runner {
+            Runner::Claude => claude::run(req, live, resume, cancel),
+            Runner::Hermes => hermes::run(req, live, resume, cancel),
+            Runner::Antigravity => antigravity::run(req, live, resume, cancel),
+        }
     };
     match &result.error {
         Some(error) => crate::debug!(
             "run {} ({}): échec en {} ms · {error}",
             who(req),
-            req.runner.as_str(),
+            req.runner_name(),
             started.elapsed().as_millis()
         ),
         None => crate::debug!(
             "run {} ({}): ok en {} ms",
             who(req),
-            req.runner.as_str(),
+            req.runner_name(),
             started.elapsed().as_millis()
         ),
     }
@@ -106,8 +110,8 @@ fn attempt(
 
 fn forget_session(req: &RunRequest) {
     if let Some(agent) = &req.agent {
-        crate::debug!("run {agent} ({}): session morte oubliée", req.runner.as_str());
-        sessions::delete(&req.workspace, req.runner.as_str(), agent);
+        crate::debug!("run {agent} ({}): session morte oubliée", req.runner_name());
+        sessions::delete(&req.workspace, req.runner_name(), agent);
     }
 }
 
@@ -116,7 +120,7 @@ fn persist_session(req: &RunRequest, live: &LiveRun, result: &RunResult) {
     let (Some(agent), Some(sid)) = (&req.agent, &result.session_id) else {
         return;
     };
-    if let Err(e) = sessions::save(&req.workspace, req.runner.as_str(), agent, sid) {
+    if let Err(e) = sessions::save(&req.workspace, req.runner_name(), agent, sid) {
         eprintln!("[swarm-control] sauvegarde de session impossible: {e}");
     }
     live.set_session(sid);
@@ -174,6 +178,7 @@ mod tests {
     fn requete(ws: &Path, agent: Option<&str>) -> RunRequest {
         RunRequest {
             runner: Runner::Claude,
+            generic: None,
             prompt: "un tour".into(),
             agent: agent.map(String::from),
             session_id: None,

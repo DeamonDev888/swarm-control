@@ -48,6 +48,7 @@ mod tests {
     fn req(prompt: &str) -> RunRequest {
         RunRequest {
             runner: Runner::Antigravity,
+            generic: None,
             prompt: prompt.into(),
             agent: Some("nova".into()),
             session_id: None,

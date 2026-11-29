@@ -60,7 +60,7 @@ impl LiveRun {
     /// Modifie `lastRun` dans le fichier d'état de l'agent.
     fn write_disk(&self, edit: impl FnOnce(&mut serde_json::Value)) {
         if let Some(agent) = &self.agent {
-            disk::record(&self.workspace, self.runner, agent, edit);
+            disk::record(&self.workspace, &self.runner, agent, edit);
         }
     }
 }

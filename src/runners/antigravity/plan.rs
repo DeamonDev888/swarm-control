@@ -110,6 +110,7 @@ mod tests {
 
         let req = RunRequest {
             runner: Runner::Antigravity,
+            generic: None,
             prompt: "ping".into(),
             agent: Some("pbot".into()),
             session_id: None,

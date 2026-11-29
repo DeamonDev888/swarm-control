@@ -59,6 +59,7 @@ mod tests {
     fn req(agent: Option<&str>) -> RunRequest {
         RunRequest {
             runner: Runner::Hermes,
+            generic: None,
             prompt: "bonjour".into(),
             agent: agent.map(String::from),
             session_id: None,

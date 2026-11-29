@@ -9,7 +9,7 @@ use std::sync::{Mutex, MutexGuard};
 
 pub struct LiveRun {
     pub run_id: String,
-    pub runner: &'static str,
+    pub runner: String,
     pub agent: Option<String>,
     pub workspace: PathBuf,
     pub started_at: u64,
@@ -22,14 +22,14 @@ pub struct LiveRun {
 impl LiveRun {
     pub fn new(
         run_id: String,
-        runner: &'static str,
+        runner: &str,
         agent: Option<&str>,
         workspace: &Path,
         now: u64,
     ) -> Self {
         LiveRun {
             run_id,
-            runner,
+            runner: runner.to_string(),
             agent: agent.map(String::from),
             workspace: workspace.to_path_buf(),
             started_at: now,
@@ -47,7 +47,7 @@ impl LiveRun {
         let s = self.state();
         Snapshot {
             run_id: self.run_id.clone(),
-            runner: self.runner,
+            runner: self.runner.clone(),
             agent: self.agent.clone(),
             pid: s.pid,
             status: s.status,

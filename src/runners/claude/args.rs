@@ -94,6 +94,7 @@ mod tests {
     fn req() -> RunRequest {
         RunRequest {
             runner: Runner::Claude,
+            generic: None,
             prompt: "salut".into(),
             agent: None,
             session_id: None,

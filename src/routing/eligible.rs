@@ -8,13 +8,16 @@ use crate::runners::RunRequest;
 /// `ask` reprend la session de l'agent, dans le workspace de l'hôte : un run qui impose sa
 /// propre session, un répertoire (`path`), un fournisseur ou refuse la reprise reste local.
 pub fn host_of(req: &RunRequest) -> Option<Holder> {
+    if req.generic.is_some() {
+        return None;
+    }
     let agent = req.agent.as_deref()?;
     let plain =
         req.session_id.is_none() && req.auto_resume && req.cwd.is_none() && req.provider.is_none();
     if !plain {
         return None;
     }
-    owners::host_of(&req.workspace, req.runner.as_str(), agent).filter(|h| h.url.is_some())
+    owners::host_of(&req.workspace, req.runner_name(), agent).filter(|h| h.url.is_some())
 }
 
 #[cfg(test)]
@@ -53,6 +56,7 @@ mod tests {
     fn requete(ws: &Path, agent: Option<&str>) -> RunRequest {
         RunRequest {
             runner: Runner::Claude,
+            generic: None,
             prompt: "bonjour".into(),
             agent: agent.map(String::from),
             session_id: None,

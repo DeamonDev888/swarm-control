@@ -1,0 +1,23 @@
+{
+  "name": "gemini",
+  "description": "Gemini CLI en mode headless JSON (gemini -p ... --output-format json)",
+  "command": "gemini",
+  "commandEnv": "GEMINI_BIN",
+  "args": ["--output-format", "json"],
+  "prompt": {
+    "mode": "flag",
+    "flag": "-p"
+  },
+  "resume": {
+    "flag": "--resume"
+  },
+  "model": {
+    "flag": "--model"
+  },
+  "response": {
+    "mode": "json",
+    "resultPath": "/response",
+    "sessionPath": "/session_id",
+    "errorPath": "/error"
+  }
+}

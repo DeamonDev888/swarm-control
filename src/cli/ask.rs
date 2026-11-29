@@ -85,6 +85,7 @@ fn local(options: &Options, ws: &Path, agent: &str, prompt: &str) -> Result<(), 
     let runner = target::runner(ws, agent, options.runner)?;
     let request = RunRequest {
         runner,
+        generic: None,
         prompt: prompt.to_string(),
         agent: Some(agent.to_string()),
         session_id: None,

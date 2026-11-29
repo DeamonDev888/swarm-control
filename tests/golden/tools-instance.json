@@ -428,12 +428,8 @@
           ]
         },
         "runner": {
-          "description": "claude = Claude Code, hermes = Nous Hermes, antigravity = Antigravity CLI (agy)",
-          "enum": [
-            "claude",
-            "hermes",
-            "antigravity"
-          ],
+          "description": "Runner : claude | hermes | antigravity (natifs), opencode | kilo | gemini | qwen | cline | openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
+          "minLength": 1,
           "type": [
             "string",
             "null"
@@ -514,12 +510,8 @@
                 ]
               },
               "runner": {
-                "description": "claude = Claude Code, hermes = Nous Hermes, antigravity = Antigravity CLI (agy)",
-                "enum": [
-                  "claude",
-                  "hermes",
-                  "antigravity"
-                ],
+                "description": "Runner : claude | hermes | antigravity (natifs), opencode | kilo | gemini | qwen | cline | openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
+                "minLength": 1,
                 "type": "string"
               },
               "sessionId": {
