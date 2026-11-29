@@ -334,7 +334,7 @@ planifiée) ; tests unitaires de `settings_edit`, `prepare`, `delete`, `run_agen
 - [x] **0.2.0** : `Cargo.toml` en 0.2.0, note de migration au CHANGELOG (binaire compilé, OverMind
       retiré ; les outils regroupés sont reportés), publication crates.io et binaires par le workflow
       de release (tag `v0.2.0`).
-- [ ] **0.3.0** : runner générique (§4.5), panneau mémoire TUI ; les outils regroupés (§4.7) sont faits, à publier avec.
+- [ ] **0.4.0** : runner générique (§4.5), panneau mémoire TUI (les outils regroupés §4.7 ont été publiés en 0.3.0).
 
 ## 6. Agent Discord — serveur 192.168.40.9
 
