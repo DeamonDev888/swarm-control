@@ -38,4 +38,8 @@ Release v${version} prête en local. Relis puis pousse :
 
   git push origin main
   git push origin v${version}     # déclenche .github/workflows/release.yml
+
+Après publication : soumettre l'empreinte SHA-256 de swarm-control-windows-x86_64.exe à Microsoft
+(Software developer → incorrectly detected) — https://www.microsoft.com/en-us/wdsi/filesubmission
+Voir docs/RELEASE.md, section Windows.
 EOF

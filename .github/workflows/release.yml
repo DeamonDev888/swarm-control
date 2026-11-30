@@ -11,7 +11,9 @@
 #   5. `binaries`       — binaires Linux x86_64/aarch64, macOS arm64/x86_64, Windows x86_64 :
 #                         archives (.tar.gz/.zip) ET exécutables nus, chacun avec son SHA-256,
 #                         plus l'exécutable recopié sous nom fixe sans version
-#                         (permalien releases/latest/download/<nom>).
+#                         (permalien releases/latest/download/<nom>) ;
+#                         Windows : VERSIONINFO + icône (build.rs), signature Authenticode
+#                         si la variable WINDOWS_CODE_SIGNING est posée (docs/RELEASE.md).
 #
 # L'ordre est voulu : la release GitHub n'existe QUE si le crate est publié (une
 # publication crates.io est irréversible, une release GitHub se corrige).
@@ -195,6 +197,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+      id-token: write # connexion Azure par identité fédérée (signature Windows)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -204,6 +207,43 @@ jobs:
 
       - name: Compiler (release)
         run: cargo build --release --locked --target ${{ matrix.target }}
+
+      # Signature Authenticode de l'exécutable Windows (Azure Trusted Signing). Activée en
+      # posant la variable de dépôt WINDOWS_CODE_SIGNING=azure-trusted-signing ; mise en place
+      # décrite dans docs/RELEASE.md (section Windows). Sans elle, ces étapes sont ignorées.
+      - name: Connexion Azure (identité fédérée OIDC, si signature activée)
+        if: runner.os == 'Windows' && vars.WINDOWS_CODE_SIGNING == 'azure-trusted-signing'
+        uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Signer swarm-control.exe (Azure Trusted Signing, si signature activée)
+        if: runner.os == 'Windows' && vars.WINDOWS_CODE_SIGNING == 'azure-trusted-signing'
+        uses: Azure/trusted-signing-action@c05aa1d21e6896e4c9b576edebc2481166a086a8 # v0.5.11
+        with:
+          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME }}
+          files-folder: target/${{ matrix.target }}/release
+          files-folder-filter: swarm-control.exe
+      # Garde-fou : l'exécutable publié doit porter VERSIONINFO + l'icône (build.rs) et, si la
+      # signature est activée, une signature valide. Sinon la release échoue plutôt que de
+      # publier un binaire « anonyme » (cf. faux positif Defender sur la 0.4.0).
+      - name: Vérifier VERSIONINFO, icône et signature (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = "target/${{ matrix.target }}/release/swarm-control.exe"
+          $v = (Get-Item $exe).VersionInfo
+          if ($v.ProductName -ne 'swarm-control' -or -not $v.FileVersion -or $v.CompanyName -ne 'DeamonDev888') {
+            throw "VERSIONINFO absente ou incomplète dans $exe (ProductName='$($v.ProductName)' FileVersion='$($v.FileVersion)' CompanyName='$($v.CompanyName)') — vérifier build.rs"
+          }
+          $sig = (Get-AuthenticodeSignature $exe).Status
+          if ('${{ vars.WINDOWS_CODE_SIGNING }}' -eq 'azure-trusted-signing' -and $sig -ne 'Valid') {
+            throw "signature Authenticode attendue mais statut '$sig' pour $exe"
+          }
+          Write-Host "VERSIONINFO OK (FileVersion=$($v.FileVersion)), signature=$sig"
 
       - name: Empaqueter + sommes SHA-256
         id: pack

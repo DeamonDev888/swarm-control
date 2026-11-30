@@ -7,6 +7,10 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+### Ajouté
+
+- **Windows : ressources de version et signature dans le pipeline** (`build.rs`, `Cargo.toml`, `.github/workflows/release.yml`, `docs/RELEASE.md`) : `swarm-control.exe` embarque désormais `VERSIONINFO` (`ProductName`, `CompanyName`, `FileVersion`/`ProductVersion`, `OriginalFilename`, description, copyright), l'icône `assets/windows/swarm-control.ico` et un manifeste (`asInvoker`, DPI par moniteur) via la dépendance de build `winresource`, réservée à la cible Windows. Le job `binaries` échoue si ces ressources manquent et signe l'exécutable avec Azure Trusted Signing lorsque la variable de dépôt `WINDOWS_CODE_SIGNING=azure-trusted-signing` est posée (mise en place décrite dans `docs/RELEASE.md`, section Windows). Réponse au faux positif `Trojan:Win32/Bearfoos.A!ml` sur la 0.4.0 : un exécutable qui dit qui il est, et signé, est bien plus rarement classé malveillant par les heuristiques de Defender ; la soumission de l'empreinte à Microsoft après chaque release reste la règle (`scripts/release.sh` le rappelle).
+
 ## [0.4.1] - 2026-11-29
 
 Aucun changement fonctionnel : cette version existe pour produire un nouvel exécutable Windows.

@@ -41,6 +41,43 @@ CI (`ci.yml`, sur chaque push et PR) : `lint`, `test` (Linux, macOS, Windows), `
 3. **Protection** : protéger la branche `main` (CI requise) et le motif de tag `v*`.
 4. **Dependabot** est déjà configuré (`.github/dependabot.yml`) : crates et actions.
 
+## Windows : ressources de version, signature et faux positifs Defender
+
+La 0.4.0 — exécutable sans ressource de version, non signé — a été classée `Trojan:Win32/Bearfoos.A!ml`
+par Microsoft Defender 40 minutes après sa première exécution (heuristique par apprentissage
+automatique, faux positif), puis mise en quarantaine sur chaque machine qui la lançait. Trois
+étages empêchent que cela se reproduise.
+
+1. **Ressources embarquées (en place, automatique)** : `build.rs` compile dans chaque
+   `swarm-control.exe` le `VERSIONINFO` (`ProductName`, `CompanyName` = `DeamonDev888`,
+   `FileVersion`/`ProductVersion` = version du crate, `OriginalFilename`, description, copyright),
+   l'icône `assets/windows/swarm-control.ico` et le manifeste (`asInvoker`, DPI par moniteur).
+   Le job `binaries` **échoue** si `VERSIONINFO` manque. Un exécutable qui dit qui il est est
+   bien moins souvent classé malveillant par les heuristiques.
+2. **Signature Authenticode (une seule fois à activer)** — Azure Trusted Signing (abonnement
+   mensuel, validation d'identité individuelle ou organisation, pas de jeton matériel) :
+   1. Azure : compte *Trusted Signing* + profil de certificat (validation d'identité) ;
+   2. Microsoft Entra : inscription d'application + *federated identity credential* pour
+      `repo: DeamonDev888/swarm-control`, `ref: refs/tags/v*` (OIDC : aucun secret de client) ;
+   3. rôle `Trusted Signing Certificate Profile Signer` du profil accordé à cette application ;
+   4. secrets du dépôt : `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
+      `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_TRUSTED_SIGNING_ACCOUNT_NAME`,
+      `AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME` ;
+   5. variable de dépôt `WINDOWS_CODE_SIGNING=azure-trusted-signing` : chaque release Windows est
+      alors signée (horodatage inclus) et le job vérifie `Status = Valid`. Sans la variable,
+      l'étape est ignorée.
+
+   Contrôle après une release : `Get-AuthenticodeSignature swarm-control-windows-x86_64.exe`.
+3. **Après chaque release Windows (deux minutes)** : soumettre l'empreinte SHA-256 de
+   `swarm-control-windows-x86_64.exe` sur <https://www.microsoft.com/en-us/wdsi/filesubmission>
+   en *Software developer* → « Incorrectly detected as malware/malicious ». Le verdict cloud est
+   corrigé pour toutes les machines, sans rien installer. `scripts/release.sh` le rappelle.
+
+Si une version est malgré tout classée : *Sécurité Windows → Protection contre les virus →
+Historique de protection → Autoriser* sur le poste de développement, soumission (ci-dessus), et
+ne republier une version que si le verdict ne vient pas — chaque build est une empreinte neuve,
+à soumettre à son tour.
+
 ## Publier `0.2.0`, pas à pas
 
 ```bash
@@ -71,7 +108,7 @@ Discord, scripts d'installation).
 | `aarch64-unknown-linux-gnu` | `ubuntu-24.04-arm` | runner ARM natif, pas de croisement (serveurs ARM, Raspberry Pi) |
 | `aarch64-apple-darwin` | `macos-latest` | |
 | `x86_64-apple-darwin` | `macos-latest` | compilé depuis le runner ARM64 (SDK universel, pas de runner Intel dédié) |
-| `x86_64-pc-windows-msvc` | `windows-latest` | |
+| `x86_64-pc-windows-msvc` | `windows-latest` | `VERSIONINFO` + icône par `build.rs` ; signé si `WINDOWS_CODE_SIGNING` est posé |
 
 **Logo docs.rs figé sur le tag de version** : docs.rs construit la documentation et rend le
 README depuis le tag publié — les images relatives (`assets/…`) sont résolues à la révision de
@@ -86,3 +123,4 @@ publiées ; elle n'apparaît sur docs.rs qu'à la prochaine publication, qui la 
 | `publish` OK, `binaries` échoue | relancer le job (idempotent) ; ou publier à la main les binaires |
 | Version cassée déjà publiée | `cargo yank --version X.Y.Z`, corriger, publier `X.Y.(Z+1)` |
 | Republier sans nouveau tag | *Actions → Release → Run workflow* (champ `version`) : vérifie et publie, sans créer de release |
+| Windows : Defender classe l'exécutable (`…!ml`) | soumission *Software developer* (section Windows) ; sur le poste : *Historique de protection → Autoriser* ; ne republier que si le verdict ne vient pas |
