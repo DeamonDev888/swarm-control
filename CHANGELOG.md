@@ -7,6 +7,21 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
+Aucun changement fonctionnel : cette version existe pour produire un nouvel exécutable Windows.
+Depuis la 0.4.0, seuls une correction de test (`run_control/disk` : PID impossible au lieu de 4242,
+qui peut être vivant sur un runner) et `docs/TODO.md` ont changé.
+
+### Corrigé
+
+- **Windows** : l'exécutable de la 0.4.0 (`swarm-control-windows-x86_64.exe`, SHA-256
+  `8d371539c80db0ea2941f3e3ce06932013cc645a686af9b29930898131783975`) est classé
+  `Trojan:Win32/Bearfoos.A!ml` par Microsoft Defender après sa première exécution (mis en quarantaine
+  40 minutes plus tard au relancement, puis à chaque réinstallation) : heuristique `!ml` par
+  apprentissage automatique, faux positif sur un binaire non signé. MCP Control ne pouvait plus
+  démarrer l'instance. Révision demandée à Microsoft (soumission « Software developer »).
+
 ## [0.4.0] - 2026-11-29
 
 Aucune rupture : tout est additif. (Une `0.3.1` avait été préparée sans jamais être publiée ; ses
