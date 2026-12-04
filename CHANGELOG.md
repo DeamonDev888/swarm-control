@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.4.4] - 2026-12-03
+
+### Modifié
+
+- **Documentation & visuels MCP Control (`README.md`, `assets/`)** : ajout de la capture HD du **Studio de création d'agent** (`assets/readme-mcp-control-create.png`) dans la section *Interface graphique : MCP Control* et nettoyage de `assets/readme-mcp-control.png` (sans annonce locale `swarm-control-1` non suivie).
+
 ## [0.4.3] - 2026-12-03
 
 ### Modifié
