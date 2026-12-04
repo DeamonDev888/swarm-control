@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// Noms réservés aux trois runners natifs à profils (jamais surchargeables en JSON).
-const NATIVE_RUNNERS: [&str; 3] = ["claude", "hermes", "antigravity"];
+const NATIVE_RUNNERS: [&str; 4] = ["claude", "hermes", "antigravity", "arena"];
 
 /// Spécification complète d'un runner CLI générique, sérialisée en `camelCase`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

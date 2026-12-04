@@ -2,7 +2,7 @@
 
 use litemcp::zod::{self, Obj, Schema};
 
-pub const RUNNERS: &[&str] = &["claude", "hermes", "antigravity"];
+pub const RUNNERS: &[&str] = &["claude", "hermes", "antigravity", "arena"];
 
 pub fn name_schema(desc: &str) -> impl Schema + 'static {
     zod::describe(desc, zod::string().min(1).max(128))
@@ -95,8 +95,8 @@ mod tests {
     }
 
     #[test]
-    fn runners_contient_les_trois_runners_attendus() {
-        assert_eq!(RUNNERS, ["claude", "hermes", "antigravity"]);
+    fn runners_contient_les_quatre_runners_attendus() {
+        assert_eq!(RUNNERS, ["claude", "hermes", "antigravity", "arena"]);
     }
 
     #[test]
@@ -125,7 +125,7 @@ mod tests {
         assert_eq!(props["name"]["description"], "Nom agent");
         assert_eq!(props["name"]["minLength"], 1);
         assert_eq!(props["name"]["maxLength"], 128);
-        assert_eq!(props["runner"]["enum"], json!(["claude", "hermes", "antigravity"]));
+        assert_eq!(props["runner"]["enum"], json!(["claude", "hermes", "antigravity", "arena"]));
         assert_eq!(props["config"]["minLength"], 1);
         assert_eq!(props["items"]["type"], json!(["array", "null"]));
         assert_eq!(props["items"]["items"]["minLength"], 1);
