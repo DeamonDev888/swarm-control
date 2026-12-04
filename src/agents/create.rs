@@ -31,5 +31,6 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
         Runner::Claude => claude::create::create(ws, args),
         Runner::Hermes => hermes::create::create(ws, args),
         Runner::Antigravity => antigravity::create::create(ws, args),
+        Runner::Arena => super::arena::create::create(ws, args),
     }
 }

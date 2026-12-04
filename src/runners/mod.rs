@@ -7,6 +7,7 @@
 //! 4. session reprise invalide : l'oublier et relancer à neuf, une fois.
 
 mod antigravity;
+mod arena;
 mod claude;
 mod end;
 mod execute;

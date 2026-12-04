@@ -132,6 +132,23 @@ pub fn antigravity_settings_path(ws: &Path, name: &str) -> PathBuf {
     )
 }
 
+// --- Arena (AgentArena) ---------------------------------------------------
+
+/// `.arena` du profil dédié : `<ws>/agents/<nom>/.arena` (pas d'emplacement historique).
+pub fn arena_profile_dir(ws: &Path, name: &str) -> PathBuf {
+    profile_dir(ws, name).join(".arena")
+}
+
+/// Persona d'un agent arena (copiée par `arena swarm add` dans `agents_dir/<nom>.md`).
+pub fn arena_prompt_path(ws: &Path, name: &str) -> PathBuf {
+    arena_profile_dir(ws, name).join("prompt.md")
+}
+
+/// Définition d'un agent arena (`settings.json` : classe, modèle, provider ; jamais de clé).
+pub fn arena_settings_path(ws: &Path, name: &str) -> PathBuf {
+    arena_profile_dir(ws, name).join("settings.json")
+}
+
 /// Skill d'un agent Antigravity (profil dédié, sinon historique).
 pub fn antigravity_skill_path(ws: &Path, name: &str) -> PathBuf {
     dedicated_or_legacy(

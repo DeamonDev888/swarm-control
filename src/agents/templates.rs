@@ -376,6 +376,7 @@ fn definition_path(ws: &Path, name: &str, runner: Runner) -> PathBuf {
         Runner::Hermes => hermes_profile_dir(name).join("swarm.json"),
         Runner::Claude => claude_settings_path(ws, name),
         Runner::Antigravity => antigravity_settings_path(ws, name),
+        Runner::Arena => crate::agents::paths::arena_settings_path(ws, name),
     }
 }
 
@@ -393,7 +394,7 @@ fn update_definition(
             std::fs::create_dir_all(hermes_profile_dir(name)).map_err(io)?;
             read_json(&path).unwrap_or_else(|| json!({}))
         }
-        Runner::Claude | Runner::Antigravity => read_json(&path)
+        Runner::Claude | Runner::Antigravity | Runner::Arena => read_json(&path)
             .ok_or_else(|| format!("définition de '{name}' introuvable ({})", path.display()))?,
     };
     let obj = doc

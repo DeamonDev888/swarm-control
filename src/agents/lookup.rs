@@ -2,8 +2,8 @@
 
 use super::name::validate_name;
 use super::paths::{
-    antigravity_prompt_path, antigravity_settings_path, claude_prompt_path, claude_settings_path,
-    hermes_profile_dir,
+    antigravity_prompt_path, antigravity_settings_path, arena_settings_path, claude_prompt_path,
+    claude_settings_path, hermes_profile_dir,
 };
 use super::runner::Runner;
 use std::path::Path;
@@ -19,6 +19,7 @@ pub fn exists_for(ws: &Path, name: &str, runner: Runner) -> bool {
         Runner::Hermes => hermes_profile_exists(name),
         Runner::Claude => claude_settings_path(ws, name).is_file(),
         Runner::Antigravity => antigravity_settings_path(ws, name).is_file(),
+        Runner::Arena => arena_settings_path(ws, name).is_file(),
     }
 }
 
@@ -35,7 +36,10 @@ pub fn peek_runner(ws: &Path, name: &str) -> Option<Runner> {
     if claude_files_exist(ws, name) {
         return Some(Runner::Claude);
     }
-    antigravity_files_exist(ws, name).then_some(Runner::Antigravity)
+    if antigravity_files_exist(ws, name) {
+        return Some(Runner::Antigravity);
+    }
+    arena_settings_path(ws, name).is_file().then_some(Runner::Arena)
 }
 
 fn claude_files_exist(ws: &Path, name: &str) -> bool {
@@ -63,6 +67,9 @@ pub fn resolve(ws: &Path, name: &str, wanted: Option<Runner>) -> Result<Runner, 
             }
             if antigravity_files_exist(ws, name) {
                 found.push(Runner::Antigravity);
+            }
+            if arena_settings_path(ws, name).is_file() {
+                found.push(Runner::Arena);
             }
             match found.as_slice() {
                 [only] => Ok(*only),
