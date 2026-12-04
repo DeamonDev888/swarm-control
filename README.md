@@ -133,7 +133,11 @@ Si vous préférez piloter votre essaim visuellement, [**MCP Control**](https://
 ![MCP Control — vue Essaim Swarm : topologie en direct, indicateurs KPI, orchestrateurs et agents résidents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
 
 - **Topologie en direct (`LIVE`)** : orchestrateurs, agents résidents MCP, compteurs KPI et logos animés par classe d'agent.
-- **Pilotage complet** : Studio de création d'agents, démarrage/arrêt des résidents (`agent_resident`), runs parallèles natifs et génériques (`run_agent {tasks}`), streaming en direct (`run_control`), édition des configurations avec câblage MCP 1-clic, mémoire sémantique et tiroir Bridge HTTP.
+- **Studio de création d'agent** : choix guidé de l'archétype/modèle métier, du runner natif (`claude`, `hermes`, `antigravity`), de la classe SVG animée et du modèle IA :
+
+![MCP Control — Studio de création d'agent Swarm : archétypes, runners natifs et emblèmes SVG animés](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
+
+- **Pilotage complet** : démarrage/arrêt des résidents (`agent_resident`), runs parallèles natifs et génériques (`run_agent {tasks}`), streaming en direct (`run_control`), édition des configurations avec câblage MCP 1-clic, mémoire sémantique et tiroir Bridge HTTP.
 - **Installation 1-clic** : `swarm-control` est également disponible directement dans la Boutique de MCP Control.
 
 ---
