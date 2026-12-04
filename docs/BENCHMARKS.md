@@ -73,28 +73,17 @@ Lancement en tâche de fond d'un lot `run_agent {tasks:[…]}` de 4 agents nomm�
 
 ## Reproduire les mesures
 
-Le script ne compile pas : construire d'abord les binaires `release` :
+L'outil `xtask` ne compile pas : construire d'abord les binaires `release` :
 
 ```bash
 cargo build --release --bin swarm-control --example fake_cli
 ```
 
-### Windows (PowerShell + Git Bash)
-
-```powershell
-& "C:\Program Files\Git\bin\bash.exe" scripts/measure.sh
-& "C:\Program Files\Git\bin\bash.exe" scripts/measure.sh --json
-& "C:\Program Files\Git\bin\bash.exe" scripts/measure.sh --load
-& "C:\Program Files\Git\bin\bash.exe" scripts/measure.sh --load --json
-```
-
-### Linux et macOS
-
-Prérequis : `bash`, `curl`, `awk`, `ps` (et `python3` pour `--load`).
+Puis lancer les mesures (identique sur Windows, Linux et macOS) :
 
 ```bash
-./scripts/measure.sh
-./scripts/measure.sh --json
-./scripts/measure.sh --load
-./scripts/measure.sh --load --json
+cargo xtask measure
+cargo xtask measure --json
+cargo xtask measure --load
+cargo xtask measure --load --json
 ```

@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.4.3] - 2026-12-03
+
+### Modifié
+
+- **Dépôt 100 % Rust (`xtask/`, `.cargo/config.toml`)** : remplacement intégral des 8 scripts shell (`scripts/*.sh`) par le crate interne `xtask` (`cargo xtask check-encoding`, `version`, `release-check`, `verify`, `release`, `publish`, `smoke`, `measure`), natif sur Windows, Linux et macOS sans dépendance externe supplémentaire.
+- **Suppression de `install.sh` et `install.ps1`** : l'installation passe désormais par `cargo install swarm-control`, `cargo binstall swarm-control` ou le téléchargement direct depuis GitHub Releases (`README.md`, `docs/RELEASE.md`, `docs/BENCHMARKS.md`).
+- **CI / Release (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)** : migration de toutes les étapes vers `cargo xtask` et ajout des tests unitaires `xtask` dans la CI.
+
 ## [0.4.2] - 2026-12-03
 
 ### Ajouté
