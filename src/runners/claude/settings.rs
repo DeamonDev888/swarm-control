@@ -12,6 +12,7 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct AgentSetup {
     pub env: Map<String, Value>,
+    pub auth_mode: Option<String>,
     pub timeout: Option<Duration>,
     pub settings_file: Option<PathBuf>,
     pub mcp_file: Option<PathBuf>,
@@ -30,12 +31,14 @@ pub fn for_agent(
         .ok_or_else(|| format!("INVALID_AGENT: settings_{name}.json absent ou invalide."))?;
     let settings = config::interpolate_json(&raw);
     let env = settings.get("env").and_then(Value::as_object).cloned().unwrap_or_default();
+    let auth_mode = settings.get("authMode").and_then(Value::as_str).map(String::from);
 
     let (mcp_file, strict_mcp) = mcp::resolve(ws, name, &settings, run_id, temps);
     Ok(AgentSetup {
         timeout: timeout_from_env(&env),
         settings_file: write_cli_settings(ws, name, run_id, &settings, temps),
         env,
+        auth_mode,
         mcp_file,
         strict_mcp,
         persona: persona::load(ws, name),
@@ -73,7 +76,9 @@ fn write_cli_settings(
     temps: &mut TempFiles,
 ) -> Option<PathBuf> {
     let mut for_cli = settings.clone();
-    for_cli.as_object_mut()?.remove("env");
+    let obj = for_cli.as_object_mut()?;
+    obj.remove("env");
+    obj.remove("authMode");
     let path = ws.join(".claude").join(format!("settings_{name}_run_{run_id}.json"));
     write_json_atomic(&path, &for_cli).ok()?;
     temps.track(path.clone());

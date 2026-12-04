@@ -4,6 +4,7 @@
 pub mod configs;
 pub mod create;
 pub mod delete;
+pub mod skill;
 pub mod update;
 
 #[cfg(test)]

@@ -1,20 +1,51 @@
-//! Jeton Anthropic.
+//! Jeton Anthropic et détection d'identifiants Claude.
 
 use crate::config;
 
 /// `ANTHROPIC_AUTH_TOKEN`, sinon le premier `ANTHROPIC_AUTH_TOKEN_<N>`.
 pub fn anthropic_token() -> Option<String> {
-    if let Some(t) = config::var("ANTHROPIC_AUTH_TOKEN").filter(|s| !s.is_empty()) {
-        return Some(t);
+    anthropic_token_pair().map(|(_, val)| val)
+}
+
+/// `ANTHROPIC_API_KEY` non vide, si posée.
+pub fn anthropic_api_key() -> Option<String> {
+    non_empty_var("ANTHROPIC_API_KEY")
+}
+
+/// `CLAUDE_CODE_OAUTH_TOKEN` non vide, si posé.
+pub fn claude_oauth_token() -> Option<String> {
+    non_empty_var("CLAUDE_CODE_OAUTH_TOKEN")
+}
+
+/// Nom de la première variable d'identifiant Claude non vide présente, sans exposer sa valeur.
+pub fn detected_token_var() -> Option<String> {
+    if let Some((name, _)) = anthropic_token_pair() {
+        return Some(name);
+    }
+    for key in ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] {
+        if non_empty_var(key).is_some() {
+            return Some(key.into());
+        }
+    }
+    None
+}
+
+fn non_empty_var(name: &str) -> Option<String> {
+    config::var(name).filter(|s| !s.trim().is_empty())
+}
+
+fn anthropic_token_pair() -> Option<(String, String)> {
+    if let Some(t) = non_empty_var("ANTHROPIC_AUTH_TOKEN") {
+        return Some(("ANTHROPIC_AUTH_TOKEN".into(), t));
     }
     let mut keys: Vec<String> = std::env::vars()
         .map(|(k, _)| k)
-        .chain(config::get().dotenv().keys().cloned())
+        .chain(config::dotenv_keys())
         .filter(|k| is_numbered_token(k))
         .collect();
     keys.sort();
     keys.dedup();
-    keys.iter().find_map(|k| config::var(k).filter(|s| !s.is_empty()))
+    keys.into_iter().find_map(|k| non_empty_var(&k).map(|val| (k, val)))
 }
 
 fn is_numbered_token(key: &str) -> bool {

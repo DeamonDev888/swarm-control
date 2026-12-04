@@ -11,6 +11,8 @@ pub fn hermes_binary() -> PathBuf {
 /// [`hermes_binary`] sur un environnement injecté (les tests ne posent pas de variable).
 ///
 /// Ordre : `HERMES_BIN` non vide → `hermes.exe` dans le PATH (Windows) ou `hermes` (ailleurs)
+/// → emplacements d'installation natifs (`%LOCALAPPDATA%\hermes\hermes-agent\.venv\Scripts\hermes.exe`,
+/// `~/.local/bin/hermes`, `~/.hermes/hermes-agent/venv/bin/hermes`, seulement si le fichier existe)
 /// → le nom nu `hermes`, résolu par le shell au lancement. Jamais `.cmd` : un wrapper npm
 /// ferait perdre la sortie et le code de sortie du vrai programme.
 pub fn hermes_binary_in(env: &Lookup<'_>) -> PathBuf {
@@ -18,7 +20,40 @@ pub fn hermes_binary_in(env: &Lookup<'_>) -> PathBuf {
         return PathBuf::from(bin);
     }
     let names: &[&str] = if env.windows { &["hermes.exe"] } else { &["hermes"] };
-    env.on_path(names).unwrap_or_else(|| PathBuf::from("hermes"))
+    if let Some(found) = env.on_path(names) {
+        return found;
+    }
+    if let Some(fallback) = native_fallbacks(env).into_iter().find(|p| p.is_file()) {
+        return fallback;
+    }
+    PathBuf::from("hermes")
+}
+
+/// Emplacements standard de l'installeur officiel `NousResearch/hermes-agent`.
+fn native_fallbacks(env: &Lookup<'_>) -> Vec<PathBuf> {
+    if env.windows {
+        let local = env
+            .localappdata
+            .as_deref()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| env.home.join("AppData").join("Local"));
+        vec![
+            local.join("hermes").join("bin").join("hermes.exe"),
+            local
+                .join("hermes")
+                .join("hermes-agent")
+                .join(".venv")
+                .join("Scripts")
+                .join("hermes.exe"),
+            env.home.join(".local").join("bin").join("hermes.exe"),
+        ]
+    } else {
+        vec![
+            env.home.join(".local").join("bin").join("hermes"),
+            env.home.join(".hermes").join("bin").join("hermes"),
+            env.home.join(".hermes").join("hermes-agent").join("venv").join("bin").join("hermes"),
+        ]
+    }
 }
 
 #[cfg(test)]
@@ -110,5 +145,42 @@ mod tests {
     #[test]
     fn the_real_resolver_agrees_with_the_injected_one_on_the_current_environment() {
         assert_eq!(super::hermes_binary(), hermes_binary_in(&Lookup::from_env()));
+    }
+
+    #[test]
+    fn native_install_fallbacks_work_when_absent_from_path() {
+        let root = temp_dir("hermes-fallback");
+        let localappdata = root.join("localappdata");
+        let win_venv = fake_exe(
+            &localappdata.join("hermes").join("hermes-agent").join(".venv").join("Scripts"),
+            "hermes.exe",
+        );
+        let env_win = Lookup {
+            var: &|_| None,
+            path: None,
+            appdata: None,
+            localappdata: Some(localappdata.into_os_string()),
+            home: root.clone(),
+            windows: true,
+        };
+        assert_eq!(hermes_binary_in(&env_win), win_venv);
+
+        // Unix: ~/.local/bin/hermes puis ~/.hermes/hermes-agent/venv/bin/hermes.
+        let unix_venv =
+            fake_exe(&root.join(".hermes").join("hermes-agent").join("venv").join("bin"), "hermes");
+        let env_unix_venv = env_with(&root, &|_| None, None, false);
+        assert_eq!(hermes_binary_in(&env_unix_venv), unix_venv);
+
+        let unix_local = fake_exe(&root.join(".local").join("bin"), "hermes");
+        let env_unix_local = env_with(&root, &|_| None, None, false);
+        assert_eq!(hermes_binary_in(&env_unix_local), unix_local);
+
+        // PATH garde la priorité sur le repli natif.
+        let path_dir = root.join("path");
+        let path_unix = fake_exe(&path_dir, "hermes");
+        let env_path = env_with(&root, &|_| None, Some(path_of(&[&path_dir])), false);
+        assert_eq!(hermes_binary_in(&env_path), path_unix);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

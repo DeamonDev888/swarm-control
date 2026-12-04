@@ -33,7 +33,9 @@ struct Args {
     runner: Option<String>,
     model: Option<String>,
     copy_env_from: Option<String>,
+    auth_mode: Option<String>,
     clone_from: Option<String>,
+    provider: Option<String>,
     #[serde(default)]
     resident: bool,
     executable: Option<bool>,
@@ -71,7 +73,21 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         )
         .opt("model", zod::describe("Modèle ou surnom (voir model-aliases.json)", zod::string().min(1)))
         .opt("copyEnvFrom", zod::describe("Claude : settings.json existant dont copier env + serveurs MCP", zod::string().min(1)))
-        .opt("cloneFrom", zod::describe("Hermes : profil existant dont copier config, .env, SOUL, skills (les credentials sont par profil)", zod::string().min(1)))
+        .opt(
+            "authMode",
+            zod::describe(
+                "Claude : mode d'authentification — auto (défaut : jeton/clé API sinon compte Claude connecté), account (compte Claude via 'swarm-control auth login'), token (jeton/clé API dans env)",
+                zod::enumeration(&["auto", "account", "token"]),
+            ),
+        )
+        .opt("cloneFrom", zod::describe("Hermes : profil existant dont copier config, .env, SOUL, skills", zod::string().min(1)))
+        .opt(
+            "provider",
+            zod::describe(
+                "Hermes : provider d'inférence (ex. anthropic, openrouter, nous, openai-codex, zai, deepseek, minimax-cn, gemini, xai) — déduit du modèle si absent",
+                zod::string().min(1),
+            ),
+        )
         .opt("resident", zod::describe("Rendre l'agent résident tout de suite", zod::boolean()))
         .opt(
             "executable",
@@ -154,7 +170,9 @@ fn handle(a: Args) -> ToolResult {
             runner,
             model: a.model.as_deref(),
             copy_env_from: a.copy_env_from.as_deref(),
+            auth_mode: a.auth_mode.as_deref(),
             clone_from: a.clone_from.as_deref(),
+            provider: a.provider.as_deref(),
         },
     )
     .map_err(ToolError::invalid_input)?;

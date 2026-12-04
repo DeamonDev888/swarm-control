@@ -132,6 +132,29 @@ pub fn antigravity_settings_path(ws: &Path, name: &str) -> PathBuf {
     )
 }
 
+/// Skill d'un agent Antigravity (profil dédié, sinon historique).
+pub fn antigravity_skill_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        antigravity_profile_dir(ws, name).join("agents").join(format!("{name}_skill.md")),
+        antigravity_agents_dir(ws).join(format!("{name}_skill.md")),
+    )
+}
+
+/// Identifiant normalisé du skill natif Antigravity (`skills/<slug>/SKILL.md`).
+pub fn antigravity_skill_slug(name: &str) -> String {
+    name.trim().to_ascii_lowercase().replace('_', "-")
+}
+
+/// Skill natif découvert par `agy` via `--add-dir <ws>/agents/<nom>` :
+/// `<ws>/agents/<nom>/.agents/skills/<slug>/SKILL.md`.
+pub fn antigravity_native_skill_path(ws: &Path, name: &str) -> PathBuf {
+    profile_dir(ws, name)
+        .join(".agents")
+        .join("skills")
+        .join(antigravity_skill_slug(name))
+        .join("SKILL.md")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

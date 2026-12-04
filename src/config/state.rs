@@ -155,6 +155,11 @@ pub fn get() -> &'static Config {
     CONFIG.get().expect("config::init doit être appelé au démarrage")
 }
 
+/// Clés `.env` si la configuration globale a été initialisée (vide sinon).
+pub fn dotenv_keys() -> Vec<String> {
+    CONFIG.get().map(|c| c.dotenv().into_keys().collect()).unwrap_or_default()
+}
+
 /// Relit à chaud le `.env` du workspace et `EXTERNAL_ENV_PATH` (PLAN §4.8), si l'un des deux a
 /// changé de date de modification (ou de taille) depuis le dernier chargement ; reconstruit la
 /// table depuis la base de démarrage. Rend vrai si la table a changé ; faux sans changement,

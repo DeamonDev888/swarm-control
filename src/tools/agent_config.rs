@@ -22,7 +22,9 @@ struct Args {
     name: String,
     runner: Option<String>,
     model: Option<String>,
+    provider: Option<String>,
     class: Option<String>,
+    auth_mode: Option<String>,
     mcp_servers: Option<Vec<String>>,
     env: Option<Map<String, Value>>,
     prompt: Option<String>,
@@ -36,7 +38,9 @@ impl Args {
     fn set_field(&self) -> Option<&'static str> {
         [
             ("model", self.model.is_some()),
+            ("provider", self.provider.is_some()),
             ("class", self.class.is_some()),
+            ("authMode", self.auth_mode.is_some()),
             ("mcpServers", self.mcp_servers.is_some()),
             ("env", self.env.is_some()),
             ("prompt", self.prompt.is_some()),
@@ -55,10 +59,24 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         .opt("runner", runner_opt())
         .opt("model", zod::describe("set : nouveau modèle", zod::string().min(1)))
         .opt(
+            "provider",
+            zod::describe(
+                "Hermes (set) : provider d'inférence (ex. anthropic, openrouter, nous, openai-codex, zai, deepseek)",
+                zod::string().min(1),
+            ),
+        )
+        .opt(
             "class",
             zod::describe(
                 "set : classe / logo de l'agent (chaîne vide ou \"auto\" pour effacer)",
                 zod::string(),
+            ),
+        )
+        .opt(
+            "authMode",
+            zod::describe(
+                "Claude : mode d'authentification (auto, account ou token)",
+                zod::enumeration(&["auto", "account", "token"]),
             ),
         )
         .opt("mcpServers", str_array("set : serveurs MCP (noms de .mcp.json)"))
@@ -117,6 +135,8 @@ fn set(a: Args) -> ToolResult {
         env: a.env,
         prompt: a.prompt,
         class: a.class,
+        auth_mode: a.auth_mode,
+        provider: a.provider,
         file,
     };
     let changes = agents::update(&ws, &a.name, opt_runner(&a.runner)?, &up)
@@ -142,7 +162,9 @@ mod tests {
         assert_eq!(args(json!({})).set_field(), None);
         for (champ, valeur) in [
             ("model", json!("m")),
+            ("provider", json!("openrouter")),
             ("class", json!("coder")),
+            ("authMode", json!("account")),
             ("mcpServers", json!(["a"])),
             ("env", json!({"K": "v"})),
             ("prompt", json!("p")),

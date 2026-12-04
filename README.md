@@ -73,7 +73,11 @@ swarm-control doctor
 ```
 
 `doctor` passe tout en revue et affiche `✓` ou `✗` pour chaque point : le workspace, les droits d'écriture,
-et **quels runners sont installés** (`claude`, `hermes`, `agy`). Il vous en faut **au moins un**.
+**quels runners sont installés** (`claude`, `hermes`, `agy`) et l'état d'authentification Claude et Hermes. Il vous en faut **au moins un**.
+
+> **Compte Claude (Pro / Max / Team)** : connectez votre compte Claude une fois avec `swarm-control auth login` (lance l'OAuth officiel `claude auth login`) ; vous n'avez pas besoin de clé `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`. Vérifiez à tout moment avec `swarm-control auth status`.
+>
+> **Hermes Agent (`NousResearch/hermes-agent`)** : connectez et pilotez Hermes intégralement depuis `swarm-control` — `swarm-control auth login --runner hermes [--provider <P>]`, `swarm-control hermes status`, ou toute commande native Hermes (`swarm-control hermes model`, `skills list`, `mcp list`, `fallback list`, `profile list`, `portal`, `gateway`, `sessions`, `config`…). Utilisez `--agent <profil>` pour cibler un profil spécifique.
 
 > Pas encore de runner ? Installez par exemple [Claude Code](https://docs.claude.com/fr/docs/claude-code) puis relancez `swarm-control doctor`.
 
@@ -230,6 +234,8 @@ swarm-control [COMMANDE] [OPTIONS]        swarm-control --help pour le détail
 | Commande | À quoi ça sert |
 |---|---|
 | *(aucune)* ou `serve` | démarre le serveur MCP (ou l'agent seul, en mode agent) |
+| `auth <action>` | authentification Claude ou Hermes (`--runner hermes`, `--provider P`) : `login`, `status`, `logout` |
+| `hermes <cmd> [args…]` | pilote Hermes nativement (`status [--json]`, `login [P]`, `logout [P]`, `auth`, `model`, `fallback`, `profile`, `skills`, `mcp`, `sessions`, `config`, `gateway`, `portal`, `doctor`… ; `--agent P` pour cibler un profil) |
 | `doctor` | diagnostic de l'installation : ✓ / ✗ |
 | `agents` | liste les agents et où ils tournent |
 | `templates` | liste les 12 modèles d'agents intégrés et ceux du workspace |
@@ -261,12 +267,12 @@ Ce sont les outils que votre client MCP (Claude Code…) voit quand il est branc
 
 | Outil | Rôle |
 |---|---|
-| `create_agent` | Crée un agent : nom, runner, personnalité, modèle, serveurs MCP. Options : `template` (partir d'un modèle), `class`, `resident:true` (l'allume aussitôt), `executable:true` (compile son binaire dédié, voir [3. Un agent = un exécutable](#3-un-agent--un-exécutable)), `unit:true` (service systemd, Linux), `cloneFrom` (Hermes : réutilise les clés d'un profil). |
+| `create_agent` | Crée un agent : nom, runner, personnalité, modèle, serveurs MCP. Options : `template` (partir d'un modèle), `class`, `authMode` (Claude : `auto`, `account` pour compte connecté, `token`), `provider` (Hermes : provider d'inférence explicite), `resident:true` (l'allume aussitôt), `executable:true` (compile son binaire dédié, voir [3. Un agent = un exécutable](#3-un-agent--un-exécutable)), `unit:true` (service systemd, Linux), `cloneFrom` (Hermes : réutilise les clés d'un profil). |
 | `run_agent` | Fait travailler un agent. Avec `agentName` : il reprend sa conversation. Sans : agent **jetable**, un seul tour — `archetype` (`coder`, `explorer`, `verifier`…) lui donne la persona prête à l'emploi de son modèle, et `verify:true` fait relire le résultat par l'archétype `verifier` (permissions restreintes pour `explorer` et `verifier`). `background:true` rend la main tout de suite avec un `runId`. `tasks:[…]` lance **jusqu'à 10 agents en même temps**, runners mélangés (`waitAll:false` : dès le premier succès). |
 | `run_control` | Suivre un run : `status`, `stream` (sortie en direct), `wait`, `kill`, `list`. |
 | `agent_resident` | Résidence d'un agent : `start` (l'allume), `stop` (l'éteint), `list` (ceux qui sont allumés, avec leur URL). |
 | `list_agents` | Tous les agents, leur classe (logo), leur session, leur run en cours, leur adresse s'ils sont résidents ; `details:true` ajoute modèle, serveurs MCP et taille du prompt. `templates:true` liste à la place les modèles : les 12 intégrés et ceux de `<workspace>/templates/` (`create_agent {template}` les instancie ; `swarm-control templates` fait la même chose en CLI). |
-| `agent_config` | `get` : fichiers d'un agent, **secrets masqués**. `set` : change modèle, classe, serveurs MCP, variables, prompt. |
+| `agent_config` | `get` : fichiers d'un agent, **secrets masqués** (`auth.json` inclus pour Hermes). `set` : change modèle, `provider` (Hermes), classe, serveurs MCP, variables, prompt. |
 | `delete_agent` | Supprime l'agent, sa session et son exécutable dédié (refusé s'il est en train de travailler). |
 
 Chaque outil publie un JSON Schema : les arguments invalides sont refusés avec la liste des problèmes.
@@ -380,8 +386,7 @@ Le runner n'est pas installé, ou pas dans le `PATH`. Installez-le, ou indiquez 
 <details>
 <summary><b>Un agent Hermes neuf ne répond pas (erreur de clé)</b></summary>
 
-Un nouveau profil Hermes n'hérite pas de vos clés API. Créez-le avec `cloneFrom:"<profil qui marche>"`
-pour copier sa config, son `.env` et ses skills.
+Connectez un provider globalement (`swarm-control hermes login <provider>` ou `swarm-control auth login --runner hermes --provider <provider>`, partagé par les profils) ou directement dans le profil (`swarm-control hermes --agent <nom> auth add <provider>`). Vous pouvez aussi créer l'agent avec `cloneFrom:"<profil qui marche>"` pour copier sa config, son `.env` et ses skills.
 </details>
 
 <details>
@@ -419,7 +424,7 @@ Toujours bloqué ? `swarm-control --debug …` affiche tout ce qui se passe, et 
 
 ```toml
 [dependencies]
-swarm-control = { version = "0.4", default-features = false }   # sans l'interface terminal
+swarm-control = { version = "0.5", default-features = false }   # sans l'interface terminal
 ```
 
 ```rust

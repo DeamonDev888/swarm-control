@@ -11,6 +11,18 @@
           ],
           "type": "string"
         },
+        "authMode": {
+          "description": "Claude : mode d'authentification (auto, account ou token)",
+          "enum": [
+            "auto",
+            "account",
+            "token"
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "class": {
           "description": "set : classe / logo de l'agent (chaîne vide ou \"auto\" pour effacer)",
           "type": [
@@ -83,6 +95,14 @@
         },
         "prompt": {
           "description": "set : nouveau prompt système",
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "description": "Hermes (set) : provider d'inférence (ex. anthropic, openrouter, nous, openai-codex, zai, deepseek)",
           "minLength": 1,
           "type": [
             "string",
@@ -165,6 +185,18 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "authMode": {
+          "description": "Claude : mode d'authentification — auto (défaut : jeton/clé API sinon compte Claude connecté), account (compte Claude via 'swarm-control auth login'), token (jeton/clé API dans env)",
+          "enum": [
+            "auto",
+            "account",
+            "token"
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "class": {
           "description": "Classe / logo de l'agent (défaut: celle du modèle)",
           "enum": [
@@ -187,7 +219,7 @@
           ]
         },
         "cloneFrom": {
-          "description": "Hermes : profil existant dont copier config, .env, SOUL, skills (les credentials sont par profil)",
+          "description": "Hermes : profil existant dont copier config, .env, SOUL, skills",
           "minLength": 1,
           "type": [
             "string",
@@ -233,6 +265,14 @@
         },
         "prompt": {
           "description": "Prompt système (persona, missions, outils autorisés). Avec template : remplace la persona du modèle",
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "description": "Hermes : provider d'inférence (ex. anthropic, openrouter, nous, openai-codex, zai, deepseek, minimax-cn, gemini, xai) — déduit du modèle si absent",
           "minLength": 1,
           "type": [
             "string",

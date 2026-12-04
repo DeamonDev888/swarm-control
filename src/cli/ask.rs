@@ -91,7 +91,7 @@ fn local(options: &Options, ws: &Path, agent: &str, prompt: &str) -> Result<(), 
         session_id: None,
         auto_resume: true,
         model: options.model.clone(),
-        provider: None,
+        provider: options.provider.clone(),
         cwd: None,
         workspace: ws.to_path_buf(),
     };

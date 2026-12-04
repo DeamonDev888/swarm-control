@@ -13,10 +13,22 @@ pub fn apply(ws: &Path, name: &str, up: &Updates, changes: &mut Vec<String>) -> 
     if let Some((file, content)) = &up.file {
         return file_rewrite::apply(&dir, file, content, changes);
     }
-    if let Some(model) = &up.model {
-        cli::run(&["-p", name, "config", "set", "model.default", model])?;
-        cli::run(&["-p", name, "config", "set", "model.provider", detect_provider(model)])?;
-        changes.push(format!("Modèle → {model}"));
+    match (up.model.as_deref(), up.provider.as_deref()) {
+        (Some(model), Some(provider)) => {
+            cli::run(&["-p", name, "config", "set", "model.default", model])?;
+            cli::run(&["-p", name, "config", "set", "model.provider", provider])?;
+            changes.push(format!("Modèle → {model} (provider : {provider})"));
+        }
+        (Some(model), None) => {
+            cli::run(&["-p", name, "config", "set", "model.default", model])?;
+            cli::run(&["-p", name, "config", "set", "model.provider", detect_provider(model)])?;
+            changes.push(format!("Modèle → {model}"));
+        }
+        (None, Some(provider)) => {
+            cli::run(&["-p", name, "config", "set", "model.provider", provider])?;
+            changes.push(format!("Provider → {provider}"));
+        }
+        (None, None) => {}
     }
     if let Some(prompt) = &up.prompt {
         std::fs::write(dir.join("SOUL.md"), prompt).map_err(io)?;

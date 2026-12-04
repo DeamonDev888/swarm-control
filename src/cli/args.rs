@@ -68,6 +68,8 @@ pub struct Options {
     pub runner: Option<Runner>,
     /// Modèle imposé au tour (`ask` / `run`).
     pub model: Option<String>,
+    /// Provider Hermes explicite (`--provider`).
+    pub provider: Option<String>,
     /// Attente maximale d'un tour, en ms.
     pub timeout_ms: u64,
 }
@@ -91,6 +93,7 @@ impl Default for Options {
             json: false,
             runner: None,
             model: None,
+            provider: None,
             timeout_ms: DEFAULT_TIMEOUT_MS,
         }
     }
@@ -128,6 +131,10 @@ pub enum Command {
     Reload,
     /// `doctor` : diagnostics non destructifs.
     Doctor,
+    /// `auth <action>` : connexion, statut et déconnexion (Claude ou Hermes via `--runner`).
+    Auth { action: String, claudeai: bool, console: bool, sso: bool, email: Option<String> },
+    /// `hermes <cmd> [args…]` : gestion complète et pilotage natif de Hermes Agent.
+    Hermes { args: Vec<String> },
 }
 
 impl Command {
@@ -148,6 +155,8 @@ impl Command {
             Command::Memory { .. } => "memory",
             Command::Reload => "reload",
             Command::Doctor => "doctor",
+            Command::Auth { .. } => "auth",
+            Command::Hermes { .. } => "hermes",
         }
     }
 
@@ -193,6 +202,8 @@ enum Kind {
     Memory,
     Reload,
     Doctor,
+    Auth,
+    Hermes,
 }
 
 impl Kind {
@@ -213,6 +224,8 @@ impl Kind {
             "memory" => Kind::Memory,
             "reload" => Kind::Reload,
             "doctor" => Kind::Doctor,
+            "auth" => Kind::Auth,
+            "hermes" => Kind::Hermes,
             other => return Err(format!("commande inconnue: {other} (voir --help)")),
         })
     }
@@ -232,6 +245,14 @@ struct CommandOptions {
     tags: Option<String>,
     /// `memory search "<requête>" --swarm` : rendu à `memory.rs` comme `--swarm`.
     swarm: bool,
+    /// `auth login --claudeai` : abonnement Claude.
+    claudeai: bool,
+    /// `auth login --console` : facturation API Console.
+    console: bool,
+    /// `auth login --sso` : flux SSO.
+    sso: bool,
+    /// `auth login --email <EMAIL>` : pré-remplit l'adresse e-mail.
+    email: Option<String>,
 }
 
 pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
@@ -241,6 +262,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
     let mut positional: Vec<String> = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
+        if matches!(kind, Some(Kind::Hermes)) && !positional.is_empty() {
+            positional.push(arg);
+            continue;
+        }
         match arg.as_str() {
             "--" => {
                 positional.extend(args.by_ref());
@@ -294,6 +319,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
                 options.runner = Some(parse_runner(&value(&mut args, "--runner")?)?)
             }
             "--model" => options.model = Some(value(&mut args, "--model")?),
+            "--provider" => options.provider = Some(value(&mut args, "--provider")?),
             "--timeout-ms" => {
                 options.timeout_ms =
                     parse_count(&value(&mut args, "--timeout-ms")?, "--timeout-ms")?;
@@ -303,14 +329,34 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
             }
             "--tags" => command_options.tags = Some(value(&mut args, "--tags")?),
             "--swarm" => command_options.swarm = true,
+            "--claudeai" => command_options.claudeai = true,
+            "--console" => command_options.console = true,
+            "--sso" => command_options.sso = true,
+            "--email" => command_options.email = Some(value(&mut args, "--email")?),
             "--before" => {
                 command_options.before = Some(parse_before(&value(&mut args, "--before")?)?)
             }
             "--file" | "-f" => command_options.file = Some(value(&mut args, "--file")?),
-            "--help" | "-h" => return Ok(Parsed::Help),
-            "--version" | "-V" => return Ok(Parsed::Version),
+            "--help" | "-h" => {
+                if matches!(kind, Some(Kind::Hermes)) {
+                    positional.push(arg);
+                } else {
+                    return Ok(Parsed::Help);
+                }
+            }
+            "--version" | "-V" => {
+                if matches!(kind, Some(Kind::Hermes)) {
+                    positional.push(arg);
+                } else {
+                    return Ok(Parsed::Version);
+                }
+            }
             other if other.starts_with('-') && other.len() > 1 => {
-                return Err(format!("option inconnue: {other} (voir --help)"));
+                if matches!(kind, Some(Kind::Hermes)) {
+                    positional.push(other.to_string());
+                } else {
+                    return Err(format!("option inconnue: {other} (voir --help)"));
+                }
             }
             // `--every` / `--window` n'ont de sens que pour `serve` : leur présence fige la
             // commande, et le positionnel suivant est le prompt de la tâche planifiée.
@@ -357,7 +403,19 @@ fn build(
     positional: &[String],
     command_options: CommandOptions,
 ) -> Result<Command, String> {
-    let CommandOptions { limit, before, file, offline, path, tags, swarm } = command_options;
+    let CommandOptions {
+        limit,
+        before,
+        file,
+        offline,
+        path,
+        tags,
+        swarm,
+        claudeai,
+        console,
+        sso,
+        email,
+    } = command_options;
     Ok(match kind {
         Kind::Serve => unreachable!("serve est traité avant build"),
         Kind::Ask => Command::Ask { prompt: one(positional, "ask", "un prompt : ask \"…\"")? },
@@ -420,6 +478,27 @@ fn build(
         Kind::Doctor => {
             no_more(positional, "doctor")?;
             Command::Doctor
+        }
+        Kind::Auth => {
+            if claudeai && console {
+                return Err("auth: --claudeai et --console s'excluent".into());
+            }
+            Command::Auth {
+                action: one(positional, "auth", "une action : auth login | status | logout")?,
+                claudeai,
+                console,
+                sso,
+                email,
+            }
+        }
+        Kind::Hermes => {
+            if positional.is_empty() {
+                return Err(
+                    "hermes attend une sous-commande : hermes status | login | logout | auth | model | fallback | profile | skills | mcp | sessions | config | gateway | portal | doctor | …"
+                        .into(),
+                );
+            }
+            Command::Hermes { args: positional.to_vec() }
         }
     })
 }
@@ -912,6 +991,8 @@ mod tests {
             "runs",
             "build",
             "doctor",
+            "auth",
+            "hermes",
         ];
         let mut triees = documentees.clone();
         triees.sort();
@@ -949,7 +1030,10 @@ mod tests {
             "before",
             "bridge",
             "bridge-dialect",
+            "claudeai",
+            "console",
             "debug",
+            "email",
             "every",
             "file",
             "headless",
@@ -961,8 +1045,10 @@ mod tests {
             "offline",
             "path",
             "port",
+            "provider",
             "resident",
             "runner",
+            "sso",
             "swarm",
             "tags",
             "timeout-ms",
@@ -1003,5 +1089,80 @@ mod tests {
             };
             assert!(!erreur.contains("option inconnue"), "{courte} : {erreur}");
         }
+    }
+
+    #[test]
+    fn auth_parse_login_status_logout_et_refuse_les_erreurs() {
+        assert!(matches!(
+            command(&["auth", "login"]),
+            Command::Auth { ref action, claudeai: false, console: false, sso: false, email: None }
+            if action == "login"
+        ));
+        match command(&["auth", "login", "--sso", "--email", "a@b.c", "--claudeai"]) {
+            Command::Auth { action, claudeai, console, sso, email } => {
+                assert_eq!(action, "login");
+                assert!(claudeai && !console && sso);
+                assert_eq!(email.as_deref(), Some("a@b.c"));
+            }
+            _ => panic!("auth attendu"),
+        }
+        match run(&["auth", "status", "--json"]) {
+            Ok(Parsed::Command(o, Command::Auth { action, .. })) => {
+                assert!(o.json);
+                assert_eq!(action, "status");
+            }
+            _ => panic!("auth status attendu"),
+        }
+        assert!(
+            matches!(command(&["auth", "logout"]), Command::Auth { ref action, .. } if action == "logout")
+        );
+        assert!(run(&["auth"]).is_err());
+        assert!(run(&["auth", "a", "b"]).is_err());
+        let err = run(&["auth", "login", "--claudeai", "--console"]).unwrap_err();
+        assert!(err.contains("--claudeai et --console s'excluent"), "{err}");
+
+        match run(&["auth", "login", "--runner", "hermes", "--provider", "zai"]) {
+            Ok(Parsed::Command(o, Command::Auth { action, .. })) => {
+                assert_eq!(o.runner, Some(Runner::Hermes));
+                assert_eq!(o.provider.as_deref(), Some("zai"));
+                assert_eq!(action, "login");
+            }
+            _ => panic!("auth hermes attendu"),
+        }
+    }
+
+    #[test]
+    fn hermes_parse_sous_commandes_et_options_passe_plat() {
+        match run(&["hermes", "status", "--json"]) {
+            Ok(Parsed::Command(_, Command::Hermes { args })) => {
+                assert_eq!(args, ["status", "--json"]);
+            }
+            _ => panic!("hermes status attendu"),
+        }
+        match run(&[
+            "hermes",
+            "--agent",
+            "alice",
+            "auth",
+            "add",
+            "anthropic",
+            "--type",
+            "oauth",
+            "--no-browser",
+        ]) {
+            Ok(Parsed::Command(o, Command::Hermes { args })) => {
+                assert_eq!(o.agent.as_deref(), Some("alice"));
+                assert_eq!(args, ["auth", "add", "anthropic", "--type", "oauth", "--no-browser"]);
+            }
+            _ => panic!("hermes auth add attendu"),
+        }
+        match run(&["hermes", "--help"]) {
+            Ok(Parsed::Command(_, Command::Hermes { args })) => {
+                assert_eq!(args, ["--help"]);
+            }
+            _ => panic!("hermes --help doit passer à Hermes"),
+        }
+        let err = run(&["hermes"]).unwrap_err();
+        assert!(err.contains("hermes attend une sous-commande"), "{err}");
     }
 }

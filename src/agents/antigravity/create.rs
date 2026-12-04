@@ -1,37 +1,80 @@
-//! Création d'un agent Antigravity : prompt et settings JSON.
+//! Création d'un agent Antigravity : prompt, settings JSON et profil optionnel.
 
+use super::skill;
 use crate::agents::files::io;
-use crate::agents::paths::{antigravity_prompt_path, antigravity_settings_path};
+use crate::agents::paths::{
+    antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path,
+    claude_settings_path,
+};
 use crate::agents::{CreateArgs, Created};
 use crate::config;
 use crate::store::{read_json, write_json_atomic};
 use serde_json::{Map, Value, json};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
+
+#[derive(Default)]
+struct CopiedSource {
+    env: Map<String, Value>,
+    model: Option<String>,
+    effort: Option<String>,
+    mode: Option<String>,
+    account: Option<String>,
+    agy_settings: Option<Value>,
+    skill: Option<String>,
+}
 
 pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
+    let copied = match args.copy_env_from {
+        Some(rel) => copy_source(ws, rel)?,
+        None => CopiedSource::default(),
+    };
+
     let model = args
         .model
         .map(String::from)
         .or_else(|| config::var("AGY_MODEL"))
         .or_else(|| config::var("ANTIGRAVITY_MODEL"))
+        .or(copied.model)
         .filter(|m| !m.is_empty());
 
-    let mut env = Map::new();
-    if let Some(rel) = args.copy_env_from {
-        env.extend(copy_env(ws, rel)?);
-    }
+    let effort =
+        copied.effort.or_else(|| config::var("AGY_EFFORT")).filter(|v| !v.trim().is_empty());
+    let mode = copied.mode.or_else(|| config::var("AGY_MODE")).filter(|v| !v.trim().is_empty());
+    let account =
+        copied.account.or_else(|| config::var("AGY_ACCOUNT")).filter(|v| !v.trim().is_empty());
 
     let prompt_path = antigravity_prompt_path(ws, args.name);
     std::fs::create_dir_all(prompt_path.parent().expect("agents/ a un parent")).map_err(io)?;
     std::fs::write(&prompt_path, args.prompt).map_err(io)?;
 
     let mut settings = json!({
-        "env": env,
+        "env": copied.env,
         "agent": args.name,
         "runner": "antigravity",
     });
     if let Some(m) = model {
         settings["model"] = json!(m);
+    }
+    if let Some(v) = effort {
+        settings["effort"] = json!(v);
+    }
+    if let Some(v) = mode {
+        settings["mode"] = json!(v);
+    }
+    if let Some(v) = account {
+        settings["account"] = json!(v);
+    }
+    if let Some(v) = copied.agy_settings {
+        settings["agySettings"] = v;
+    }
+
+    if let Some(skill_md) = copied.skill {
+        let skill_path = antigravity_skill_path(ws, args.name);
+        if let Some(parent) = skill_path.parent() {
+            std::fs::create_dir_all(parent).map_err(io)?;
+        }
+        std::fs::write(&skill_path, &skill_md).map_err(io)?;
+        skill::sync_native_skill(ws, args.name, &skill_md)?;
     }
 
     let config_path = antigravity_settings_path(ws, args.name);
@@ -39,9 +82,45 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
     Ok(Created { prompt_path, config_path, warnings: Vec::new() })
 }
 
-fn copy_env(ws: &Path, rel: &str) -> Result<Map<String, Value>, String> {
-    let path = ws.join(rel);
+fn copy_source(ws: &Path, rel: &str) -> Result<CopiedSource, String> {
+    let (path, agent_name) = resolve_source_path(ws, rel)?;
     let src =
         read_json(&path).ok_or_else(|| format!("copyEnvFrom introuvable: {}", path.display()))?;
-    Ok(src.get("env").and_then(Value::as_object).cloned().unwrap_or_default())
+    let skill = agent_name.and_then(|name| {
+        let p = antigravity_skill_path(ws, name);
+        std::fs::read_to_string(p).ok().filter(|s| !s.trim().is_empty())
+    });
+    Ok(CopiedSource {
+        env: src.get("env").and_then(Value::as_object).cloned().unwrap_or_default(),
+        model: str_field(&src, "model"),
+        effort: str_field(&src, "effort"),
+        mode: str_field(&src, "mode"),
+        account: str_field(&src, "account"),
+        agy_settings: src.get("agySettings").cloned().filter(|v| !v.is_null()),
+        skill,
+    })
+}
+
+fn str_field(doc: &Value, key: &str) -> Option<String> {
+    doc.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(String::from)
+}
+
+fn resolve_source_path<'a>(ws: &Path, rel: &'a str) -> Result<(PathBuf, Option<&'a str>), String> {
+    let p = Path::new(rel);
+    if p.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(format!("copyEnvFrom sort du workspace: {rel}"));
+    }
+    let looks_like_agent_name =
+        !rel.contains('/') && !rel.contains('\\') && !rel.ends_with(".json");
+    if looks_like_agent_name {
+        let agy = antigravity_settings_path(ws, rel);
+        if agy.is_file() {
+            return Ok((agy, Some(rel)));
+        }
+        let claude = claude_settings_path(ws, rel);
+        if claude.is_file() {
+            return Ok((claude, None));
+        }
+    }
+    Ok((if p.is_absolute() { p.to_path_buf() } else { ws.join(p) }, None))
 }

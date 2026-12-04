@@ -23,6 +23,8 @@ pub fn run(options: &Options, ws: &Path) -> Result<(), String> {
     mcp_config(&mut checks, ws);
     agent_inventory(&mut checks, ws);
     binaires(&mut checks);
+    claude_auth(&mut checks);
+    hermes_auth(&mut checks);
     registry(&mut checks);
     instances(&mut checks);
     advertised_agents(&mut checks);
@@ -162,6 +164,54 @@ fn binaires(checks: &mut Checks) {
                 format!("introuvable ({} — ni PATH, ni variable dédiée)", path.display()),
             );
         }
+    }
+}
+
+fn claude_auth(checks: &mut Checks) {
+    let status = crate::agents::claude_auth::account_status();
+    if status.logged_in {
+        let mut parts = Vec::new();
+        if let Some(method) = &status.auth_method {
+            parts.push(method.as_str());
+        }
+        if let Some(sub) = &status.subscription_type {
+            parts.push(sub.as_str());
+        }
+        if let Some(email) = &status.email {
+            parts.push(email.as_str());
+        }
+        let detail = if parts.is_empty() { "session active".into() } else { parts.join(" · ") };
+        checks.ok("auth claude", format!("compte Claude connecté ({detail})"));
+    } else if let Some(var) = &status.env_token_var {
+        checks.ok("auth claude", format!("jeton d'environnement ({var})"));
+    } else {
+        checks.warn(
+            "auth claude",
+            "non authentifié — lance `swarm-control auth login` ou définis ANTHROPIC_AUTH_TOKEN",
+        );
+    }
+}
+
+fn hermes_auth(checks: &mut Checks) {
+    let status = crate::agents::hermes_auth::inspect(None);
+    if !status.providers.is_empty() {
+        let names: Vec<&str> = status.providers.iter().map(|p| p.name.as_str()).collect();
+        checks.ok(
+            "auth hermes",
+            format!("{} provider(s) ({})", status.providers.len(), names.join(", ")),
+        );
+    } else if !status.env_vars.is_empty() {
+        checks.ok("auth hermes", format!("variables .env ({})", status.env_vars.join(", ")));
+    } else if !status.profiles.is_empty() {
+        checks.warn(
+            "auth hermes",
+            "non authentifié — lance `swarm-control hermes login` ou `swarm-control auth login --runner hermes`",
+        );
+    } else {
+        checks.ok(
+            "auth hermes",
+            "aucun profil Hermes (lance `swarm-control hermes login` pour l'activer)",
+        );
     }
 }
 

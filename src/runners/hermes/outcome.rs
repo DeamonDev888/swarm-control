@@ -15,24 +15,29 @@ pub fn from_output(
     resume: Option<&str>,
 ) -> RunResult {
     let raw = join_raw(out);
+    let model = resolved_model(req);
     // L'identifiant de session sort sur stderr (ou, selon la version, stdout).
     let session_id = find_session_id(&out.stderr)
         .or_else(|| find_session_id(&out.stdout))
         .or_else(|| resume.map(String::from));
     if let Some(error) = end_error(out, timeout) {
-        return RunResult { error: Some(error), raw, session_id, ..Default::default() };
+        return RunResult { error: Some(error), raw, session_id, model, ..Default::default() };
     }
     let text = strip_session_line(&out.stdout).trim().to_string();
     if out.code == Some(0) {
-        return RunResult { result: text, session_id, raw, ..Default::default() };
+        return RunResult { result: text, session_id, raw, model, ..Default::default() };
     }
-    RunResult {
-        error: Some(failure(req, out, &text)),
-        result: text,
-        raw,
-        session_id,
-        ..Default::default()
+    RunResult { error: Some(failure(req, out, &text)), result: text, raw, session_id, model }
+}
+
+fn resolved_model(req: &RunRequest) -> Option<String> {
+    if let Some(m) = req.model.clone().filter(|s| !s.trim().is_empty()) {
+        return Some(m);
     }
+    let agent = req.agent.as_deref()?;
+    let config_path = crate::agents::hermes_profile_dir(agent).join("config.yaml");
+    let yaml = std::fs::read_to_string(config_path).ok()?;
+    crate::agents::hermes_yaml_model(&yaml)
 }
 
 /// Code non nul = échec, même avec du texte sur stdout : Hermes y met alors le
@@ -89,6 +94,11 @@ mod tests {
         assert_eq!(res.session_id.as_deref(), Some("20260628_114351_3fa469"));
         assert!(res.raw.contains("réponse utile"));
         assert!(res.raw.contains("--- STDERR ---"));
+
+        let mut with_model = req(None);
+        with_model.model = Some("claude-opus-4-7".into());
+        let res_m = from_output(&with_model, &o, Duration::from_secs(30), None);
+        assert_eq!(res_m.model.as_deref(), Some("claude-opus-4-7"));
     }
 
     #[test]

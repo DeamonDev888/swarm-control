@@ -1,5 +1,6 @@
 //! Tests unitaires des agents Antigravity (CRUD, secrets, lookup, inventaire).
 
+use crate::agents::paths::antigravity_native_skill_path;
 use crate::agents::{self, CreateArgs, Runner, Updates};
 use serde_json::{Map, json};
 use std::path::PathBuf;
@@ -37,7 +38,9 @@ fn create_read_update_delete_roundtrip() {
             runner: Runner::Antigravity,
             model: Some("gemini-4-neon-medium"),
             copy_env_from: None,
+            auth_mode: None,
             clone_from: None,
+            provider: None,
         },
     )
     .unwrap();
@@ -98,6 +101,121 @@ fn create_read_update_delete_roundtrip() {
 }
 
 #[test]
+fn skill_md_syncs_native_skill_with_frontmatter_and_cleans_on_delete() {
+    let ws = TempWs::new("skill");
+    agents::create(
+        &ws.0,
+        &CreateArgs {
+            name: "my_bot",
+            prompt: "Tu es MyBot.",
+            runner: Runner::Antigravity,
+            model: Some("gemini-4-carbon-low"),
+            copy_env_from: None,
+            auth_mode: None,
+            clone_from: None,
+            provider: None,
+        },
+    )
+    .unwrap();
+
+    // Pas de skill.md par défaut dans get_configs.
+    let before = agents::get_configs(&ws.0, "my_bot", Some(Runner::Antigravity)).unwrap();
+    assert!(before.iter().all(|(k, _)| k != "skill.md"));
+
+    // Écriture de skill.md sans frontmatter -> préfixe YAML généré automatiquement.
+    agents::update(
+        &ws.0,
+        "my_bot",
+        Some(Runner::Antigravity),
+        &Updates {
+            file: Some(("skill.md".into(), "Toujours signer [OK].".into())),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let native = antigravity_native_skill_path(&ws.0, "my_bot");
+    assert!(native.is_file());
+    let native_text = std::fs::read_to_string(&native).unwrap();
+    assert!(native_text.starts_with("---\nname: my-bot\n"));
+    assert!(native_text.contains("Toujours signer [OK]."));
+
+    let after = agents::get_configs(&ws.0, "my_bot", Some(Runner::Antigravity)).unwrap();
+    assert_eq!(
+        after.iter().find(|(k, _)| k == "skill.md").map(|(_, c)| c.as_str()),
+        Some("Toujours signer [OK].")
+    );
+
+    // Suppression supprime aussi skill.md + SKILL.md natif.
+    let del = super::delete::delete(&ws.0, "my_bot");
+    assert_eq!(del.files.len(), 3);
+    assert!(del.errors.is_empty());
+    assert!(!native.exists());
+    assert!(!agents::profile_dir(&ws.0, "my_bot").exists());
+}
+
+#[test]
+fn copy_env_from_supports_agent_name_and_rejects_parent_dir() {
+    let ws = TempWs::new("copyagent");
+    agents::create(
+        &ws.0,
+        &CreateArgs {
+            name: "src_agy",
+            prompt: "Source",
+            runner: Runner::Antigravity,
+            model: Some("gemini-4-carbon-low"),
+            copy_env_from: None,
+            auth_mode: None,
+            clone_from: None,
+            provider: None,
+        },
+    )
+    .unwrap();
+    agents::update(
+        &ws.0,
+        "src_agy",
+        Some(Runner::Antigravity),
+        &Updates {
+            file: Some(("skill.md".into(), "---\nname: custom\ndescription: d\n---\nBody".into())),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let created = agents::create(
+        &ws.0,
+        &CreateArgs {
+            name: "dst_agy",
+            prompt: "Dest",
+            runner: Runner::Antigravity,
+            model: None,
+            copy_env_from: Some("src_agy"),
+            auth_mode: None,
+            clone_from: None,
+            provider: None,
+        },
+    )
+    .unwrap();
+    let raw = std::fs::read_to_string(&created.config_path).unwrap();
+    assert!(raw.contains("\"model\": \"gemini-4-carbon-low\""));
+    assert!(agents::antigravity_skill_path(&ws.0, "dst_agy").is_file());
+    assert!(antigravity_native_skill_path(&ws.0, "dst_agy").is_file());
+
+    let traversal = agents::create(
+        &ws.0,
+        &CreateArgs {
+            name: "bad_agy",
+            prompt: "Bad",
+            runner: Runner::Antigravity,
+            model: None,
+            copy_env_from: Some("../outside.json"),
+            auth_mode: None,
+            clone_from: None,
+            provider: None,
+        },
+    );
+    assert!(traversal.is_err());
+}
+
+#[test]
 fn copy_env_from_copies_env_and_rejects_missing_source() {
     let ws = TempWs::new("copyenv");
     std::fs::write(
@@ -113,7 +231,9 @@ fn copy_env_from_copies_env_and_rejects_missing_source() {
             runner: Runner::Antigravity,
             model: None,
             copy_env_from: Some("src_settings.json"),
+            auth_mode: None,
             clone_from: None,
+            provider: None,
         },
     )
     .unwrap();
@@ -130,7 +250,9 @@ fn copy_env_from_copies_env_and_rejects_missing_source() {
             runner: Runner::Antigravity,
             model: None,
             copy_env_from: Some("absent.json"),
+            auth_mode: None,
             clone_from: None,
+            provider: None,
         },
     );
     assert!(err.is_err());
@@ -149,7 +271,9 @@ fn resolve_detects_ambiguity_between_claude_and_antigravity() {
             runner: Runner::Antigravity,
             model: None,
             copy_env_from: None,
+            auth_mode: None,
             clone_from: None,
+            provider: None,
         },
     )
     .unwrap();

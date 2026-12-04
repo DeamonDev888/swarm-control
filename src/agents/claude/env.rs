@@ -1,16 +1,20 @@
 //! Variables d'environnement d'un nouvel agent Claude.
 
-use super::token::anthropic_token;
+use super::token::{anthropic_api_key, anthropic_token, claude_oauth_token};
 use crate::config;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
-/// Variables par défaut d'un agent : modèle, jeton, URL de l'API, délai.
+/// Variables par défaut d'un agent : modèle, jeton/clé, URL de l'API, délai.
 pub fn default_env(model: &str, agent: &str) -> Map<String, Value> {
     let mut env = Map::new();
     env.insert("ANTHROPIC_MODEL".into(), json!(model));
     if let Some(token) = anthropic_token() {
         env.insert("ANTHROPIC_AUTH_TOKEN".into(), json!(token));
+    } else if let Some(api_key) = anthropic_api_key() {
+        env.insert("ANTHROPIC_API_KEY".into(), json!(api_key));
+    } else if let Some(oauth) = claude_oauth_token() {
+        env.insert("CLAUDE_CODE_OAUTH_TOKEN".into(), json!(oauth));
     }
     let base_url =
         config::var("ANTHROPIC_BASE_URL").unwrap_or_else(|| "https://api.anthropic.com".into());
@@ -21,9 +25,22 @@ pub fn default_env(model: &str, agent: &str) -> Map<String, Value> {
     env
 }
 
+/// Variables d'un agent authentifié par compte Claude (`claude auth login`), sans jeton API.
+pub fn account_env(model: &str, agent: &str) -> Map<String, Value> {
+    let mut env = Map::new();
+    env.insert("ANTHROPIC_MODEL".into(), json!(model));
+    if let Some(base_url) = config::var("ANTHROPIC_BASE_URL").filter(|s| !s.trim().is_empty()) {
+        env.insert("ANTHROPIC_BASE_URL".into(), json!(base_url));
+    }
+    let timeout = config::var("AGENT_TIMEOUT_MS").unwrap_or_else(|| "3000000".into());
+    env.insert("AGENT_TIMEOUT_MS".into(), json!(timeout));
+    env.insert("agent".into(), json!(agent));
+    env
+}
+
 /// Le jeu de variables contient-il un moyen de s'authentifier ?
 pub fn has_credentials(env: &Map<String, Value>) -> bool {
-    ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"]
+    ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]
         .iter()
         .any(|k| env.get(*k).and_then(Value::as_str).is_some_and(|s| !s.is_empty()))
 }
@@ -32,6 +49,7 @@ pub fn has_credentials(env: &Map<String, Value>) -> bool {
 pub struct Copied {
     pub env: Map<String, Value>,
     pub servers: Option<Vec<String>>,
+    pub auth_mode: Option<String>,
 }
 
 pub fn copy_from(ws: &Path, rel: &str) -> Result<Copied, String> {
@@ -46,6 +64,7 @@ pub fn copy_from(ws: &Path, rel: &str) -> Result<Copied, String> {
             .get("enabledMcpjsonServers")
             .and_then(Value::as_array)
             .map(|l| l.iter().filter_map(|v| v.as_str().map(String::from)).collect()),
+        auth_mode: parsed.get("authMode").and_then(Value::as_str).map(String::from),
     })
 }
 

@@ -11,6 +11,8 @@
 //! `MEMSTORE:<texte>` / `MEMSEARCH:<requête>` (appels MCP sur le serveur `memory`).
 
 mod args;
+mod auth;
+mod hermes;
 mod mcp;
 mod profile;
 mod reply;
@@ -19,7 +21,7 @@ use std::io::Read;
 
 fn main() {
     let args = args::Args::from_env();
-    if profile::handle(&args) {
+    if profile::handle(&args) || hermes::handle(&args) || auth::handle(&args) {
         return;
     }
     let prompt = if args.is_antigravity() {
