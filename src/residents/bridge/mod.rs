@@ -168,7 +168,9 @@ mod tests {
 
     /// Lit toute la réponse d'un client (le pont ferme la connexion après avoir répondu).
     fn lire(client: &mut TcpStream) -> String {
-        client.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        // Sur macOS/BSD, `setsockopt(SO_RCVTIMEO)` renvoie `EINVAL` si le pair a déjà
+        // fermé la connexion (ex. rejet immédiat 503) alors que les octets restent lisibles.
+        let _ = client.set_read_timeout(Some(Duration::from_secs(10)));
         let mut reponse = String::new();
         client.read_to_string(&mut reponse).unwrap();
         reponse
