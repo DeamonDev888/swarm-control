@@ -1,5 +1,5 @@
 # cargo-deny : advisories RustSec, licences, sources.
-# Lancé par la CI (`cargo deny check`) et par scripts/verify.sh s'il est installé.
+# Lancé par la CI (`cargo deny check`) et par `cargo xtask verify` s'il est installé.
 
 [advisories]
 version = 2

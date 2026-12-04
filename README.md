@@ -34,28 +34,19 @@ Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`) et **
 
 ## 1. Installer
 
-### Le plus simple : l'exécutable tout prêt
-
-**Windows** — dans PowerShell :
-
-```powershell
-irm https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/install.ps1 | iex
-```
-
-**Linux / macOS** — dans un terminal :
+### Avec Rust (`cargo` / `cargo-binstall`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/install.sh | sh
+# Compilation depuis crates.io
+cargo install swarm-control
+
+# Ou binaire précompilé (sans compiler) via cargo-binstall
+cargo binstall swarm-control
 ```
 
-Le script télécharge la dernière version, la place dans votre dossier utilisateur
-(`%LOCALAPPDATA%\Programs\swarm-control` ou `~/.local/bin`) et l'ajoute au `PATH`.
-**Aucun droit administrateur**, aucune dépendance. Relancez la même commande pour mettre à jour.
+### Téléchargement direct (sans Rust)
 
-<details>
-<summary><b>Je préfère télécharger le fichier à la main</b></summary>
-
-Prenez le fichier de votre système sur la [page des releases](https://github.com/DeamonDev888/swarm-control/releases/latest) :
+Prenez l'exécutable prêt à l'emploi de votre système sur la [page des releases](https://github.com/DeamonDev888/swarm-control/releases/latest) :
 
 | Système | Fichier |
 |---|---|
@@ -73,15 +64,6 @@ chmod +x swarm-control
 ```
 
 Chaque version publie aussi des archives `.zip` / `.tar.gz` avec leur somme SHA-256.
-</details>
-
-<details>
-<summary><b>Avec Rust (cargo)</b></summary>
-
-```bash
-cargo install swarm-control
-```
-</details>
 
 ### Vérifier que tout est prêt
 
@@ -368,22 +350,20 @@ Alias de modèles : `<workspace>/model-aliases.json` → `{"rapide": "claude-hai
 <details>
 <summary><b>« swarm-control » n'est pas reconnu / command not found</b></summary>
 
-Ouvrez un **nouveau** terminal (le `PATH` n'est relu qu'au démarrage). Sous Linux/macOS, vérifiez que
-`~/.local/bin` est dans votre `PATH` (le script d'installation vous l'indique sinon).
+Ouvrez un **nouveau** terminal (le `PATH` n'est relu qu'au démarrage) et vérifiez que le dossier contenant `swarm-control` (ex. `~/.cargo/bin` ou `~/.local/bin`) est bien dans votre `PATH`.
 </details>
 
 <details>
 <summary><b>Windows affiche « Windows a protégé votre ordinateur » (SmartScreen) ou Defender bloque le binaire</b></summary>
 
 `swarm-control.exe` embarque ses ressources `VERSIONINFO`, son icône et son manifeste Windows, mais les builds communautaires non signés par certificat Authenticode peuvent déclencher SmartScreen ou une heuristique Defender (`!ml`).
-Cliquez sur **Informations complémentaires → Exécuter quand même** (ou utilisez `install.ps1`), et si Defender met le fichier en quarantaine : **Sécurité Windows → Protection contre les virus → Historique de protection → Autoriser**.
+Cliquez sur **Informations complémentaires → Exécuter quand même** (ou installez via `cargo install swarm-control`), et si Defender met le fichier en quarantaine : **Sécurité Windows → Protection contre les virus → Historique de protection → Autoriser**.
 </details>
 
 <details>
 <summary><b>macOS refuse d'ouvrir le fichier</b></summary>
 
-Si vous l'avez téléchargé avec un navigateur : `xattr -d com.apple.quarantine ./swarm-control`.
-Le script `install.sh` n'a pas ce problème.
+Si vous l'avez téléchargé avec un navigateur : `xattr -d com.apple.quarantine ./swarm-control` (ou installez via `cargo install swarm-control` / `cargo binstall swarm-control`).
 </details>
 
 <details>
@@ -468,7 +448,7 @@ une bibliothèque Rust MCP légère et synchrone (Streamable HTTP, spec `2026-07
 ## Contribuer
 
 ```bash
-bash scripts/verify.sh      # fmt · clippy · tests · doc · paquet · cargo-deny
+cargo xtask verify          # encodage · fmt · clippy · tests · doc · paquet · cargo-deny
 cargo test                  # tests unitaires et de bout en bout
 ```
 

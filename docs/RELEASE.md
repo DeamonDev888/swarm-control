@@ -3,7 +3,7 @@
 Pipeline : **lint → compile → test → publication crates.io → release GitHub → binaires.**
 
 ```
- scripts/release.sh X.Y.Z          (local)   bump + CHANGELOG daté + verify + commit + tag
+ cargo xtask release X.Y.Z         (local)   bump + CHANGELOG daté + verify + commit + tag
         │  git push origin main && git push origin vX.Y.Z
         ▼
  .github/workflows/release.yml     (tag v*)
@@ -22,10 +22,10 @@ irréversible (on ne peut que `yank`), une release GitHub se corrige.
 
 | Besoin | Commande |
 |---|---|
-| Vérifier comme la CI | `bash scripts/verify.sh` (`ALLOW_DIRTY=1` si l'arbre n'est pas commité) |
-| Cohérence des versions | `bash scripts/release-check.sh [X.Y.Z]` |
-| Simuler la publication | `DRY_RUN=1 bash scripts/publish.sh X.Y.Z` |
-| Préparer une release | `bash scripts/release.sh X.Y.Z` (arbre propre, branche `main`) |
+| Vérifier comme la CI | `cargo xtask verify` (`--allow-dirty` ou `ALLOW_DIRTY=1` si l'arbre n'est pas commité) |
+| Cohérence des versions | `cargo xtask release-check [X.Y.Z]` |
+| Simuler la publication | `cargo xtask publish X.Y.Z --dry-run` |
+| Préparer une release | `cargo xtask release X.Y.Z` (arbre propre, branche `main`) |
 
 CI (`ci.yml`, sur chaque push et PR) : `lint`, `test` (Linux, macOS, Windows), `msrv` (1.85),
 `package`, `deny`, `release-scripts`, `attribution` (aucun trailer `Co-Authored-By: Claude`).
@@ -71,7 +71,7 @@ automatique, faux positif), puis mise en quarantaine sur chaque machine qui la l
 3. **Après chaque release Windows (deux minutes)** : soumettre l'empreinte SHA-256 de
    `swarm-control-windows-x86_64.exe` sur <https://www.microsoft.com/en-us/wdsi/filesubmission>
    en *Software developer* → « Incorrectly detected as malware/malicious ». Le verdict cloud est
-   corrigé pour toutes les machines, sans rien installer. `scripts/release.sh` le rappelle.
+   corrigé pour toutes les machines, sans rien installer. `cargo xtask release` le rappelle.
 
 Si une version est malgré tout classée : *Sécurité Windows → Protection contre les virus →
 Historique de protection → Autoriser* sur le poste de développement, soumission (ci-dessus), et
@@ -83,7 +83,7 @@ ne republier une version que si le verdict ne vient pas — chaque build est une
 ```bash
 # 1. Remplir « ## [Unreleased] » dans CHANGELOG.md, committer.
 # 2. Préparer (bump, CHANGELOG daté, verify, commit « release: v0.2.0 », tag annoté) :
-bash scripts/release.sh 0.2.0
+cargo xtask release 0.2.0
 # 3. Relire (git show), puis pousser — le tag déclenche release.yml :
 git push origin main
 git push origin v0.2.0

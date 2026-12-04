@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "swarm-control"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "litemcp",
  "ratatui",
@@ -782,6 +782,13 @@ checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
 dependencies = [
  "toml",
  "version_check",
+]
+
+[[package]]
+name = "xtask"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
