@@ -280,8 +280,15 @@ fn chaque_commande_rend_zero_succes_un_echec_deux_usage() {
             &["reload"],
         ),
         ("doctor", Some(&["doctor"]), None, &["doctor", "x"]),
+        ("auth", Some(&["auth", "status", "--json"]), Some(&["auth", "inconnue"]), &["auth"]),
+        (
+            "hermes",
+            Some(&["hermes", "status", "--json"]),
+            Some(&["hermes", "inconnue"]),
+            &["hermes"],
+        ),
     ];
-    assert_eq!(cas.len(), 15, "une ligne par commande (dont `serve`)");
+    assert_eq!(cas.len(), 17, "une ligne par commande (dont `serve`)");
     for (commande, succes, echec, usage) in cas {
         if let Some(args) = succes {
             let (code, _, err) = harness_cli(&h, args);

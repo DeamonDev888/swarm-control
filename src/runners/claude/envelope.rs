@@ -39,12 +39,20 @@ fn from_envelope(
         return RunResult { result: text, session_id, raw, model, error: None };
     }
     let subtype = v.get("subtype").and_then(Value::as_str).unwrap_or("error");
-    let code = match v.get("api_error_status").and_then(Value::as_u64) {
+    let status = v.get("api_error_status").and_then(Value::as_u64);
+    let code = match status {
         Some(status) => format!("CLAUDE_ERROR[{subtype}, HTTP {status}]"),
         None => format!("CLAUDE_ERROR[{subtype}]"),
     };
     let detail = if text.is_empty() { tail(&out.stderr, 800) } else { tail(&text, 800) };
-    RunResult { error: Some(format!("{code}: {detail}")), result: text, raw, session_id, model }
+    let hint = auth_hint(status, &detail, &out.stderr);
+    RunResult {
+        error: Some(format!("{code}: {detail}{hint}")),
+        result: text,
+        raw,
+        session_id,
+        model,
+    }
 }
 
 /// Pas d'enveloppe : stdout brut si le code est 0, sinon l'erreur du CLI.
@@ -58,8 +66,29 @@ fn from_plain_output(out: &ProcOutput, raw: String, model: Option<String>) -> Ru
         };
     }
     let code = out.code.map_or("?".to_string(), |c| c.to_string());
-    let hint = tail(out.stderr.trim(), 800);
-    RunResult { error: Some(format!("EXIT_CODE_{code}: {hint}")), raw, model, ..Default::default() }
+    let detail = tail(out.stderr.trim(), 800);
+    let hint = auth_hint(None, &detail, &out.stderr);
+    RunResult {
+        error: Some(format!("EXIT_CODE_{code}: {detail}{hint}")),
+        raw,
+        model,
+        ..Default::default()
+    }
+}
+
+fn auth_hint(status: Option<u64>, detail: &str, stderr: &str) -> &'static str {
+    if status == Some(401) || mentions_auth_issue(detail) || mentions_auth_issue(stderr) {
+        " — reconnecte ton compte Claude avec `swarm-control auth login`."
+    } else {
+        ""
+    }
+}
+
+fn mentions_auth_issue(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    ["not logged in", "please run /login", "oauth token has expired", "invalid api key"]
+        .iter()
+        .any(|needle| lower.contains(needle))
 }
 
 /// Dernier objet JSON de la sortie (tolère du bruit avant/après).
@@ -128,5 +157,27 @@ mod tests {
     fn tolerates_noise_around_the_json() {
         let v = last_object("warning {not json\n{\"session_id\":\"s\"}\ntrailer").unwrap();
         assert_eq!(v["session_id"], "s");
+    }
+
+    #[test]
+    fn auth_error_adds_login_hint_without_changing_prefix() {
+        let env_401 = parse(
+            &out(
+                r#"{"is_error":true,"subtype":"error","api_error_status":401,"result":"unauthorized"}"#,
+                "",
+                1,
+            ),
+            Duration::from_secs(1),
+            None,
+        );
+        let msg = env_401.error.unwrap();
+        assert!(msg.starts_with("CLAUDE_ERROR[error, HTTP 401]: "), "{msg}");
+        assert!(msg.contains("swarm-control auth login"), "{msg}");
+
+        let plain_login =
+            parse(&out("", "Not logged in · Please run /login", 1), Duration::from_secs(1), None);
+        let msg = plain_login.error.unwrap();
+        assert!(msg.starts_with("EXIT_CODE_1: "), "{msg}");
+        assert!(msg.contains("swarm-control auth login"), "{msg}");
     }
 }

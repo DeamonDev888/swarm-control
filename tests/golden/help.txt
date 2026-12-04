@@ -31,6 +31,9 @@ Commandes d'instance :
   build <agent>        recompile le binaire dédié de l'agent (compilation cargo en
                        mode release ; journal dans <workspace>/logs/build-<agent>.log)
   doctor               diagnostics non destructifs du workspace
+  auth <action>        authentification Claude ou Hermes (--runner hermes) : login | status | logout
+  hermes <cmd>         pilote Hermes nativement (status, login, logout, auth, model, fallback,
+                       profile, skills, mcp, sessions, config, gateway, portal, doctor…)
 
 --port N              port d'écoute (défaut: premier libre de 23080..=23099)
 --host H              adresse d'écoute (défaut 127.0.0.1)
@@ -45,6 +48,7 @@ Commandes d'instance :
 --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)
 --runner R            claude | hermes | antigravity (si l'agent existe sous plusieurs)
 --model M             modèle imposé au tour (`ask`, `run`)
+--provider PROVIDER   provider Hermes (auth login, hermes login, ask, run)
 --timeout-ms MS       attente maximale d'un tour (défaut 3600000)
 --every DURÉE        tâche planifiée de l'agent (mode agent) : un tour "<prompt>" (positionnel
                       de serve) toutes les DURÉE (30s, 5m, 1h30), dans la même file que les
@@ -52,6 +56,10 @@ Commandes d'instance :
 --window HH:MM-HH:MM  fenêtre horaire locale de la tâche planifiée (ex. 09:00-18:00)
 --offline             build : `cargo build --offline` (registre local déjà complet)
 --path DIR            build : dépendance swarm-control locale (développement / CI ; idem SWARM_AGENT_PATH)
+--claudeai            auth login : abonnement Claude (défaut)
+--console             auth login : facturation API Console
+--sso                 auth login : flux SSO
+--email EMAIL         auth login : pré-remplit l'adresse e-mail
 --json                sortie JSON brute au lieu du résumé lisible
 --debug               une ligne par requête MCP, commande lancée (secrets masqués),
                       session reprise ou oubliée, retente, bail pris ou repris —

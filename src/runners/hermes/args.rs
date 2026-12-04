@@ -12,6 +12,9 @@ pub fn build(req: &RunRequest, resume: Option<&str>) -> Vec<String> {
     args.extend(CHAT.map(String::from));
     push_pair(&mut args, "--model", req.model.as_deref());
     push_pair(&mut args, "--provider", req.provider.as_deref());
+    if req.cwd.is_some() && resume.is_some() {
+        args.push("--no-restore-cwd".into());
+    }
     push_pair(&mut args, "--resume", resume);
     args
 }
@@ -55,5 +58,14 @@ mod tests {
     #[test]
     fn anonymous_run_has_no_profile() {
         assert_eq!(build(&request(None), None)[0], "chat");
+    }
+
+    #[test]
+    fn explicit_cwd_on_resume_passes_no_restore_cwd() {
+        let mut req = request(Some("hera"));
+        req.cwd = Some("/tmp/other".into());
+        let args = build(&req, Some("sess-1"));
+        assert!(args.iter().any(|a| a == "--no-restore-cwd"), "{args:?}");
+        assert!(!build(&req, None).iter().any(|a| a == "--no-restore-cwd"));
     }
 }

@@ -22,12 +22,46 @@ pub fn apply(ws: &Path, name: &str, up: &Updates, changes: &mut Vec<String>) -> 
     if let Some(extra) = &up.env {
         merge_env(env, extra, changes);
     }
+    if let Some(auth_mode) = &up.auth_mode {
+        apply_auth_mode(&mut settings, auth_mode, changes)?;
+    }
     if let Some(servers) = &up.mcp_servers {
         settings["enabledMcpjsonServers"] = json!(servers);
         write_agent_mcp(ws, name, servers)?;
         note_servers(ws, servers, changes);
     }
     write_json_atomic(&path, &settings).map_err(io)
+}
+
+fn apply_auth_mode(
+    settings: &mut Value,
+    raw: &str,
+    changes: &mut Vec<String>,
+) -> Result<(), String> {
+    match raw.trim() {
+        "account" => {
+            settings["authMode"] = json!("account");
+            if let Some(env) = settings.get_mut("env").and_then(Value::as_object_mut) {
+                env.remove("ANTHROPIC_AUTH_TOKEN");
+                env.remove("ANTHROPIC_API_KEY");
+            }
+            changes.push("Auth : compte Claude (account)".into());
+            Ok(())
+        }
+        "token" => {
+            settings["authMode"] = json!("token");
+            changes.push("Auth : jeton (token)".into());
+            Ok(())
+        }
+        "auto" => {
+            if let Some(obj) = settings.as_object_mut() {
+                obj.remove("authMode");
+            }
+            changes.push("Auth : automatique (auto)".into());
+            Ok(())
+        }
+        other => Err(format!("authMode invalide '{other}' (attendu : auto, account ou token).")),
+    }
 }
 
 /// L'objet `env` des settings (créé s'il manque ou s'il n'est pas un objet).
@@ -100,7 +134,7 @@ mod tests {
     }
 
     fn rien() -> Updates {
-        Updates { model: None, mcp_servers: None, env: None, prompt: None, class: None, file: None }
+        Updates::default()
     }
 
     #[test]
@@ -180,6 +214,45 @@ mod tests {
             "{changes:?}"
         );
         assert!(changes.contains(&"Serveurs MCP → [memoire, fantome]".to_string()), "{changes:?}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn auth_mode_bascule_account_token_et_auto_et_nettoie_les_jetons() {
+        let ws = ws("auth-mode");
+        let path = poser(
+            &ws,
+            "alice",
+            &json!({"env": {"ANTHROPIC_AUTH_TOKEN": "tok", "ANTHROPIC_API_KEY": "key", "KEEP": "1"}}),
+        );
+        let mut changes = Vec::new();
+        let up = Updates { auth_mode: Some("account".into()), ..rien() };
+        apply(&ws, "alice", &up, &mut changes).unwrap();
+        let saved = lire(&path);
+        assert_eq!(saved["authMode"], "account");
+        assert!(saved["env"].get("ANTHROPIC_AUTH_TOKEN").is_none());
+        assert!(saved["env"].get("ANTHROPIC_API_KEY").is_none());
+        assert_eq!(saved["env"]["KEEP"], "1");
+        assert!(changes.contains(&"Auth : compte Claude (account)".to_string()));
+
+        changes.clear();
+        apply(&ws, "alice", &Updates { auth_mode: Some("token".into()), ..rien() }, &mut changes)
+            .unwrap();
+        assert_eq!(lire(&path)["authMode"], "token");
+
+        changes.clear();
+        apply(&ws, "alice", &Updates { auth_mode: Some("auto".into()), ..rien() }, &mut changes)
+            .unwrap();
+        assert!(lire(&path).get("authMode").is_none());
+
+        let err = apply(
+            &ws,
+            "alice",
+            &Updates { auth_mode: Some("nope".into()), ..rien() },
+            &mut changes,
+        )
+        .unwrap_err();
+        assert!(err.contains("authMode invalide"), "{err}");
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

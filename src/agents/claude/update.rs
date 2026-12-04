@@ -16,7 +16,8 @@ pub fn apply(ws: &Path, name: &str, up: &Updates, changes: &mut Vec<String>) -> 
         std::fs::write(&path, prompt).map_err(io)?;
         changes.push("Prompt mis à jour".into());
     }
-    if up.model.is_some() || up.env.is_some() || up.mcp_servers.is_some() {
+    if up.model.is_some() || up.env.is_some() || up.mcp_servers.is_some() || up.auth_mode.is_some()
+    {
         settings_edit::apply(ws, name, up, changes)?;
     }
     Ok(())

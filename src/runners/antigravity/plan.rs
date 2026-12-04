@@ -1,14 +1,20 @@
 //! Plan de lancement d'un run Antigravity : arguments, environnement, délai.
 
-use super::args;
-use crate::agents::{antigravity_prompt_path, antigravity_settings_path};
+use super::args::{self, ExtraArgs};
+use crate::agents::{
+    antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path, profile_dir,
+    sync_antigravity_native_skill,
+};
 use crate::config;
 use crate::runners::claude::aliases;
 use crate::runners::{RunRequest, RunResult};
 use crate::store::read_json;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+const VALID_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
+const VALID_MODES: &[&str] = &["accept-edits", "auto", "plan"];
 
 pub struct Plan {
     pub args: Vec<String>,
@@ -19,14 +25,39 @@ pub struct Plan {
 }
 
 pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> {
-    let (settings, persona) = match &req.agent {
-        Some(name) => (load_settings(&req.workspace, name)?, load_persona(&req.workspace, name)),
-        None => (None, None),
+    let (settings, persona, skill) = match &req.agent {
+        Some(name) => (
+            load_settings(&req.workspace, name)?,
+            load_persona(&req.workspace, name),
+            load_skill(&req.workspace, name),
+        ),
+        None => (None, None, None),
     };
-    let env = extract_env(settings.as_ref());
+    let mut env = extract_env(settings.as_ref());
     let model = pick_model(req, settings.as_ref(), &env);
     let timeout = pick_timeout(&env).unwrap_or_else(config::default_timeout);
-    let args = args::build(req, persona.as_deref(), model.as_deref(), resume);
+    let effort = pick_option(settings.as_ref(), &env, "effort", "AGY_EFFORT", VALID_EFFORTS);
+    let mode = pick_option(settings.as_ref(), &env, "mode", "AGY_MODE", VALID_MODES);
+    let account = pick_str(settings.as_ref(), &env, "account", "AGY_ACCOUNT");
+    if let Some(acc) = &account {
+        env.entry("AGY_ACCOUNT".to_string()).or_insert_with(|| json!(acc));
+    }
+    let agy_settings = pick_agy_settings(settings.as_ref());
+
+    let mut add_dirs = Vec::new();
+    if let (Some(name), Some(skill_text)) = (&req.agent, &skill) {
+        let _ = sync_antigravity_native_skill(&req.workspace, name, skill_text);
+        add_dirs.push(profile_dir(&req.workspace, name));
+    }
+
+    let extra = ExtraArgs {
+        skill: skill.as_deref(),
+        effort: effort.as_deref(),
+        mode: mode.as_deref(),
+        agy_settings: agy_settings.as_deref(),
+        add_dirs: &add_dirs,
+    };
+    let args = args::build(req, persona.as_deref(), model.as_deref(), resume, &extra);
     Ok(Plan { args, env, timeout, model, cwd: req.working_dir() })
 }
 
@@ -48,8 +79,47 @@ fn load_persona(ws: &Path, name: &str) -> Option<String> {
     std::fs::read_to_string(antigravity_prompt_path(ws, name)).ok().filter(|p| !p.trim().is_empty())
 }
 
+fn load_skill(ws: &Path, name: &str) -> Option<String> {
+    std::fs::read_to_string(antigravity_skill_path(ws, name)).ok().filter(|s| !s.trim().is_empty())
+}
+
 fn extract_env(settings: Option<&Value>) -> Map<String, Value> {
     settings.and_then(|s| s.get("env")).and_then(Value::as_object).cloned().unwrap_or_default()
+}
+
+fn pick_str(
+    settings: Option<&Value>,
+    env: &Map<String, Value>,
+    settings_key: &str,
+    env_key: &str,
+) -> Option<String> {
+    settings
+        .and_then(|s| s.get(settings_key))
+        .and_then(Value::as_str)
+        .or_else(|| env.get(env_key).and_then(Value::as_str))
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(String::from)
+}
+
+fn pick_option(
+    settings: Option<&Value>,
+    env: &Map<String, Value>,
+    settings_key: &str,
+    env_key: &str,
+    allowed: &[&str],
+) -> Option<String> {
+    let raw = pick_str(settings, env, settings_key, env_key)?.to_ascii_lowercase();
+    allowed.contains(&raw.as_str()).then_some(raw)
+}
+
+fn pick_agy_settings(settings: Option<&Value>) -> Option<String> {
+    let val = settings.and_then(|s| s.get("agySettings"))?;
+    match val {
+        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        Value::Object(_) => serde_json::to_string(val).ok(),
+        _ => None,
+    }
 }
 
 fn pick_model(
@@ -95,7 +165,9 @@ mod tests {
                 runner: Runner::Antigravity,
                 model: Some("neon"),
                 copy_env_from: None,
+                auth_mode: None,
                 clone_from: None,
+                provider: None,
             },
         )
         .unwrap();
@@ -124,6 +196,72 @@ mod tests {
         assert_eq!(plan.model.as_deref(), Some("gemini-4-neon-medium"));
         assert_eq!(plan.timeout, Duration::from_millis(42_000));
         assert!(plan.args[1].contains("Tu es PBot."));
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn plan_wires_skill_effort_mode_and_account() {
+        let ws = std::env::temp_dir().join(format!("swarm-agy-plan-skill-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(&ws).unwrap();
+        agents::create(
+            &ws,
+            &CreateArgs {
+                name: "sbot",
+                prompt: "Tu es SBot.",
+                runner: Runner::Antigravity,
+                model: Some("gemini-4-carbon-low"),
+                copy_env_from: None,
+                auth_mode: None,
+                clone_from: None,
+                provider: None,
+            },
+        )
+        .unwrap();
+        agents::update(
+            &ws,
+            "sbot",
+            Some(Runner::Antigravity),
+            &agents::Updates {
+                file: Some(("skill.md".into(), "Toujours répondre en JSON.".into())),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let settings = agents::antigravity_settings_path(&ws, "sbot");
+        std::fs::write(
+            settings,
+            r#"{"model":"gemini-4-carbon-low","effort":"low","mode":"plan","env":{"AGY_ACCOUNT":"work"},"agent":"sbot","runner":"antigravity"}"#,
+        )
+        .unwrap();
+
+        let req = RunRequest {
+            runner: Runner::Antigravity,
+            generic: None,
+            prompt: "go".into(),
+            agent: Some("sbot".into()),
+            session_id: None,
+            auto_resume: true,
+            model: None,
+            provider: None,
+            cwd: None,
+            workspace: ws.clone(),
+        };
+        let plan = build(&req, None).unwrap();
+        assert!(plan.args[1].contains("Tu es SBot."));
+        assert!(plan.args[1].contains("Toujours répondre en JSON."));
+        assert!(plan.args.windows(2).any(|w| w == ["--effort", "low"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--mode", "plan"]));
+        assert!(plan.args.windows(2).any(|w| w[0] == "--add-dir" && w[1].ends_with("sbot")));
+        assert_eq!(plan.env.get("AGY_ACCOUNT").and_then(|v| v.as_str()), Some("work"));
+        assert!(
+            crate::agents::profile_dir(&ws, "sbot")
+                .join(".agents")
+                .join("skills")
+                .join("sbot")
+                .join("SKILL.md")
+                .is_file()
+        );
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

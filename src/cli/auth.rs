@@ -1,0 +1,158 @@
+//! `auth` : connexion, statut et déconnexion (Claude ou Hermes via `--runner`).
+
+use super::args::Options;
+use super::{hermes, output};
+use crate::agents::claude_auth::{self, AuthSource, LoginOptions};
+use crate::agents::{Runner, hermes_auth};
+use serde_json::json;
+
+pub fn run(
+    options: &Options,
+    agent: Option<&str>,
+    action: &str,
+    claudeai: bool,
+    console: bool,
+    sso: bool,
+    email: Option<&str>,
+) -> Result<(), String> {
+    match options.runner {
+        None | Some(Runner::Claude) => run_claude(options, action, claudeai, console, sso, email),
+        Some(Runner::Hermes) => run_hermes(options, agent, action),
+        Some(Runner::Antigravity) => {
+            Err("auth: Antigravity gère son authentification via le CLI `agy`.".into())
+        }
+    }
+}
+
+fn run_claude(
+    options: &Options,
+    action: &str,
+    claudeai: bool,
+    console: bool,
+    sso: bool,
+    email: Option<&str>,
+) -> Result<(), String> {
+    match action {
+        "login" => {
+            claude_auth::login(&LoginOptions { claudeai, console, sso, email })?;
+            let status = claude_auth::account_status();
+            if options.json {
+                output::json(&json!({ "ok": true, "status": status.to_json() }));
+            } else if let Some(who) = &status.email {
+                println!("Compte Claude connecté ({who}).");
+            } else {
+                println!("Compte Claude connecté.");
+            }
+            Ok(())
+        }
+        "status" => {
+            let status = claude_auth::account_status();
+            if options.json {
+                output::json(&status.to_json());
+            } else {
+                print_status(&status);
+            }
+            if status.authenticated() {
+                Ok(())
+            } else {
+                Err(
+                    "aucune authentification Claude active — lance `swarm-control auth login` ou définis ANTHROPIC_AUTH_TOKEN."
+                        .into(),
+                )
+            }
+        }
+        "logout" => {
+            claude_auth::logout()?;
+            if options.json {
+                output::json(&json!({ "ok": true, "loggedIn": false }));
+            } else {
+                println!("Compte Claude déconnecté.");
+            }
+            Ok(())
+        }
+        other => {
+            Err(format!("auth: action inconnue '{other}' (attendu : login | status | logout)"))
+        }
+    }
+}
+
+fn run_hermes(options: &Options, agent: Option<&str>, action: &str) -> Result<(), String> {
+    let provider = options.provider.as_deref();
+    match action {
+        "login" => {
+            hermes_auth::login(agent, provider, &[])?;
+            let status = hermes_auth::inspect(agent);
+            if options.json {
+                output::json(&json!({ "ok": true, "status": status.to_json() }));
+            } else if let Some(ap) = &status.active_provider {
+                println!("Hermes authentifié (provider actif : {ap}).");
+            } else {
+                println!("Hermes authentifié.");
+            }
+            Ok(())
+        }
+        "status" => {
+            let status = hermes_auth::inspect(agent);
+            if options.json {
+                output::json(&status.to_json());
+            } else {
+                hermes::print_status(&status);
+            }
+            if status.authenticated {
+                Ok(())
+            } else {
+                Err(
+                    "aucune authentification Hermes active — lance `swarm-control auth login --runner hermes` ou `swarm-control hermes login <provider>`."
+                        .into(),
+                )
+            }
+        }
+        "logout" => {
+            hermes_auth::logout(agent, provider)?;
+            if options.json {
+                output::json(&json!({ "ok": true, "authenticated": false }));
+            } else {
+                println!("Compte Hermes déconnecté.");
+            }
+            Ok(())
+        }
+        other => {
+            Err(format!("auth: action inconnue '{other}' (attendu : login | status | logout)"))
+        }
+    }
+}
+
+fn print_status(status: &claude_auth::AccountStatus) {
+    let account_line = if status.logged_in {
+        let mut parts = Vec::new();
+        if let Some(m) = &status.auth_method {
+            parts.push(m.as_str());
+        }
+        if let Some(s) = &status.subscription_type {
+            parts.push(s.as_str());
+        }
+        if let Some(e) = &status.email {
+            parts.push(e.as_str());
+        }
+        if parts.is_empty() {
+            "connecté".to_string()
+        } else {
+            format!("connecté ({})", parts.join(" · "))
+        }
+    } else {
+        "déconnecté".to_string()
+    };
+    println!("compte claude : {account_line}");
+    if let Some(var) = &status.env_token_var {
+        println!("jeton env     : {var}");
+    } else {
+        println!("jeton env     : aucun");
+    }
+    let active = match status.source {
+        AuthSource::Account => "compte Claude",
+        AuthSource::EnvToken => "jeton d'environnement",
+        AuthSource::None => "aucune",
+    };
+    println!("source active : {active}");
+    println!("binaire       : {}", status.binary.display());
+}

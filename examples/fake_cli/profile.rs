@@ -52,10 +52,54 @@ fn config_set(args: &Args) {
     let (key, value) = (&args.list[pos + 1], &args.list[pos + 2]);
     let name = args.after("-p").unwrap_or_default();
     let path = profile_dir(args, &name).join("config.yaml");
-    let mut content = std::fs::read_to_string(&path).unwrap_or_default();
-    content.push_str(&format!("# {key}={value}\n"));
-    if key == "model.default" {
-        content = format!("model:\n  default: {value}\n");
+    let content = std::fs::read_to_string(&path).unwrap_or_default();
+    if key == "model.default" || key == "model.provider" {
+        let updated = update_model_yaml(&content, key, value);
+        std::fs::write(path, updated).unwrap();
+    } else {
+        let mut out = content;
+        out.push_str(&format!("# {key}={value}\n"));
+        std::fs::write(path, out).unwrap();
     }
-    std::fs::write(path, content).unwrap();
+}
+
+fn update_model_yaml(existing: &str, key: &str, value: &str) -> String {
+    let field = if key == "model.default" { "default:" } else { "provider:" };
+    let mut lines: Vec<String> = Vec::new();
+    let mut in_model = false;
+    let mut saw_model = false;
+    let mut replaced = false;
+    for line in existing.lines() {
+        let is_top = !line.starts_with(' ') && !line.starts_with('\t') && !line.trim().is_empty();
+        if is_top {
+            if in_model && !replaced {
+                lines.push(format!("  {field} {value}"));
+                replaced = true;
+            }
+            in_model = line.trim_end() == "model:";
+            if in_model {
+                saw_model = true;
+            }
+            lines.push(line.to_string());
+            continue;
+        }
+        if in_model && line.trim_start().starts_with(field) {
+            lines.push(format!("  {field} {value}"));
+            replaced = true;
+            continue;
+        }
+        lines.push(line.to_string());
+    }
+    if in_model && !replaced {
+        lines.push(format!("  {field} {value}"));
+        replaced = true;
+    }
+    if !saw_model {
+        lines.insert(0, format!("model:\n  {field} {value}"));
+    } else if !replaced {
+        lines.push(format!("  {field} {value}"));
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
 }

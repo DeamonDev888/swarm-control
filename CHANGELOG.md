@@ -5,6 +5,26 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.5.0] - 2026-12-04
+
+### Ajouté
+
+- **Claude Code — authentification par compte OAuth (`auth`, `authMode`)** :
+  - Commandes `swarm-control auth login|status|logout` avec options `--claudeai`, `--console`, `--sso`, `--email` et détection de session OAuth (`claude auth status --json` / `.credentials.json`) ou jeton (`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`).
+  - Champ `authMode` (`auto` | `account` | `token`) sur `create_agent` et `agent_config`, isolation des jetons d'environnement en mode `account`, repli binaire `~/.local/bin/claude` et contrôle `auth claude` dans `swarm-control doctor`.
+- **Hermes Agent — gestion complète & authentification native (`hermes`, `auth --runner hermes`)** :
+  - Nouvelle commande `swarm-control hermes <cmd> [args…]` : `status [--json]` structuré sans fuite de secret, `login [provider]`, `logout [provider]`, et passe-plat interactif transparent vers toutes les commandes Hermes (`auth`, `model`, `fallback`, `profile`, `skills`, `mcp`, `sessions`, `config`, `gateway`, `portal`, `doctor`, …) avec ciblage de profil via `--agent <nom>`.
+  - Support unifié dans `swarm-control auth login|status|logout --runner hermes [--provider <P>]` et contrôle `auth hermes` dans `swarm-control doctor`.
+  - Option `--provider` en CLI (`ask`, `run`, `auth`, `hermes`) et champ `provider` explicite sur `create_agent` et `agent_config(set)` ; visibilité de `auth.json` avec secrets masqués dans `agent_config(get)` et `swarm-control config`.
+  - Prise en charge du partage des credentials depuis `<HERMES_HOME>/auth.json` / `.env`, replis d'installation natifs (`%LOCALAPPDATA%\hermes\bin\hermes.exe`, `.venv`, `~/.local/bin/hermes`, `~/.hermes/...`), `HERMES_ACCEPT_HOOKS=1`, `--no-restore-cwd` à la reprise avec `cwd`, renseignement de `RunResult.model`, `detect_provider` étendu (`openrouter`, `nous`, `openai-codex`, `kimi`, `mistral`) et conseils OAuth expiré / HTTP 401.
+- **Antigravity (`agy`) — skills natifs et options avancées** :
+  - Synchronisation automatique de `skill.md` vers `.agents/skills/<slug>/SKILL.md` avec frontmatter YAML et nettoyage à la suppression.
+  - Options `effort`, `mode` et `account`, résolution `copyEnvFrom` par nom d'agent et messages d'erreur enrichis.
+
+### Tests & Contrats
+
+- Nouvelles suites e2e `tests/e2e/claude_auth.rs` et `tests/e2e/hermes_auth.rs`, faux CLI étendu (`examples/fake_cli/{auth,hermes}.rs`) et contrats gelés mis à jour (`tests/golden/help.txt`, `tests/golden/tools-instance.json`, 17 commandes CLI vérifiées en codes `0`/`1`/`2`).
+
 ## [0.4.4] - 2026-12-03
 
 ### Modifié

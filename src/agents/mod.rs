@@ -28,15 +28,19 @@ mod secrets;
 pub mod templates;
 mod update;
 
+pub use antigravity::skill::sync_native_skill as sync_antigravity_native_skill;
+pub use claude::auth as claude_auth;
 pub use configs::get_configs;
 pub use create::{CreateArgs, Created, create};
 pub use delete::{Deleted, delete};
+pub use hermes::auth as hermes_auth;
+pub(crate) use hermes::yaml_model as hermes_yaml_model;
 pub use list::{AgentInfo, list};
 pub use lookup::{exists_for, peek_runner, resolve};
 pub use name::validate_name;
 pub use paths::{
-    antigravity_prompt_path, antigravity_settings_path, claude_mcp_path, claude_prompt_path,
-    claude_settings_path, global_mcp_path,
+    antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path, claude_mcp_path,
+    claude_prompt_path, claude_settings_path, global_mcp_path, hermes_profile_dir, profile_dir,
 };
 pub use runner::Runner;
 pub use templates::class_of;

@@ -12,6 +12,9 @@ pub struct Updates {
     pub env: Option<Map<String, Value>>,
     pub prompt: Option<String>,
     pub class: Option<String>,
+    pub auth_mode: Option<String>,
+    /// Hermes : provider d'inférence explicite (`model.provider`).
+    pub provider: Option<String>,
     /// Réécriture complète d'un fichier : (`prompt.md` | `settings.json` |
     /// `.mcp.json` | `skill.md`, contenu).
     pub file: Option<(String, String)>,
@@ -108,7 +111,9 @@ mod tests {
                 runner: Runner::Antigravity,
                 model: None,
                 copy_env_from: None,
+                auth_mode: None,
                 clone_from: None,
+                provider: None,
             },
         )
         .unwrap();
@@ -160,6 +165,8 @@ mod tests {
                 env: Some(env),
                 prompt: Some("Nouvelle persona".into()),
                 class: Some("  coder  ".into()),
+                auth_mode: None,
+                provider: None,
                 file: None,
             },
         )
@@ -197,7 +204,9 @@ mod tests {
                 runner: Runner::Antigravity,
                 model: Some("m1"),
                 copy_env_from: None,
+                auth_mode: None,
                 clone_from: None,
+                provider: None,
             },
         )
         .unwrap();

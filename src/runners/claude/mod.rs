@@ -78,21 +78,37 @@ pub fn run(
 fn command(req: &RunRequest, plan: &Plan, token: Option<&String>) -> Command {
     let mut cmd = process::command(&binaries::claude_binary());
     cmd.args(&plan.args).current_dir(&plan.cwd);
+    let account_mode = plan.auth_mode.as_deref() == Some("account") && token.is_none();
     for (k, v) in &config::get().dotenv() {
+        if account_mode && is_api_token_var(k) {
+            continue;
+        }
         cmd.env(k, v);
     }
     for (k, v) in &plan.env {
+        if account_mode && is_api_token_var(k) {
+            continue;
+        }
         if let Some(s) = v.as_str() {
             cmd.env(k, s);
         }
     }
+    cmd.env("SWARM_RUNNER", "claude");
     if let Some(name) = &req.agent {
         cmd.env("SWARM_AGENT_NAME", name);
+    }
+    if account_mode {
+        cmd.env_remove("ANTHROPIC_AUTH_TOKEN");
+        cmd.env_remove("ANTHROPIC_API_KEY");
     }
     if let Some(t) = token {
         cmd.env("ANTHROPIC_AUTH_TOKEN", t);
     }
     cmd
+}
+
+fn is_api_token_var(key: &str) -> bool {
+    matches!(key, "ANTHROPIC_AUTH_TOKEN" | "ANTHROPIC_API_KEY")
 }
 
 fn spawn_error(e: &str) -> RunResult {
@@ -349,6 +365,7 @@ mod tests {
         assert_eq!(args, plan.args);
         assert_eq!(cmd.get_current_dir(), Some(ailleurs.as_path()));
         let variables: HashMap<String, String> = envs(&cmd);
+        assert_eq!(variables.get("SWARM_RUNNER").map(String::as_str), Some("claude"));
         assert_eq!(variables.get("SWARM_AGENT_NAME").map(String::as_str), Some(agent.as_str()));
         assert_eq!(
             variables.get("ANTHROPIC_AUTH_TOKEN").map(String::as_str),
@@ -370,6 +387,45 @@ mod tests {
         );
         fermer(&live);
         fermer(&anonyme);
+    }
+
+    #[test]
+    fn mode_compte_retire_les_cles_api_et_n_ecrit_pas_auth_mode_sur_disque() {
+        let ws = TempWs::new("account-isolation");
+        let agent = nom();
+        settings(
+            &ws.0,
+            &agent,
+            &json!({
+                "authMode": "account",
+                "env": {
+                    "ANTHROPIC_MODEL": "claude-sonnet-4-6",
+                    "ANTHROPIC_AUTH_TOKEN": "stale-token",
+                    "ANTHROPIC_API_KEY": "stale-key",
+                    "CUSTOM": "kept",
+                },
+                "runner": "claude",
+            }),
+        );
+        crate::config::init(Some(ws.0.clone()));
+        let live = registry::begin("claude", Some(&agent), &ws.0).unwrap();
+        let req = ws.requete(Some(&agent));
+        let plan = plan::build(&req, &live, None).expect("plan");
+        assert_eq!(plan.auth_mode.as_deref(), Some("account"));
+
+        let fichier = PathBuf::from(valeur(&plan.args, "--settings").expect("--settings"));
+        let passe = read_json(&fichier).unwrap();
+        assert!(passe.get("authMode").is_none(), "authMode ne doit pas fuiter au CLI");
+
+        let cmd = command(&req, &plan, None);
+        let removed: Vec<&str> =
+            cmd.get_envs().filter_map(|(k, v)| v.is_none().then(|| k.to_str()).flatten()).collect();
+        assert!(removed.contains(&"ANTHROPIC_AUTH_TOKEN"), "{removed:?}");
+        assert!(removed.contains(&"ANTHROPIC_API_KEY"), "{removed:?}");
+        let vars = envs(&cmd);
+        assert_eq!(vars.get("SWARM_RUNNER").map(String::as_str), Some("claude"));
+        assert_eq!(vars.get("CUSTOM").map(String::as_str), Some("kept"));
+        fermer(&live);
     }
 
     /// Variables posées sur la commande, en texte.

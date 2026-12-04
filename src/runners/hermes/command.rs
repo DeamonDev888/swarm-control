@@ -12,6 +12,8 @@ pub fn build(req: &RunRequest, args: &[String]) -> Command {
     }
     let agent = req.agent.as_deref().unwrap_or("");
     cmd.env("HERMES_HOME", config::native_hermes_home())
+        .env("HERMES_ACCEPT_HOOKS", "1")
+        .env("SWARM_RUNNER", "hermes")
         .env("SWARM_AGENT_NAME", agent)
         .env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUNBUFFERED", "1")

@@ -1,5 +1,6 @@
 //! Agents Claude Code : fichiers dans `<workspace>/.claude/`.
 
+pub mod auth;
 pub mod configs;
 pub mod create;
 pub mod delete;

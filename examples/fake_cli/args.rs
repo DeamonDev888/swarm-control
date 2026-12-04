@@ -27,6 +27,10 @@ impl Args {
         self.has("chat")
     }
 
+    pub fn is_hermes_cli(&self) -> bool {
+        std::env::var("SWARM_RUNNER").as_deref() == Ok("hermes")
+    }
+
     pub fn is_antigravity(&self) -> bool {
         std::env::var("SWARM_RUNNER").as_deref() == Ok("antigravity")
     }

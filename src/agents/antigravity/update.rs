@@ -1,8 +1,11 @@
 //! Modification d'un agent Antigravity : prompt, modèle, variables, ou réécriture de fichier.
 
+use super::skill;
 use crate::agents::Updates;
 use crate::agents::files::io;
-use crate::agents::paths::{antigravity_prompt_path, antigravity_settings_path};
+use crate::agents::paths::{
+    antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path,
+};
 use crate::store::{read_json, write_json_atomic};
 use serde_json::{Map, Value, json};
 use std::path::Path;
@@ -80,12 +83,16 @@ fn rewrite_file(
                 .map_err(|e| format!("{file} n'est pas du JSON valide: {e}"))?;
             antigravity_settings_path(ws, name)
         }
+        "skill.md" => antigravity_skill_path(ws, name),
         other => return Err(format!("Fichier non supporté pour Antigravity: {other}")),
     };
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(io)?;
     }
     std::fs::write(&target, content).map_err(io)?;
+    if file == "skill.md" {
+        skill::sync_native_skill(ws, name, content)?;
+    }
     changes.push(format!("{file} réécrit → {}", target.display()));
     Ok(())
 }

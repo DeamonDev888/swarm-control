@@ -31,7 +31,10 @@ pub fn text() -> String {
          \x20 runs                 dernier run de chaque agent (fichiers d'état)\n\
          \x20 build <agent>        recompile le binaire dédié de l'agent (compilation cargo en\n\
          \x20                      mode release ; journal dans <workspace>/logs/build-<agent>.log)\n\
-         \x20 doctor               diagnostics non destructifs du workspace\n\n\
+         \x20 doctor               diagnostics non destructifs du workspace\n\
+         \x20 auth <action>        authentification Claude ou Hermes (--runner hermes) : login | status | logout\n\
+         \x20 hermes <cmd>         pilote Hermes nativement (status, login, logout, auth, model, fallback,\n\
+         \x20                      profile, skills, mcp, sessions, config, gateway, portal, doctor…)\n\n\
          --port N              port d'écoute (défaut: premier libre de 23080..=23099)\n\
          --host H              adresse d'écoute (défaut 127.0.0.1)\n\
          --workspace DIR       racine du workspace (.claude/, .mcp.json, bridge/)\n\
@@ -45,6 +48,7 @@ pub fn text() -> String {
          --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)\n\
          --runner R            claude | hermes | antigravity (si l'agent existe sous plusieurs)\n\
          --model M             modèle imposé au tour (`ask`, `run`)\n\
+         --provider PROVIDER   provider Hermes (auth login, hermes login, ask, run)\n\
          --timeout-ms MS       attente maximale d'un tour (défaut 3600000)\n\
          --every DURÉE        tâche planifiée de l'agent (mode agent) : un tour \"<prompt>\" (positionnel\n\
          \x20                     de serve) toutes les DURÉE (30s, 5m, 1h30), dans la même file que les\n\
@@ -52,6 +56,10 @@ pub fn text() -> String {
          --window HH:MM-HH:MM  fenêtre horaire locale de la tâche planifiée (ex. 09:00-18:00)\n\
          --offline             build : `cargo build --offline` (registre local déjà complet)\n\
          --path DIR            build : dépendance swarm-control locale (développement / CI ; idem SWARM_AGENT_PATH)\n\
+         --claudeai            auth login : abonnement Claude (défaut)\n\
+         --console             auth login : facturation API Console\n\
+         --sso                 auth login : flux SSO\n\
+         --email EMAIL         auth login : pré-remplit l'adresse e-mail\n\
          --json                sortie JSON brute au lieu du résumé lisible\n\
          --debug               une ligne par requête MCP, commande lancée (secrets masqués),\n\
          \x20                     session reprise ou oubliée, retente, bail pris ou repris —\n\

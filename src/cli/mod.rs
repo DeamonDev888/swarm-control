@@ -15,12 +15,14 @@ mod agent;
 mod agents;
 mod args;
 mod ask;
+mod auth;
 mod build;
 mod compiled;
 mod config;
 mod doctor;
 mod exe;
 mod help;
+mod hermes;
 mod history;
 mod memory;
 mod output;
@@ -149,6 +151,10 @@ fn run_with(default_agent: Option<String>, args: impl IntoIterator<Item = String
         Command::Reload => reload::run(&options, agent.unwrap_or_default()),
         Command::Runs => runs::run(&options, &ws),
         Command::Doctor => doctor::run(&options, &ws),
+        Command::Auth { action, claudeai, console, sso, email } => {
+            auth::run(&options, agent, action, *claudeai, *console, *sso, email.as_deref())
+        }
+        Command::Hermes { args } => hermes::run(&options, agent, args),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -235,6 +241,17 @@ mod tests {
         assert!(!Command::Runs.needs_agent());
         assert!(!Command::Build { agent: "a".into(), offline: false, path: None }.needs_agent());
         assert!(!Command::Doctor.needs_agent());
+        assert!(
+            !Command::Auth {
+                action: "status".into(),
+                claudeai: false,
+                console: false,
+                sso: false,
+                email: None,
+            }
+            .needs_agent()
+        );
+        assert!(!Command::Hermes { args: vec!["status".into()] }.needs_agent());
         assert!(!Command::Schema { tool: "ask".into() }.needs_agent());
         assert!(Command::Memory { action: "search".into(), rest: Vec::new() }.needs_agent());
         assert!(Command::Reload.needs_agent());

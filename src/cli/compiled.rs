@@ -95,7 +95,9 @@ fn recreate(ws: &Path, agent: &str, embedded: &Embedded) -> Result<Runner, Strin
             runner: embedded.runner,
             model: embedded.model.as_deref(),
             copy_env_from: None,
+            auth_mode: None,
             clone_from: None,
+            provider: None,
         },
     )
     .map_err(|e| format!("agent '{agent}' absent du workspace et recréation impossible : {e}"))?;

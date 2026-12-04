@@ -6,6 +6,15 @@ fn is_top_level(line: &str) -> bool {
 
 /// `model.default` du `config.yaml`.
 pub fn yaml_model(yaml: &str) -> Option<String> {
+    yaml_model_field(yaml, "default:")
+}
+
+/// `model.provider` du `config.yaml`.
+pub fn yaml_provider(yaml: &str) -> Option<String> {
+    yaml_model_field(yaml, "provider:")
+}
+
+fn yaml_model_field(yaml: &str, key_prefix: &str) -> Option<String> {
     let mut in_model = false;
     for line in yaml.lines() {
         if !line.starts_with(' ') && !line.starts_with('\t') {
@@ -13,8 +22,11 @@ pub fn yaml_model(yaml: &str) -> Option<String> {
             continue;
         }
         if in_model {
-            if let Some(v) = line.trim().strip_prefix("default:") {
-                return Some(v.trim().trim_matches(['"', '\'']).to_string());
+            if let Some(v) = line.trim().strip_prefix(key_prefix) {
+                let cleaned = v.trim().trim_matches(['"', '\'']).trim();
+                if !cleaned.is_empty() {
+                    return Some(cleaned.to_string());
+                }
             }
         }
     }
@@ -105,6 +117,7 @@ mod tests {
     #[test]
     fn reads_model_and_servers() {
         assert_eq!(yaml_model(SAMPLE).as_deref(), Some("glm-5.3-flash"));
+        assert_eq!(yaml_provider(SAMPLE).as_deref(), Some("zai"));
         assert_eq!(yaml_mcp_servers(SAMPLE), vec!["memory".to_string(), "db".to_string()]);
     }
 

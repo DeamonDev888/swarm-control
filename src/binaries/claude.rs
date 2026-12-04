@@ -3,7 +3,7 @@
 use super::path_lookup::Lookup;
 use std::path::PathBuf;
 
-/// `claude` : `CLAUDE_BIN`, puis l'exécutable npm global (Windows), puis le PATH.
+/// `claude` : `CLAUDE_BIN`, puis l'exécutable npm global (Windows), le PATH, et `~/.local/bin`.
 pub fn claude_binary() -> PathBuf {
     claude_binary_in(&Lookup::from_env())
 }
@@ -12,7 +12,8 @@ pub fn claude_binary() -> PathBuf {
 ///
 /// Ordre : `CLAUDE_BIN` non vide → `%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe`
 /// (Windows, seulement si le fichier existe) → `claude.exe` dans le PATH (Windows) ou
-/// `claude` (ailleurs) → le nom nu `claude`, résolu par le shell au lancement.
+/// `claude` (ailleurs) → `~/.local/bin/claude.exe` (Windows) ou `~/.local/bin/claude` (ailleurs,
+/// seulement si le fichier existe) → le nom nu `claude`, résolu par le shell au lancement.
 pub fn claude_binary_in(env: &Lookup<'_>) -> PathBuf {
     if let Some(bin) = env.non_empty_var("CLAUDE_BIN") {
         return PathBuf::from(bin);
@@ -27,7 +28,16 @@ pub fn claude_binary_in(env: &Lookup<'_>) -> PathBuf {
     } else if let Some(p) = env.on_path(&["claude"]) {
         return p;
     }
+    if let Some(local) = native_local_exe(env).filter(|p| p.is_file()) {
+        return local;
+    }
     PathBuf::from("claude")
+}
+
+/// L'exécutable posé par l'installeur natif (`claude install`) dans `~/.local/bin/`.
+fn native_local_exe(env: &Lookup<'_>) -> Option<PathBuf> {
+    let bin = if env.windows { "claude.exe" } else { "claude" };
+    Some(env.home.join(".local").join("bin").join(bin))
 }
 
 /// L'exécutable posé par `npm install -g @anthropic-ai/claude-code` sous Windows.
@@ -231,5 +241,30 @@ mod tests {
         let a = super::claude_binary();
         let b = claude_binary_in(&Lookup::from_env());
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn native_local_bin_is_fallback_after_path() {
+        let root = temp_dir("claude-local-bin");
+        let local_bin = root.join(".local").join("bin");
+        let local_win = fake_exe(&local_bin, "claude.exe");
+        let local_unix = fake_exe(&local_bin, "claude");
+
+        // Sans PATH : ~/.local/bin est choisi (Windows et Unix).
+        let env_win = lookup_with(&root, &|_| None, None, None, true);
+        assert_eq!(claude_binary_in(&env_win), local_win);
+        let env_unix = lookup_with(&root, &|_| None, None, None, false);
+        assert_eq!(claude_binary_in(&env_unix), local_unix);
+
+        // Avec un binaire sur le PATH : le PATH garde la priorité.
+        let path_dir = root.join("path");
+        let path_win = fake_exe(&path_dir, "claude.exe");
+        let path_unix = fake_exe(&path_dir, "claude");
+        let env_win_path = lookup_with(&root, &|_| None, None, Some(path_of(&[&path_dir])), true);
+        assert_eq!(claude_binary_in(&env_win_path), path_win);
+        let env_unix_path = lookup_with(&root, &|_| None, None, Some(path_of(&[&path_dir])), false);
+        assert_eq!(claude_binary_in(&env_unix_path), path_unix);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

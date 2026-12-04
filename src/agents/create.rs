@@ -11,8 +11,12 @@ pub struct CreateArgs<'a> {
     pub model: Option<&'a str>,
     /// Claude : settings existant dont copier `env` et serveurs MCP.
     pub copy_env_from: Option<&'a str>,
+    /// Claude : mode d'authentification (`auto`, `account`, `token`).
+    pub auth_mode: Option<&'a str>,
     /// Hermes : profil source dont copier config.yaml, .env, SOUL.md et skills.
     pub clone_from: Option<&'a str>,
+    /// Hermes : provider d'inférence explicite (sinon déduit du modèle).
+    pub provider: Option<&'a str>,
 }
 
 pub struct Created {

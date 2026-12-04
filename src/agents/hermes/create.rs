@@ -1,7 +1,7 @@
 //! Création d'un profil Hermes (via le CLI) et de son `SOUL.md`.
 
 use super::cli;
-use super::credentials::has_credentials;
+use super::credentials::has_credentials_with_shared;
 use super::mcp::set_hermes_mcp;
 use super::provider::detect_provider;
 use crate::agents::files::io;
@@ -18,7 +18,7 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
     validate_hermes_name(args.name)?;
     check_clone_source(args.clone_from)?;
     let model = args.model.unwrap_or(DEFAULT_MODEL);
-    let provider = detect_provider(model);
+    let provider = args.provider.unwrap_or_else(|| detect_provider(model));
 
     create_profile(args)?;
     // Ordre important : `model.default` puis `model.provider` (provider en dernier).
@@ -41,7 +41,12 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
     Ok(Created {
         prompt_path: soul,
         config_path: dir.join("config.yaml"),
-        warnings: credential_warnings(&dir, provider, args.name),
+        warnings: credential_warnings(
+            &dir,
+            &crate::config::native_hermes_home(),
+            provider,
+            args.name,
+        ),
     })
 }
 
@@ -71,14 +76,16 @@ fn create_profile(args: &CreateArgs) -> Result<(), String> {
     }
 }
 
-fn credential_warnings(dir: &Path, provider: &str, name: &str) -> Vec<String> {
-    if has_credentials(dir, provider) {
+fn credential_warnings(dir: &Path, hermes_home: &Path, provider: &str, name: &str) -> Vec<String> {
+    if has_credentials_with_shared(dir, hermes_home, provider) {
         return Vec::new();
     }
     vec![format!(
-        "Aucune credential détectée pour le provider '{provider}' dans ce profil (les credentials \
-         Hermes sont PAR PROFIL) : les runs échoueront avec « No usable credentials found ». \
-         Ajoute-en une : `hermes -p {name} auth add {provider}`, ou recrée l'agent avec \
+        "Aucune credential détectée pour le provider '{provider}' dans ce profil ni dans le home \
+         Hermes (les credentials Hermes peuvent être PAR PROFIL ou partagées depuis le profil \
+         par défaut) : les runs échoueront avec « No usable credentials found ». Ajoute-en une : \
+         `swarm-control hermes --agent {name} login {provider}` (ou `hermes -p {name} auth add {provider}` \
+         / `swarm-control auth login --runner hermes --provider {provider}`), ou recrée l'agent avec \
          cloneFrom:<profil qui a déjà ses clés>."
     )]
 }
@@ -117,12 +124,18 @@ mod tests {
     #[test]
     fn credential_warnings_detecte_absence_et_reconnait_auth_ou_env() {
         let dir = TempDir::new("creds");
+        let home = TempDir::new("creds-home");
 
         // Dossier vide : avertissement actionnable.
-        let warn = credential_warnings(&dir.0, "anthropic", "alice");
+        let warn = credential_warnings(&dir.0, &home.0, "anthropic", "alice");
         assert_eq!(warn.len(), 1);
         assert!(warn[0].contains("anthropic"), "{}", warn[0]);
         assert!(warn[0].contains("hermes -p alice auth add anthropic"), "{}", warn[0]);
+        assert!(
+            warn[0].contains("swarm-control hermes --agent alice login anthropic"),
+            "{}",
+            warn[0]
+        );
         assert!(warn[0].contains("cloneFrom"), "{}", warn[0]);
 
         // Pool vide ou autre provider : toujours un avertissement.
@@ -134,7 +147,7 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(credential_warnings(&dir.0, "anthropic", "alice").len(), 1);
+        assert_eq!(credential_warnings(&dir.0, &home.0, "anthropic", "alice").len(), 1);
 
         // Pool non vide pour le provider attendu : aucun avertissement.
         write_json_atomic(
@@ -142,7 +155,7 @@ mod tests {
             &json!({"credential_pool": {"anthropic": [{"label": "p1"}]}}),
         )
         .unwrap();
-        assert!(credential_warnings(&dir.0, "anthropic", "alice").is_empty());
+        assert!(credential_warnings(&dir.0, &home.0, "anthropic", "alice").is_empty());
 
         // Entrée `providers.<provider>` seule : aucun avertissement.
         write_json_atomic(
@@ -150,14 +163,24 @@ mod tests {
             &json!({"providers": {"zai": {"mode": "api_key"}}}),
         )
         .unwrap();
-        assert!(credential_warnings(&dir.0, "zai", "alice").is_empty());
+        assert!(credential_warnings(&dir.0, &home.0, "zai", "alice").is_empty());
 
         // `.env` commenté seul ne compte pas ; une entrée active valide le profil.
         let _ = std::fs::remove_file(dir.0.join("auth.json"));
         std::fs::write(dir.0.join(".env"), "# commentaire\n\n").unwrap();
-        assert_eq!(credential_warnings(&dir.0, "zai", "alice").len(), 1);
+        assert_eq!(credential_warnings(&dir.0, &home.0, "zai", "alice").len(), 1);
         std::fs::write(dir.0.join(".env"), "# commentaire\nZAI_KEY=valeur\n").unwrap();
-        assert!(credential_warnings(&dir.0, "zai", "alice").is_empty());
+        assert!(credential_warnings(&dir.0, &home.0, "zai", "alice").is_empty());
+
+        // Credential partagée dans le home par défaut : lève l'avertissement du profil vide.
+        let _ = std::fs::remove_file(dir.0.join(".env"));
+        assert_eq!(credential_warnings(&dir.0, &home.0, "anthropic", "alice").len(), 1);
+        write_json_atomic(
+            &home.0.join("auth.json"),
+            &json!({"credential_pool": {"anthropic": [{"label": "shared"}]}}),
+        )
+        .unwrap();
+        assert!(credential_warnings(&dir.0, &home.0, "anthropic", "alice").is_empty());
     }
 
     #[test]
@@ -188,7 +211,9 @@ mod tests {
                 runner: Runner::Hermes,
                 model: None,
                 copy_env_from: None,
+                auth_mode: None,
                 clone_from: None,
+                provider: None,
             },
         )
         .err()
@@ -203,7 +228,9 @@ mod tests {
                 runner: Runner::Hermes,
                 model: None,
                 copy_env_from: None,
+                auth_mode: None,
                 clone_from: Some("_invalide"),
+                provider: None,
             },
         )
         .err()
@@ -219,7 +246,9 @@ mod tests {
                     runner: Runner::Hermes,
                     model: None,
                     copy_env_from: None,
+                    auth_mode: None,
                     clone_from: None,
+                    provider: None,
                 },
             )
             .err()

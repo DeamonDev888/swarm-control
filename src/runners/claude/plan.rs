@@ -16,6 +16,7 @@ pub struct Plan {
     pub args: Vec<String>,
     pub stdin_prompt: String,
     pub env: Map<String, Value>,
+    pub auth_mode: Option<String>,
     pub timeout: Duration,
     pub model: Option<String>,
     pub cwd: PathBuf,
@@ -44,6 +45,7 @@ pub fn build(
         timeout: setup.timeout.unwrap_or_else(config::default_timeout),
         cwd: req.working_dir(),
         env: setup.env,
+        auth_mode: setup.auth_mode,
         model,
         _temps: temps,
     })

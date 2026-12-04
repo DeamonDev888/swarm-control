@@ -1,8 +1,10 @@
 //! Agents Hermes : profils natifs pilotés par le CLI `hermes`.
 //!
 //! Un profil vit dans `…/hermes/profiles/<nom>/` (config.yaml, SOUL.md, .env,
-//! auth.json, state.db…). Ses credentials lui sont **propres**.
+//! auth.json, state.db…). Par défaut, un profil peut hériter des connexions
+//! du home Hermes (`<HERMES_HOME>/auth.json`, `.env`).
 
+pub mod auth;
 mod cli;
 pub mod configs;
 pub mod create;
