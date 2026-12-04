@@ -17,7 +17,7 @@
 **Des agents IA qui se souviennent, tournent en continu et se parlent entre eux.**
 Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par [LiteMCP](https://github.com/DeamonDev888/litemcp).
 
-[Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-7-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
+[Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Interface graphique](#interface-graphique--mcp-control) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-7-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
@@ -144,6 +144,18 @@ swarm-control runs                                    # ce qui tourne / a tourn�
 
 ---
 
+## Interface graphique : MCP Control
+
+Si vous préférez piloter votre essaim visuellement, [**MCP Control**](https://github.com/DeamonDev888/mcp-control) détecte automatiquement vos instances `swarm-control` (`23080–23099`) et vos agents résidents, et offre un tableau de bord dédié **Essaim Swarm** :
+
+![MCP Control — vue Essaim Swarm : topologie en direct, indicateurs KPI, orchestrateurs et agents résidents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
+
+- **Topologie en direct (`LIVE`)** : orchestrateurs, agents résidents MCP, compteurs KPI et logos animés par classe d'agent.
+- **Pilotage complet** : Studio de création d'agents, démarrage/arrêt des résidents (`agent_resident`), runs parallèles natifs et génériques (`run_agent {tasks}`), streaming en direct (`run_control`), édition des configurations avec câblage MCP 1-clic, mémoire sémantique et tiroir Bridge HTTP.
+- **Installation 1-clic** : `swarm-control` est également disponible directement dans la Boutique de MCP Control.
+
+---
+
 ## 3. Un agent = un exécutable
 
 C'est la façon la plus simple de faire vivre un agent : **compilez-lui son propre exécutable**.
@@ -194,6 +206,7 @@ discord reset                    # oublie la conversation : repart à zéro
 | `r` | oublie la session (nouvelle conversation) |
 | `s` | arrête la réponse en cours |
 | `d` | affiche / masque le panneau debug |
+| `m` | affiche / masque le **panneau mémoire** (`? <mots>` pour chercher, `?` pour réinitialiser, `+ <texte>` pour ajouter — secrets filtrés) |
 | `q` | quitte l'interface (l'agent continue) · `Ctrl-C` quitte **et** arrête l'agent |
 
 Les raccourcis à une lettre ne marchent que quand le champ de message est vide.
@@ -205,7 +218,7 @@ discord --headless --bridge 3011
 ```
 
 - `--headless` : pas d'interface, l'agent attend les demandes (idéal en service ou sur un VPS).
-- `--bridge 3011` : ouvre un petit pont HTTP pour un bot externe, par exemple un routeur Discord (un routeur existant qui poste déjà `/send`, comme l'ancien `overmind-bridge`, n'a qu'à changer de port) :
+- `--bridge 3011` (ou `--bridge` sans valeur pour utiliser `bridgePort` de la définition de l'agent) : ouvre un petit pont HTTP pour un bot externe, par exemple un routeur Discord (un routeur existant qui poste déjà `/send`, comme l'ancien `overmind-bridge`, n'a qu'à changer de port) :
 
 | Route | Rôle |
 |---|---|
@@ -233,9 +246,10 @@ swarm-control [COMMANDE] [OPTIONS]        swarm-control --help pour le détail
 | *(aucune)* ou `serve` | démarre le serveur MCP (ou l'agent seul, en mode agent) |
 | `doctor` | diagnostic de l'installation : ✓ / ✗ |
 | `agents` | liste les agents et où ils tournent |
+| `templates` | liste les 12 modèles d'agents intégrés et ceux du workspace |
 | `run <agent> "<texte>"` | un tour pour un agent nommé |
 | `runs` | dernier run de chaque agent (statut, PID, fin) |
-| `build <agent>` | recompile au premier plan le binaire dédié d'un agent ([3. Un agent = un exécutable](#3-un-agent--un-exécutable)) ; `--offline` pour compiler sans réseau |
+| `build <agent>` | recompile au premier plan le binaire dédié d'un agent ([3. Un agent = un exécutable](#3-un-agent--un-exécutable)) ; `--offline` sans réseau, `--path DIR` pour un crate local |
 | `ask "<texte>"` | pose une question à l'agent (`--agent NAME`, ou depuis le binaire compilé de l'agent) |
 | `status` | état de l'agent |
 | `history [-n N]` | derniers échanges de l'agent |
@@ -359,10 +373,10 @@ Ouvrez un **nouveau** terminal (le `PATH` n'est relu qu'au démarrage). Sous Lin
 </details>
 
 <details>
-<summary><b>Windows affiche « Windows a protégé votre ordinateur » (SmartScreen)</b></summary>
+<summary><b>Windows affiche « Windows a protégé votre ordinateur » (SmartScreen) ou Defender bloque le binaire</b></summary>
 
-L'exécutable n'est pas signé. Cliquez sur **Informations complémentaires → Exécuter quand même**,
-ou installez avec le script PowerShell, qui débloque le fichier.
+`swarm-control.exe` embarque ses ressources `VERSIONINFO`, son icône et son manifeste Windows, mais les builds communautaires non signés par certificat Authenticode peuvent déclencher SmartScreen ou une heuristique Defender (`!ml`).
+Cliquez sur **Informations complémentaires → Exécuter quand même** (ou utilisez `install.ps1`), et si Defender met le fichier en quarantaine : **Sécurité Windows → Protection contre les virus → Historique de protection → Autoriser**.
 </details>
 
 <details>
@@ -421,7 +435,7 @@ Toujours bloqué ? `swarm-control --debug …` affiche tout ce qui se passe, et 
 
 ```toml
 [dependencies]
-swarm-control = { version = "0.3", default-features = false }   # sans l'interface terminal
+swarm-control = { version = "0.4", default-features = false }   # sans l'interface terminal
 ```
 
 ```rust
@@ -435,13 +449,14 @@ Documentation : [docs.rs/swarm-control](https://docs.rs/swarm-control).
 
 ### Léger (mesuré)
 
-Build `--release`, Windows 11, mémoire = *working set* du process :
+Build `--release`, Windows 11, mémoire = *working set* du process (détails dans [docs/BENCHMARKS.md](docs/BENCHMARKS.md)) :
 
 | | |
 |---|---|
-| Binaire | **≈ 3 Mio** avec l'interface terminal, **≈ 2,7 Mio** sans |
-| Mémoire au repos | **≈ 7 Mio**, 5 threads |
-| 24 agents résidents au repos | **≈ 7 Mio** au total : **≈ 80 Kio et 2 threads par agent** |
+| Binaire | **≈ 3,6 Mio** avec l'interface terminal, **≈ 2,7 Mio** sans |
+| Mémoire au repos | **≈ 6,6 Mio**, 5 threads |
+| 24 agents résidents au repos | **≈ 6,4 Mio** au total (≈ 8,7 Mio actifs, 0 fuite après arrêt) |
+| 10 tâches parallèles | **10/10** réussies en ≈ 3 s · `kill` propre (**0** processus orphelin) |
 | Dépendances directes | [`litemcp`](https://crates.io/crates/litemcp), `serde`, `serde_json` (+ `ratatui` pour l'interface) — aucun runtime async |
 
 ### Construit sur LiteMCP
