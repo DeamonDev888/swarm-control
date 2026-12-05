@@ -1,7 +1,7 @@
 //! Lecture des fichiers de configuration d'un agent.
 
 use super::runner::Runner;
-use super::{antigravity, claude, hermes, lookup};
+use super::{antigravity, autoclaw, claude, hermes, lookup};
 use std::path::Path;
 
 /// Fichiers de l'agent sous forme `(nom, contenu)` ; secrets masqués.
@@ -15,5 +15,6 @@ pub fn get_configs(
         Runner::Hermes => hermes::configs::read(name),
         Runner::Antigravity => antigravity::configs::read(ws, name),
         Runner::Arena => super::arena::configs::read(ws, name),
+        Runner::Autoclaw => autoclaw::configs::read(ws, name),
     })
 }

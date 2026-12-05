@@ -18,9 +18,16 @@ pub struct Harness {
     pub hermes_home: PathBuf,
     /// Seule la première instance nettoie le dossier partagé.
     owns_root: bool,
+    /// Environnement supplémentaire du serveur, rejoué pour les sous-commandes CLI.
+    extra_env: Vec<(String, String)>,
 }
 
 impl Harness {
+    /// Dossier temporaire du harnais (home du process : profils AutoClaw, hermes, TEMP).
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Annonce LiteMCP d'un serveur de ce harnais (`TEMP` est isolé par test).
     pub fn announce_file(&self, name: &str) -> PathBuf {
         self.root.join("litemcp-registry").join(format!("{name}.json"))
@@ -114,6 +121,8 @@ fn command_for(exe: &Path, root: &Path, ws: &Path, hermes_home: &Path) -> Comman
         .env("CLAUDE_BIN", &cli)
         .env("HERMES_BIN", &cli)
         .env("AGY_BIN", &cli)
+        .env("AUTOCLAW_BIN", &cli)
+        .env("AUTOCLAW_ENGINE", &cli)
         .env("ANTHROPIC_AUTH_TOKEN", "primary-token")
         .env_remove("SWARM_WORKSPACE")
         .env_remove("OVERMIND_WORKSPACE");
@@ -127,6 +136,9 @@ pub fn subcommand(h: &Harness) -> Command {
     let mut cmd =
         command_for(Path::new(env!("CARGO_BIN_EXE_swarm-control")), &h.root, &h.ws, &h.hermes_home);
     cmd.arg("--workspace").arg(&h.ws);
+    for (k, v) in &h.extra_env {
+        cmd.env(k, v);
+    }
     cmd
 }
 
@@ -150,13 +162,15 @@ fn launch(
 ) -> Harness {
     let mut cmd = command(&root, &ws, &hermes_home);
     cmd.args(args).stdout(Stdio::null()).stderr(Stdio::piped());
-    for (k, v) in extra_env {
+    let extra_env: Vec<(String, String)> =
+        extra_env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    for (k, v) in &extra_env {
         cmd.env(k, v);
     }
     let mut child = cmd.spawn().expect("lancement du serveur");
     let banner = read_banner(&mut child);
     let port = port_after(&banner, MCP_MARK).expect("port MCP dans la bannière");
-    Harness { child, port, banner, root, ws, hermes_home, owns_root }
+    Harness { child, port, banner, root, ws, hermes_home, extra_env, owns_root }
 }
 
 /// Un process en **mode agent** (un seul agent, sans serveur d'administration).

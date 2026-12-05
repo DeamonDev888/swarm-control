@@ -25,6 +25,76 @@ pub fn run(
             "auth: les agents arena utilisent les clés LLM et Ed25519 d'arena.env (AgentArena)."
                 .into(),
         ),
+        Some(Runner::Autoclaw) => run_autoclaw(options, agent, action, options.provider.as_deref()),
+    }
+}
+
+/// Connexion du moteur headless d'un agent autoclaw (`--agent` obligatoire pour login).
+fn run_autoclaw(
+    options: &Options,
+    agent: Option<&str>,
+    action: &str,
+    provider: Option<&str>,
+) -> Result<(), String> {
+    use crate::agents::autoclaw::{auth, engine, settings};
+    let agent = agent.unwrap_or(crate::agents::autoclaw::DEFAULT_AGENT);
+    let ws = crate::config::init(options.workspace.clone()).workspace.clone();
+    let files = settings::files(&ws, agent);
+    match action {
+        "login" => {
+            auth::login(
+                &engine::engine(),
+                &files.data_dir,
+                &files.secret,
+                provider.unwrap_or("zai"),
+            )?;
+            let status = auth::status(&files.data_dir);
+            if options.json {
+                output::json(&json!({ "ok": true, "status": status.to_json() }));
+            } else if status.logged_in {
+                println!("Moteur autoclaw connecté pour '{agent}'.");
+            } else {
+                println!(
+                    "Autorisation terminée pour '{agent}' ; vérifie : swarm-control auth status --runner autoclaw --agent {agent}."
+                );
+            }
+            Ok(())
+        }
+        "status" => {
+            let status = auth::status(&files.data_dir);
+            if options.json {
+                output::json(&status.to_json());
+            } else {
+                println!("agent         : {agent}");
+                println!("données       : {}", files.data_dir.display());
+                println!("connecté      : {}", if status.logged_in { "oui" } else { "non" });
+                println!("fournisseur   : {}", status.provider.as_deref().unwrap_or("-"));
+                println!(
+                    "modèle        : {}",
+                    status.model.as_deref().unwrap_or("choix du moteur")
+                );
+                println!("binaire       : {}", engine::engine().binary.display());
+            }
+            if status.logged_in {
+                Ok(())
+            } else {
+                Err(format!(
+                    "moteur autoclaw non connecté pour '{agent}' — swarm-control auth login --runner autoclaw --agent {agent} [--provider zai|bigmodel]."
+                ))
+            }
+        }
+        "logout" => {
+            auth::logout(&engine::engine(), &files.data_dir, &files.secret)?;
+            if options.json {
+                output::json(&json!({ "ok": true, "loggedIn": false }));
+            } else {
+                println!("Moteur autoclaw déconnecté pour '{agent}'.");
+            }
+            Ok(())
+        }
+        other => {
+            Err(format!("auth: action inconnue '{other}' (attendu : login | status | logout)"))
+        }
     }
 }
 

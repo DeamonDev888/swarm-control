@@ -172,6 +172,37 @@ pub fn antigravity_native_skill_path(ws: &Path, name: &str) -> PathBuf {
         .join("SKILL.md")
 }
 
+// --- AutoClaw ---------------------------------------------------------------
+
+/// `.autoclaw` du profil dédié : `<ws>/agents/<nom>/.autoclaw` (définition de l'agent et
+/// données du moteur headless ; le dossier de profil AutoClaw lui-même vit hors du
+/// workspace, voir `agents::autoclaw::profile`).
+pub fn autoclaw_profile_dir(ws: &Path, name: &str) -> PathBuf {
+    profile_dir(ws, name).join(".autoclaw")
+}
+
+/// Persona d'un agent autoclaw : `prompt.md` (persona de l'agent, lue au début de chaque tour).
+pub fn autoclaw_prompt_path(ws: &Path, name: &str) -> PathBuf {
+    autoclaw_profile_dir(ws, name).join("prompt.md")
+}
+
+/// Définition d'un agent autoclaw (`settings.json` : profil, modèle, mode ; jamais de secret).
+pub fn autoclaw_settings_path(ws: &Path, name: &str) -> PathBuf {
+    autoclaw_profile_dir(ws, name).join("settings.json")
+}
+
+/// Dossier de données du moteur headless de l'agent (`ZCODE_DATA_BASE_DIR`) : identifiants
+/// chiffrés, sessions et réglages propres à l'agent — `<ws>/agents/<nom>/.autoclaw/zcode`.
+pub fn autoclaw_data_dir(ws: &Path, name: &str) -> PathBuf {
+    autoclaw_profile_dir(ws, name).join("zcode")
+}
+
+/// Secret du magasin d'identifiants du moteur (`ZCODE_CREDENTIAL_SECRET_FILE`) : chiffre
+/// `credentials.json` quand la plateforme n'a pas de trousseau (Windows en mode Node).
+pub fn autoclaw_secret_path(ws: &Path, name: &str) -> PathBuf {
+    autoclaw_profile_dir(ws, name).join("credential-secret")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

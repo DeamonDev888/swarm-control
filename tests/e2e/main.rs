@@ -8,6 +8,7 @@ mod all_agents;
 mod all_tools;
 mod antigravity;
 mod archetype;
+mod autoclaw;
 mod claude_auth;
 mod claude_resilience;
 mod claude_sessions;

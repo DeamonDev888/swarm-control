@@ -1,4 +1,4 @@
-swarm-control <version> — agents persistants (Claude Code, Hermes, Antigravity) en MCP
+swarm-control <version> — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw) en MCP
 
 USAGE (instance) : swarm-control [--port N] [--host H] [--workspace DIR] [--instance N] [--resident AGENT[,AGENT…]]
                    | swarm-control <commande>
@@ -31,9 +31,13 @@ Commandes d'instance :
   build <agent>        recompile le binaire dédié de l'agent (compilation cargo en
                        mode release ; journal dans <workspace>/logs/build-<agent>.log)
   doctor               diagnostics non destructifs du workspace
-  auth <action>        authentification Claude ou Hermes (--runner hermes) : login | status | logout
+  auth <action>        authentification Claude, Hermes (--runner hermes) ou AutoClaw (--runner autoclaw,
+                       --agent NAME) : login | status | logout
   hermes <cmd>         pilote Hermes nativement (status, login, logout, auth, model, fallback,
                        profile, skills, mcp, sessions, config, gateway, portal, doctor…)
+  autoclaw <cmd>       harnais AutoClaw : profiles | inspect | launch | stop [--force] | adopt |
+                       purge | models [<profil>] | doctor | login | status | logout
+                       (profils isolés : un profil = un dossier = un compte ; AUTOCLAW_PROFILES_ROOT)
 
 --port N              port d'écoute (défaut: premier libre de 23080..=23099)
 --host H              adresse d'écoute (défaut 127.0.0.1)

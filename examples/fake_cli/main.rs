@@ -4,6 +4,8 @@
 //!   `--resume X` conserve la session.
 //! - Hermes (`chat`) : prompt sur stdin (`--query-file -`), réponse sur stdout,
 //!   `session_id: …` sur stderr ; gère aussi `profile create|delete` et `config set`.
+//! - AutoClaw (`zcode.cjs`) : moteur headless factice, `-p <prompt> --json` (résumé JSON),
+//!   `login` / `logout` / `version`.
 //!
 //! Déclencheurs dans le prompt : `SLEEP` (dort 60 s), `DEADSESSION` (échoue si
 //! une session est reprise), `FAIL401` (401 tant que le jeton n'est pas celui
@@ -12,6 +14,7 @@
 
 mod args;
 mod auth;
+mod autoclaw;
 mod hermes;
 mod mcp;
 mod profile;
@@ -21,7 +24,11 @@ use std::io::Read;
 
 fn main() {
     let args = args::Args::from_env();
-    if profile::handle(&args) || hermes::handle(&args) || auth::handle(&args) {
+    if autoclaw::handle(&args)
+        || profile::handle(&args)
+        || hermes::handle(&args)
+        || auth::handle(&args)
+    {
         return;
     }
     let prompt = if args.is_antigravity() {

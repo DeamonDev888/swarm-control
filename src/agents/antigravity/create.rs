@@ -19,6 +19,16 @@ struct CopiedSource {
     effort: Option<String>,
     mode: Option<String>,
     account: Option<String>,
+    sandbox: Option<bool>,
+    skip_permissions: Option<bool>,
+    disable_slash_commands: Option<bool>,
+    agy_agent: Option<String>,
+    project: Option<String>,
+    remote_agent: Option<bool>,
+    remote_control: Option<bool>,
+    print_timeout: Option<String>,
+    json_schema: Option<String>,
+    add_dirs: Option<Value>,
     agy_settings: Option<Value>,
     skill: Option<String>,
 }
@@ -64,6 +74,36 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
     if let Some(v) = account {
         settings["account"] = json!(v);
     }
+    if let Some(v) = copied.sandbox {
+        settings["sandbox"] = json!(v);
+    }
+    if let Some(v) = copied.skip_permissions {
+        settings["skipPermissions"] = json!(v);
+    }
+    if let Some(v) = copied.disable_slash_commands {
+        settings["disableSlashCommands"] = json!(v);
+    }
+    if let Some(v) = copied.agy_agent {
+        settings["agyAgent"] = json!(v);
+    }
+    if let Some(v) = copied.project {
+        settings["project"] = json!(v);
+    }
+    if let Some(v) = copied.remote_agent {
+        settings["remoteAgent"] = json!(v);
+    }
+    if let Some(v) = copied.remote_control {
+        settings["remoteControl"] = json!(v);
+    }
+    if let Some(v) = copied.print_timeout {
+        settings["printTimeout"] = json!(v);
+    }
+    if let Some(v) = copied.json_schema {
+        settings["jsonSchema"] = json!(v);
+    }
+    if let Some(v) = copied.add_dirs {
+        settings["addDirs"] = v;
+    }
     if let Some(v) = copied.agy_settings {
         settings["agySettings"] = v;
     }
@@ -96,6 +136,16 @@ fn copy_source(ws: &Path, rel: &str) -> Result<CopiedSource, String> {
         effort: str_field(&src, "effort"),
         mode: str_field(&src, "mode"),
         account: str_field(&src, "account"),
+        sandbox: src.get("sandbox").and_then(Value::as_bool),
+        skip_permissions: src.get("skipPermissions").and_then(Value::as_bool),
+        disable_slash_commands: src.get("disableSlashCommands").and_then(Value::as_bool),
+        agy_agent: str_field(&src, "agyAgent"),
+        project: str_field(&src, "project"),
+        remote_agent: src.get("remoteAgent").and_then(Value::as_bool),
+        remote_control: src.get("remoteControl").and_then(Value::as_bool),
+        print_timeout: str_field(&src, "printTimeout"),
+        json_schema: str_field(&src, "jsonSchema"),
+        add_dirs: src.get("addDirs").cloned().filter(Value::is_array),
         agy_settings: src.get("agySettings").cloned().filter(|v| !v.is_null()),
         skill,
     })

@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 
-/// Noms réservés aux trois runners natifs à profils (jamais surchargeables en JSON).
-const NATIVE_RUNNERS: [&str; 4] = ["claude", "hermes", "antigravity", "arena"];
+/// Noms réservés aux runners natifs à profils (jamais surchargeables en JSON).
+const NATIVE_RUNNERS: [&str; 5] = ["claude", "hermes", "antigravity", "arena", "autoclaw"];
 
 /// Spécification complète d'un runner CLI générique, sérialisée en `camelCase`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -3,7 +3,7 @@ use crate::rpc::rpc;
 use serde_json::json;
 
 #[test]
-fn exposes_the_seven_tools() {
+fn exposes_the_eight_tools() {
     let h = start(&[]);
     let resp = rpc(&h, "tools/list", None, json!({}));
     let mut names: Vec<String> = resp["result"]["tools"]
@@ -18,6 +18,7 @@ fn exposes_the_seven_tools() {
         [
             "agent_config",
             "agent_resident",
+            "autoclaw_profile",
             "create_agent",
             "delete_agent",
             "list_agents",

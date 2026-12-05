@@ -8,8 +8,9 @@ pub fn invalid(msg: impl Into<String>) -> ToolError {
 }
 
 pub fn parse_runner(s: &str) -> Result<Runner, ToolError> {
-    Runner::parse(s)
-        .ok_or_else(|| invalid(format!("runner inconnu '{s}' (claude | hermes | antigravity)")))
+    Runner::parse(s).ok_or_else(|| {
+        invalid(format!("runner inconnu '{s}' (claude | hermes | antigravity | arena | autoclaw)"))
+    })
 }
 
 pub fn opt_runner(s: &Option<String>) -> Result<Option<Runner>, ToolError> {

@@ -2,7 +2,7 @@
 
 pub fn text() -> String {
     format!(
-        "swarm-control {} — agents persistants (Claude Code, Hermes, Antigravity) en MCP\n\n\
+        "swarm-control {} — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw) en MCP\n\n\
          USAGE (instance) : swarm-control [--port N] [--host H] [--workspace DIR] [--instance N] [--resident AGENT[,AGENT…]]\n\
          \x20                  | swarm-control <commande>\n\
          USAGE (agent)    : swarm-control --agent AGENT [--port N] [--bridge [N]] [--host H] [--workspace DIR]\n\
@@ -32,9 +32,13 @@ pub fn text() -> String {
          \x20 build <agent>        recompile le binaire dédié de l'agent (compilation cargo en\n\
          \x20                      mode release ; journal dans <workspace>/logs/build-<agent>.log)\n\
          \x20 doctor               diagnostics non destructifs du workspace\n\
-         \x20 auth <action>        authentification Claude ou Hermes (--runner hermes) : login | status | logout\n\
+         \x20 auth <action>        authentification Claude, Hermes (--runner hermes) ou AutoClaw (--runner autoclaw,\n\
+         \x20                      --agent NAME) : login | status | logout\n\
          \x20 hermes <cmd>         pilote Hermes nativement (status, login, logout, auth, model, fallback,\n\
-         \x20                      profile, skills, mcp, sessions, config, gateway, portal, doctor…)\n\n\
+         \x20                      profile, skills, mcp, sessions, config, gateway, portal, doctor…)\n\
+         \x20 autoclaw <cmd>       harnais AutoClaw : profiles | inspect | launch | stop [--force] | adopt |\n\
+         \x20                      purge | models [<profil>] | doctor | login | status | logout\n\
+         \x20                      (profils isolés : un profil = un dossier = un compte ; AUTOCLAW_PROFILES_ROOT)\n\n\
          --port N              port d'écoute (défaut: premier libre de 23080..=23099)\n\
          --host H              adresse d'écoute (défaut 127.0.0.1)\n\
          --workspace DIR       racine du workspace (.claude/, .mcp.json, bridge/)\n\

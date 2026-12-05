@@ -16,6 +16,7 @@ mod agents;
 mod args;
 mod ask;
 mod auth;
+mod autoclaw;
 mod build;
 mod compiled;
 mod config;
@@ -155,6 +156,7 @@ fn run_with(default_agent: Option<String>, args: impl IntoIterator<Item = String
             auth::run(&options, agent, action, *claudeai, *console, *sso, email.as_deref())
         }
         Command::Hermes { args } => hermes::run(&options, agent, args),
+        Command::Autoclaw { args } => autoclaw::run(&options, agent, args),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -252,6 +254,7 @@ mod tests {
             .needs_agent()
         );
         assert!(!Command::Hermes { args: vec!["status".into()] }.needs_agent());
+        assert!(!Command::Autoclaw { args: vec!["profiles".into()] }.needs_agent());
         assert!(!Command::Schema { tool: "ask".into() }.needs_agent());
         assert!(Command::Memory { action: "search".into(), rest: Vec::new() }.needs_agent());
         assert!(Command::Reload.needs_agent());

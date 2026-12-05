@@ -14,13 +14,13 @@ Un module ne dépend que des couches **au-dessus** de lui dans ce tableau (plus 
 |---|---|---|---|
 | 1 | `store` | JSON atomique, horloge | `json_file.rs`, `clock.rs` |
 | 2 | `config` | workspace, `.env`, interpolation `$VAR`, home Hermes, délais | `workspace.rs`, `dotenv.rs`, `env.rs`, `interpolate.rs`, `hermes_home.rs`, `timeouts.rs`, `state.rs` |
-| 3 | `binaries` | localisation de `claude` et `hermes` | `claude.rs`, `hermes.rs`, `path_lookup.rs` |
+| 3 | `binaries` | localisation de `claude`, `hermes` et `autoclaw` (+ moteur zcode) | `claude.rs`, `hermes.rs`, `autoclaw.rs`, `path_lookup.rs` |
 | 4 | `state` | état persistant **par agent** : un fichier `bridge/state/<runner>-<agent>.json` | `doc.rs`, `path.rs` |
 | 5 | `sessions` | session d'un agent, dans son état | `get.rs`, `save.rs`, `delete.rs`, `entry.rs` |
 | 6 | `process` | lancer, capturer, attendre, tuer un arbre de processus | `run.rs`, `readers.rs`, `wait.rs`, `kill.rs`, `alive.rs`, `stdin.rs`, `utf8.rs` |
 | 7 | `owners` | **bail** d'un agent : un seul process le fait tourner (inter-process) | `acquire.rs`, `takeover.rs`, `lease.rs`, `holder.rs`, `inspect.rs`, `sweep.rs` |
 | 8 | `registry` | runs vivants (mémoire) + dernier run sur disque + bail + balayeur | `index.rs`, `live_run.rs`, `lifecycle.rs`, `disk.rs`, `sweeper.rs`, `output_buffer.rs` |
-| 9 | `agents` | créer / lister / modifier / supprimer un agent | `claude/`, `hermes/`, `list/`, `lookup.rs`, `paths.rs`, `secrets.rs` |
+| 9 | `agents` | créer / lister / modifier / supprimer un agent | `claude/`, `hermes/`, `autoclaw/`, `list/`, `lookup.rs`, `paths.rs`, `secrets.rs` |
 | 10 | `runners` | cycle d'un run : reprise de session, lancement, retente, garde anti-panique | `execute.rs`, `prepare.rs`, `guard.rs`, `claude/`, `hermes/` |
 | 10b | `peers` | client MCP minimal (std) vers un autre serveur LiteMCP | `call.rs`, `http.rs`, `url.rs` |
 | 11 | `residents` | **agents résidents** : serveur MCP propre, file, fil de travail, hébergement | `start.rs`, `stop.rs`, `host.rs`, `ctx.rs`, `inbox.rs`, `worker.rs`, `waiting.rs`, `server.rs`, `reset.rs`, `mcp/`, `bridge/` (pont HTTP, dialecte Discord) |

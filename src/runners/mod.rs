@@ -8,6 +8,7 @@
 
 mod antigravity;
 mod arena;
+mod autoclaw;
 mod claude;
 mod end;
 mod execute;
