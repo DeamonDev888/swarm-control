@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.1] - 2026-12-05
+
+### Retiré
+
+- **Runner natif `arena`** (introduit en 0.6.0) : les agents d'AgentArena sont désormais opérés par les harness fournis (Hermes, AutoClaw…), sans runner dédié. `arena` n'est plus un runner valide.
+
+### Modifié
+
+- **Hermes** : modèle par défaut des nouveaux profils `MiniMax-M4` (plus récent modèle MiniMax servi par l'API ; `MiniMax-M3.1` seul n'existe pas, seulement `MiniMax-M3.1-Flash`).
+
+### Corrigé
+
+- **Hermes : en-têtes MCP HTTP** (`Authorization`…) rendus dans `config.yaml` des profils, avec interpolation `${VAR}` depuis le `.env` du profil.
+- **Hermes ≤ 0.19** : repli sur `chat -q` quand l'aide ne liste pas `--query-file` (prompt limité à la taille d'un argument, erreur `PROMPT_TOO_LONG` au-delà).
+
 ## [0.7.0] - 2026-12-04
 
 ### Ajouté
@@ -19,16 +34,6 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 - **Intégration complète d'Antigravity CLI (`agy` 1.5+)** :
   - Prise en charge complète des options CLI par agent (`settings_<nom>.json` et variables `AGY_*`) : `--effort` (`low|medium|high|xhigh|max`), `--mode` (`accept-edits|auto|plan`), `--sandbox`, `--dangerously-skip-permissions` (`skipPermissions`), `--disable-slash-commands`, `--agent` (`agyAgent`), `--project`, `--remote-agent`, `--remote-control`, `--print-timeout`, `--json-schema`, `--add-dir` (`addDirs` répétable) et `--settings`.
   - `agent_config(set)` accepte désormais `mode` (`accept-edits | auto | plan`) pour Antigravity et synchronise les clés racine de `settings_<nom>.json` avec les variables `AGY_*`.
-
-## [0.6.0] - 2026-12-04
-
-### Ajouté
-
-- **Runner natif `arena` (AgentArena)** : swarm-control crée, héberge et exécute les agents de trading d'AgentArena.
-  - `create_agent {runner:"arena"}` délègue l'identité à `arena swarm add` (clé Ed25519, bloc `[[agents]]` d'`arena.toml`) et rend l'agent résident ; `delete_agent` appelle `arena swarm remove`, `agent_config`, `list_agents` et `run_control` connaissent le runner.
-  - Un tour lance `arena swarm turn <agent>` (prompt sur stdin) : enveloppe `arena-turn/1` du conductor (tick, réveil, compaction) ou message libre d'un opérateur.
-  - Au démarrage, l'instance rend résidents tous les agents `arena` du workspace (`SWARM_ARENA_AUTOHOST=0` pour désactiver).
-  - Nouvelles variables : `ARENA_BIN`, `ARENA_CONFIG`, `ARENA_ENV_FILE`, `ARENA_TURN_TIMEOUT_SECS`, `SWARM_ARENA_AUTOHOST`.
 
 ## [0.5.0] - 2026-12-04
 

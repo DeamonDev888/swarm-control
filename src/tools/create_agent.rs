@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 const DESCRIPTION: &str = "Crée un agent persistant. Claude : profil agents/<nom>/.claude (prompt, \
     settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil \
-    agents/<nom>/.antigravity (CLI agy). Arena : identité AgentArena. Autoclaw : profil AutoClaw \
+    agents/<nom>/.antigravity (CLI agy). Autoclaw : profil AutoClaw \
     <nom> adopté ou créé, moteur zcode isolé (tours par run_agent {runner:\"autoclaw\"}, fenêtre par \
     autoclaw_profile). Le prompt définit sa persona ; avec template, la persona \
     du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir \
@@ -263,9 +263,7 @@ fn handle(a: Args) -> ToolResult {
             Err(message) => out["executableError"] = json!(message),
         }
     }
-    // Un agent arena est toujours résident : le conductor d'AgentArena l'opère par sa file
-    // et MCP Control l'affiche dans l'onglet Swarm.
-    if a.resident || runner == Runner::Arena {
+    if a.resident {
         add_residency(&mut out, &ws, runner, &a.name);
     }
     Ok(out)

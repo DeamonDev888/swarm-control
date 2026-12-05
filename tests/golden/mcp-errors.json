@@ -8,7 +8,7 @@
     "case": "invalid arguments",
     "code": -32602,
     "issues": [
-      "`arguments.runner`: must be one of claude, hermes, antigravity, arena, autoclaw"
+      "`arguments.runner`: must be one of claude, hermes, antigravity, autoclaw"
     ]
   },
   {

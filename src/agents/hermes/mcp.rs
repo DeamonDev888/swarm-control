@@ -37,10 +37,26 @@ pub fn write_blocks(profile_dir: &Path, blocks: &[(String, Vec<String>)]) -> Res
     std::fs::write(&config_path, body).map_err(io)
 }
 
-/// Lignes YAML du corps d'un serveur (`url` ou `command` + `args`), indentées de 4.
+/// Lignes YAML du corps d'un serveur (`url` [+ `headers`] ou `command` + `args`), indentées de 4.
+///
+/// Les valeurs de `headers` peuvent référencer une variable du `.env` du profil (`${NOM}`,
+/// résolue par Hermes au lancement) : le secret reste dans le `.env`, jamais dans `config.yaml`.
 pub fn render_body(cfg: &Value) -> Vec<String> {
     if let Some(url) = cfg.get("url").and_then(Value::as_str) {
-        return vec![format!("    url: {}", yaml_scalar(url))];
+        let mut lines = vec![format!("    url: {}", yaml_scalar(url))];
+        if let Some(headers) = cfg.get("headers").and_then(Value::as_object) {
+            let rendered: Vec<String> = headers
+                .iter()
+                .filter_map(|(k, v)| {
+                    v.as_str().map(|v| format!("      {}: {}", yaml_scalar(k), yaml_scalar(v)))
+                })
+                .collect();
+            if !rendered.is_empty() {
+                lines.push("    headers:".into());
+                lines.extend(rendered);
+            }
+        }
+        return lines;
     }
     let Some(command) = cfg.get("command").and_then(Value::as_str) else {
         return Vec::new();
@@ -72,5 +88,21 @@ mod tests {
         let cmd = render_body(&json!({"command": "node", "args": ["db.js"]}));
         assert_eq!(cmd, vec!["    command: node", "    args:", "    - db.js"]);
         assert!(render_body(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn renders_http_headers_keeping_env_references() {
+        let body = render_body(&json!({
+            "url": "http://127.0.0.1:23080/mcp",
+            "headers": {"Authorization": "Bearer ${ARENA_AGENT_TOKEN}"}
+        }));
+        assert_eq!(
+            body,
+            vec![
+                "    url: http://127.0.0.1:23080/mcp",
+                "    headers:",
+                "      Authorization: \"Bearer ${ARENA_AGENT_TOKEN}\"",
+            ]
+        );
     }
 }

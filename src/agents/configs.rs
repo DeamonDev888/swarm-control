@@ -14,7 +14,6 @@ pub fn get_configs(
         Runner::Claude => claude::configs::read(ws, name),
         Runner::Hermes => hermes::configs::read(name),
         Runner::Antigravity => antigravity::configs::read(ws, name),
-        Runner::Arena => super::arena::configs::read(ws, name),
         Runner::Autoclaw => autoclaw::configs::read(ws, name),
     })
 }

@@ -546,7 +546,7 @@ fn parse_instance(raw: &str) -> Result<u32, String> {
 
 fn parse_runner(raw: &str) -> Result<Runner, String> {
     Runner::parse(raw).ok_or_else(|| {
-        format!("runner: claude, hermes, antigravity, arena ou autoclaw attendu (reçu « {raw} »)")
+        format!("runner: claude, hermes, antigravity ou autoclaw attendu (reçu « {raw} »)")
     })
 }
 

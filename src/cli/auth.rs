@@ -21,10 +21,6 @@ pub fn run(
         Some(Runner::Antigravity) => {
             Err("auth: Antigravity gère son authentification via le CLI `agy`.".into())
         }
-        Some(Runner::Arena) => Err(
-            "auth: les agents arena utilisent les clés LLM et Ed25519 d'arena.env (AgentArena)."
-                .into(),
-        ),
         Some(Runner::Autoclaw) => run_autoclaw(options, agent, action, options.provider.as_deref()),
     }
 }
