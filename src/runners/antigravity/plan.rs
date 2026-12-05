@@ -43,15 +43,12 @@ pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> 
         env.entry("AGY_ACCOUNT".to_string()).or_insert_with(|| json!(acc));
     }
     let agy_settings = pick_agy_settings(settings.as_ref());
-    let skip_permissions = pick_bool(settings.as_ref(), &env, "skipPermissions", "AGY_SKIP_PERMISSIONS");
+    let skip_permissions =
+        pick_bool(settings.as_ref(), &env, "skipPermissions", "AGY_SKIP_PERMISSIONS");
     let sandbox = pick_bool(settings.as_ref(), &env, "sandbox", "AGY_SANDBOX").unwrap_or(false);
-    let disable_slash_commands = pick_bool(
-        settings.as_ref(),
-        &env,
-        "disableSlashCommands",
-        "AGY_DISABLE_SLASH_COMMANDS",
-    )
-    .unwrap_or(false);
+    let disable_slash_commands =
+        pick_bool(settings.as_ref(), &env, "disableSlashCommands", "AGY_DISABLE_SLASH_COMMANDS")
+            .unwrap_or(false);
     let agy_agent = pick_str(settings.as_ref(), &env, "agyAgent", "AGY_AGENT");
     let project = pick_str(settings.as_ref(), &env, "project", "AGY_PROJECT");
     let remote_agent =

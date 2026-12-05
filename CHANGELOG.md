@@ -16,6 +16,10 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
   - `delete_agent` supprime l'agent mais **conserve le dossier du profil AutoClaw** ; `purge` est l'action destructrice explicite.
   - `list_agents`, `templates`, `memory`, `run_control`, `peers`, `registry`, `schema`, `doctor`, errors : le runner `autoclaw` est câblé partout comme les autres natifs.
   - Nouvelles variables : `AUTOCLAW_BIN`, `AUTOCLAW_ENGINE`, `AUTOCLAW_PROFILES_ROOT`, `AUTOCLAW_TURN_TIMEOUT_SECS`.
+- **Intégration complète d'Antigravity CLI (`agy` 1.5+)** :
+  - Prise en charge complète des options CLI par agent (`settings_<nom>.json` et variables `AGY_*`) : `--effort` (`low|medium|high|xhigh|max`), `--mode` (`accept-edits|auto|plan`), `--sandbox`, `--dangerously-skip-permissions` (`skipPermissions`), `--disable-slash-commands`, `--agent` (`agyAgent`), `--project`, `--remote-agent`, `--remote-control`, `--print-timeout`, `--json-schema`, `--add-dir` (`addDirs` répétable) et `--settings`.
+  - `agent_config(set)` accepte désormais `mode` (`accept-edits | auto | plan`) pour Antigravity et synchronise les clés racine de `settings_<nom>.json` avec les variables `AGY_*`.
+
 ## [0.6.0] - 2026-12-04
 
 ### Ajouté

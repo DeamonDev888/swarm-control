@@ -80,13 +80,15 @@
           ]
         },
         "mode": {
-          "description": "AutoClaw (set) : mode de permission d'un tour (yolo, build, edit, plan, guarded)",
+          "description": "AutoClaw (yolo, build, edit, plan, guarded) ou Antigravity (accept-edits, auto, plan)",
           "enum": [
             "yolo",
             "build",
             "edit",
             "plan",
-            "guarded"
+            "guarded",
+            "accept-edits",
+            "auto"
           ],
           "type": [
             "string",
