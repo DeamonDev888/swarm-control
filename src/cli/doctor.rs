@@ -106,7 +106,6 @@ fn template_checks(checks: &mut Checks, options: &Options, ws: &Path, agent: &st
         Runner::Claude => binaries::claude_binary(),
         Runner::Hermes => binaries::hermes_binary(),
         Runner::Antigravity => binaries::antigravity_binary(),
-        Runner::Arena => binaries::arena_binary(),
         Runner::Autoclaw => binaries::autoclaw_binary(),
     };
     if binary.is_file() {

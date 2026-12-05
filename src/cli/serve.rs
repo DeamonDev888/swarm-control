@@ -39,30 +39,11 @@ pub fn start(options: Options) -> ExitCode {
         eprintln!("swarm-control: {e}");
         return ExitCode::FAILURE;
     }
-    host_arena_agents(&options.residents, &cfg.workspace);
     match server::serve(&instance::name(number), &options.host, options.port, &cfg.workspace) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("swarm-control: {e}");
             ExitCode::FAILURE
-        }
-    }
-}
-
-/// Les agents arena (AgentArena) sont résidents dès le démarrage de l'instance : le conductor
-/// les opère par leur file, MCP Control les affiche. `SWARM_ARENA_AUTOHOST=0` désactive.
-/// Un échec (agent déjà hébergé ailleurs…) est signalé sans bloquer le démarrage.
-fn host_arena_agents(already: &[String], ws: &Path) {
-    if config::var("SWARM_ARENA_AUTOHOST").is_some_and(|v| v.trim() == "0") {
-        return;
-    }
-    for agent in agents::list(ws) {
-        if agent.runner != agents::Runner::Arena || already.contains(&agent.name) {
-            continue;
-        }
-        match residents::start(ws, agents::Runner::Arena, &agent.name, None) {
-            Ok(info) => eprintln!("agent arena résident {} → {}", info.agent, info.url),
-            Err(e) => eprintln!("swarm-control: agent arena {} non hébergé : {e}", agent.name),
         }
     }
 }

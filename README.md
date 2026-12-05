@@ -23,7 +23,7 @@ Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par
 
 ---
 
-Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`) et **AgentArena** (`arena`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
+Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-live-strip.svg" alt="swarm-control — agents de l'essaim : coordinator, coder, explorer, browser, monitor, verifier" width="740" />
@@ -302,24 +302,6 @@ Bon à savoir :
 - Plusieurs serveurs sur la même machine ? Chacun prend un numéro (`swarm-control-1`, `-2`…, ou `--instance N`).
 
 Guide détaillé : [docs/RESIDENT-AGENTS.md](docs/RESIDENT-AGENTS.md).
-
-### Agents de l'arène (runner `arena`)
-
-Le runner `arena` héberge les agents de trading d'[AgentArena](https://github.com/DeamonDev888/AgentArena) :
-swarm-control les **crée**, les rend **résidents** (visibles dans l'onglet Swarm de MCP Control) et exécute
-chacun de leurs tours ; l'identité (clé Ed25519, bloc `[[agents]]` d'`arena.toml`) et la conversation de saison
-(Postgres) restent gérées par le binaire `arena`.
-
-```text
-create_agent(name:"trade8", runner:"arena", class:"trading", prompt:"Tu es…")   ← arena swarm add (toujours résident)
-run_agent(runner:"arena", agentName:"trade8", prompt:"Où en es-tu ?")         ← message d'opérateur hors tick
-delete_agent(name:"trade8", runner:"arena")                                   ← arena swarm remove
-```
-
-- Un tour lance `arena swarm turn <agent>` (prompt sur stdin) ; le conductor d'AgentArena envoie ses ticks,
-  réveils et compactions par `run_agent`, routés dans la file du résident.
-- Au démarrage, l'instance rend résidents tous les agents `arena` du workspace.
-- Profil : `<workspace>/agents/<nom>/.arena/{prompt.md, settings.json}`, sans aucun secret.
 
 ### Agents AutoClaw (runner `autoclaw`)
 

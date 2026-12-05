@@ -9,7 +9,6 @@
 //! (`create`, `update`, `delete`, `configs`) y aiguillent vers le bon runner.
 
 mod antigravity;
-pub(crate) mod arena;
 pub(crate) mod autoclaw;
 mod claude;
 pub mod compile;
@@ -43,7 +42,7 @@ pub use lookup::{exists_for, peek_runner, resolve};
 pub use name::validate_name;
 pub use paths::{
     antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path,
-    arena_settings_path, autoclaw_data_dir, autoclaw_prompt_path, autoclaw_secret_path,
+    autoclaw_data_dir, autoclaw_prompt_path, autoclaw_secret_path,
     autoclaw_settings_path, claude_mcp_path, claude_prompt_path, claude_settings_path,
     global_mcp_path, hermes_profile_dir, profile_dir,
 };

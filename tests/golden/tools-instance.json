@@ -131,8 +131,7 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena",
-            "autoclaw"
+                        "autoclaw"
           ],
           "type": [
             "string",
@@ -184,8 +183,7 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena",
-            "autoclaw"
+                        "autoclaw"
           ],
           "type": [
             "string",
@@ -363,8 +361,7 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena",
-            "autoclaw"
+                        "autoclaw"
           ],
           "type": [
             "string",
@@ -419,8 +416,7 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena",
-            "autoclaw"
+                        "autoclaw"
           ],
           "type": [
             "string",
@@ -730,8 +726,7 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena",
-            "autoclaw"
+                        "autoclaw"
           ],
           "type": [
             "string",
