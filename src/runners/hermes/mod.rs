@@ -55,8 +55,14 @@ fn query_file_supported() -> bool {
             .env("TERM", "dumb");
         match cmd.output() {
             Ok(out) => {
-                String::from_utf8_lossy(&out.stdout).contains("--query-file")
-                    || String::from_utf8_lossy(&out.stderr).contains("--query-file")
+                let help = format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&out.stdout),
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                // Repli sur `-q` seulement si l'aide liste explicitement `--query` sans
+                // `--query-file` (Hermes <= 0.19) ; aide absente ou muette : comportement nominal.
+                !(help.contains("--query") && !help.contains("--query-file"))
             }
             // Binaire introuvable : on garde le comportement historique, l'erreur de lancement
             // sera celle de `process::run`.
