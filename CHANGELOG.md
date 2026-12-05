@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.0] - 2026-12-04
+
+### Ajouté
+
+- **Runner natif `autoclaw` (AutoClaw de Z.AI)** : un agent = un profil du harnais multi-profils (un profil = un dossier = un compte). Guide : [docs/AUTOCLAW.md](docs/AUTOCLAW.md).
+  - **Tour headless par le moteur `zcode.cjs` embarqué** (`AutoClaw2 zcode.cjs -p … --cwd … --mode … --resume … --json`, `ELECTRON_RUN_AS_NODE=1`), avec dossier de données et secret de magasin d'identifiants propres à chaque agent : identifiants, sessions et réglages ne sortent jamais du profil de l'agent. `swarm-control auth login|status|logout --runner autoclaw [--agent N] [--provider zai|bigmodel]` gère cette connexion ; **aucun jeton de l'application n'est extrait** (jamais de déchiffrement de `account-credentials.enc`).
+  - **Commande `swarm-control autoclaw <cmd>`** et **outil MCP `autoclaw_profile`** (8ᵉ outil) : `list`/`profiles` (profils, comptes publics, instances, catalogue de modèles), `inspect`, `launch`/`stop [--force]` (fenêtre d'un profil, détection d'instance par `Get-CimInstance`/`ps` sans unsafe), `adopt` (agent lié à un profil existant), `purge` (suppression explicite et gardée du dossier d'un profil), `models`, `doctor`.
+  - `create_agent {runner:"autoclaw", model, provider}` adopte le profil du même nom (compte et données conservés) et prépare le moteur ; `run_agent` reprend la session `sess_…` rendue par le moteur (relance à neuf une fois si la session est morte) ; `agent_config` expose `prompt.md`, `settings.json` et l'état de connexion du moteur (`engine.json`), secrets masqués.
+  - `delete_agent` supprime l'agent mais **conserve le dossier du profil AutoClaw** ; `purge` est l'action destructrice explicite.
+  - `list_agents`, `templates`, `memory`, `run_control`, `peers`, `registry`, `schema`, `doctor`, errors : le runner `autoclaw` est câblé partout comme les autres natifs.
+  - Nouvelles variables : `AUTOCLAW_BIN`, `AUTOCLAW_ENGINE`, `AUTOCLAW_PROFILES_ROOT`, `AUTOCLAW_TURN_TIMEOUT_SECS`.
+- **Intégration complète d'Antigravity CLI (`agy` 1.5+)** :
+  - Prise en charge complète des options CLI par agent (`settings_<nom>.json` et variables `AGY_*`) : `--effort` (`low|medium|high|xhigh|max`), `--mode` (`accept-edits|auto|plan`), `--sandbox`, `--dangerously-skip-permissions` (`skipPermissions`), `--disable-slash-commands`, `--agent` (`agyAgent`), `--project`, `--remote-agent`, `--remote-control`, `--print-timeout`, `--json-schema`, `--add-dir` (`addDirs` répétable) et `--settings`.
+  - `agent_config(set)` accepte désormais `mode` (`accept-edits | auto | plan`) pour Antigravity et synchronise les clés racine de `settings_<nom>.json` avec les variables `AGY_*`.
+
 ## [0.6.0] - 2026-12-04
 
 ### Ajouté

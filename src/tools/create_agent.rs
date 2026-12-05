@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 
 const DESCRIPTION: &str = "Crée un agent persistant. Claude : profil agents/<nom>/.claude (prompt, \
     settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil \
-    agents/<nom>/.antigravity (CLI agy). Le prompt définit sa persona ; avec template, la persona \
+    agents/<nom>/.antigravity (CLI agy). Arena : identité AgentArena. Autoclaw : profil AutoClaw \
+    <nom> adopté ou créé, moteur zcode isolé (tours par run_agent {runner:\"autoclaw\"}, fenêtre par \
+    autoclaw_profile). Le prompt définit sa persona ; avec template, la persona \
     du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir \
     list_agents {templates:true}. resident:true le rend aussitôt résident (serveur MCP propre, file de \
     demandes). executable:true génère un crate sous <workspace>/agents/<nom>/build/ et lance \
@@ -130,6 +132,16 @@ fn handle(a: Args) -> ToolResult {
         .transpose()?
         .or_else(|| loaded.as_ref().and_then(|l| l.runner))
         .unwrap_or(Runner::Claude);
+    // Un agent autoclaw vit dans sa fenêtre AutoClaw (autoclaw_profile {action:"launch"}),
+    // pas dans un serveur MCP résident de swarm-control.
+    if runner == Runner::Autoclaw
+        && (a.resident || a.executable.unwrap_or(false) || a.unit.unwrap_or(false))
+    {
+        return Err(invalid(
+            "resident/executable/unit : un agent autoclaw n'est pas résident ; sa fenêtre se lance par \
+             autoclaw_profile {action:\"launch\", profile:<nom>} et ses tours par run_agent {runner:\"autoclaw\"}.",
+        ));
+    }
     // Variables requises : absentes → refus avant création (l'agent serait inutilisable).
     if let Some(l) = &loaded {
         let missing = templates::missing_vars(&l.template);

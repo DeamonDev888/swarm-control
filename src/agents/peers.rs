@@ -48,6 +48,8 @@ pub fn refresh(ws: &Path, runner: Runner, agent: &str) -> Result<(), String> {
         Runner::Antigravity => antigravity(ws, agent),
         // Les agents arena ne parlent qu'au desk `agent-arena` : pas de pairs injectés.
         Runner::Arena => Ok(()),
+        // Les serveurs MCP d'un agent autoclaw se règlent dans son dossier de données zcode.
+        Runner::Autoclaw => Ok(()),
     }
 }
 

@@ -17,13 +17,13 @@
 **Des agents IA qui se souviennent, tournent en continu et se parlent entre eux.**
 Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par [LiteMCP](https://github.com/DeamonDev888/litemcp).
 
-[Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Interface graphique](#interface-graphique--mcp-control) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-7-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
+[Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Interface graphique](#interface-graphique--mcp-control) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-8-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
 ---
 
-Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`) et **AgentArena** (`arena`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
+Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`) et **AgentArena** (`arena`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-live-strip.svg" alt="swarm-control — agents de l'essaim : coordinator, coder, explorer, browser, monitor, verifier" width="740" />
@@ -73,7 +73,7 @@ swarm-control doctor
 ```
 
 `doctor` passe tout en revue et affiche `✓` ou `✗` pour chaque point : le workspace, les droits d'écriture,
-**quels runners sont installés** (`claude`, `hermes`, `agy`) et l'état d'authentification Claude et Hermes. Il vous en faut **au moins un**.
+**quels runners sont installés** (`claude`, `hermes`, `agy`, `autoclaw`) et l'état d'authentification Claude, Hermes et AutoClaw. Il vous en faut **au moins un**.
 
 > **Compte Claude (Pro / Max / Team)** : connectez votre compte Claude une fois avec `swarm-control auth login` (lance l'OAuth officiel `claude auth login`) ; vous n'avez pas besoin de clé `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`. Vérifiez à tout moment avec `swarm-control auth status`.
 >
@@ -137,7 +137,7 @@ Si vous préférez piloter votre essaim visuellement, [**MCP Control**](https://
 ![MCP Control — vue Essaim Swarm : topologie en direct, indicateurs KPI, orchestrateurs et agents résidents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
 
 - **Topologie en direct (`LIVE`)** : orchestrateurs, agents résidents MCP, compteurs KPI et logos animés par classe d'agent.
-- **Studio de création d'agent** : choix guidé de l'archétype/modèle métier, du runner natif (`claude`, `hermes`, `antigravity`), de la classe SVG animée et du modèle IA :
+- **Studio de création d'agent** : choix guidé de l'archétype/modèle métier, du runner natif (`claude`, `hermes`, `antigravity`, `autoclaw`), de la classe SVG animée et du modèle IA :
 
 ![MCP Control — Studio de création d'agent Swarm : archétypes, runners natifs et emblèmes SVG animés](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
 
@@ -234,7 +234,8 @@ swarm-control [COMMANDE] [OPTIONS]        swarm-control --help pour le détail
 | Commande | À quoi ça sert |
 |---|---|
 | *(aucune)* ou `serve` | démarre le serveur MCP (ou l'agent seul, en mode agent) |
-| `auth <action>` | authentification Claude ou Hermes (`--runner hermes`, `--provider P`) : `login`, `status`, `logout` |
+| `auth <action>` | authentification Claude, Hermes (`--runner hermes`, `--provider P`) ou AutoClaw (`--runner autoclaw`, `--agent NAME`, `--provider zai|bigmodel`) : `login`, `status`, `logout` |
+| `autoclaw <cmd>` | pilote le harnais AutoClaw : `profiles`, `inspect`, `launch`, `stop [--force]`, `adopt`, `purge`, `models`, `doctor`, `login`, `status`, `logout` (profils isolés : un profil = un dossier = un compte ; [docs/AUTOCLAW.md](docs/AUTOCLAW.md)) |
 | `hermes <cmd> [args…]` | pilote Hermes nativement (`status [--json]`, `login [P]`, `logout [P]`, `auth`, `model`, `fallback`, `profile`, `skills`, `mcp`, `sessions`, `config`, `gateway`, `portal`, `doctor`… ; `--agent P` pour cibler un profil) |
 | `doctor` | diagnostic de l'installation : ✓ / ✗ |
 | `agents` | liste les agents et où ils tournent |
@@ -261,7 +262,7 @@ fenêtre, pas un cron complet.
 
 ---
 
-## Les 7 outils MCP
+## Les 8 outils MCP
 
 Ce sont les outils que votre client MCP (Claude Code…) voit quand il est branché sur `swarm-control`.
 
@@ -273,7 +274,8 @@ Ce sont les outils que votre client MCP (Claude Code…) voit quand il est branc
 | `agent_resident` | Résidence d'un agent : `start` (l'allume), `stop` (l'éteint), `list` (ceux qui sont allumés, avec leur URL). |
 | `list_agents` | Tous les agents, leur classe (logo), leur session, leur run en cours, leur adresse s'ils sont résidents ; `details:true` ajoute modèle, serveurs MCP et taille du prompt. `templates:true` liste à la place les modèles : les 12 intégrés et ceux de `<workspace>/templates/` (`create_agent {template}` les instancie ; `swarm-control templates` fait la même chose en CLI). |
 | `agent_config` | `get` : fichiers d'un agent, **secrets masqués** (`auth.json` inclus pour Hermes). `set` : change modèle, `provider` (Hermes), classe, serveurs MCP, variables, prompt. |
-| `delete_agent` | Supprime l'agent, sa session et son exécutable dédié (refusé s'il est en train de travailler). |
+| `delete_agent` | Supprime l'agent, sa session et son exécutable dédié (refusé s'il est en train de travailler). Pour `autoclaw` : supprime l'agent, **conserve le dossier du profil AutoClaw** (compte et données ; `autoclaw_profile {purge}` le supprime explicitement). |
+| `autoclaw_profile` | Harnais AutoClaw : `list` (profils, comptes, instances, modèles), `inspect`, `launch`/`stop` (fenêtre d'un profil), `adopt` (crée l'agent lié au profil), `purge` (supprime dossier du profil — refusé si l'agent existe ou la fenêtre tourne), `models` (catalogue de modèles des comptes), `doctor`. |
 
 Chaque outil publie un JSON Schema : les arguments invalides sont refusés avec la liste des problèmes.
 
@@ -319,6 +321,27 @@ delete_agent(name:"trade8", runner:"arena")                                   �
 - Au démarrage, l'instance rend résidents tous les agents `arena` du workspace.
 - Profil : `<workspace>/agents/<nom>/.arena/{prompt.md, settings.json}`, sans aucun secret.
 
+### Agents AutoClaw (runner `autoclaw`)
+
+Le runner `autoclaw` pilote [AutoClaw](https://z.ai) — l'application desktop multi-profils (un profil =
+un dossier = un compte Z.AI / BigModel). Un **agent** swarm-control = un **profil** AutoClaw :
+
+```text
+create_agent(name:"compte9", runner:"autoclaw", model:"GLM-5.3-Flash")     ← profil dédié + moteur isolé
+run_agent(runner:"autoclaw", agentName:"compte9", prompt:"…")              ← tour headless (moteur zcode)
+autoclaw_profile(action:"launch", profile:"compte9")                      ← ouvre la fenêtre du profil
+```
+
+- **Deux vies par profil** : la fenêtre (application, son compte) et le tour headless (moteur `zcode.cjs`
+  embarqué, lancé en mode Node avec son propre dossier de données et sa propre connexion —
+  `swarm-control auth login --runner autoclaw --agent <nom>`). Les jetons de l'application ne sont
+  jamais extraits : swarm-control ne lit que `account-profile.json` et `remote-snapshot.json`.
+- `autoclaw profiles` / `autoclaw_profile {action:"list"}` listent profils, comptes, instances et
+  catalogue de modèles (`GLM-5.3-Flash`, `GLM-5.4`…) ; `adopt` crée l'agent d'un profil existant,
+  `purge` supprime explicitement le dossier d'un profil (refusé si l'agent existe ou la fenêtre tourne).
+- `delete_agent` conserve le dossier du profil ; `stop [--force]` ferme la fenêtre d'un profil.
+
+Guide complet : [docs/AUTOCLAW.md](docs/AUTOCLAW.md).
 ### Mémoire native
 
 Un agent résident garde des **souvenirs** en dehors de sa conversation — préférences, décisions,
@@ -349,7 +372,7 @@ Tout est optionnel. Les variables peuvent aussi être mises dans un fichier `.en
 | `SWARM_TOKEN` | jeton exigé par les serveurs MCP (`Authorization: Bearer …`) — **obligatoire** pour écouter ailleurs qu'en local |
 | `SWARM_DEBUG=1` | journal détaillé, comme `--debug` |
 | `SWARM_CLAUDE_PERMISSIONS` | permissions passées à Claude (défaut `--dangerously-skip-permissions`) |
-| `CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN` | chemin des runners s'ils ne sont pas dans le `PATH` |
+| `CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN` | chemin des runners s'ils ne sont pas dans le `PATH` (AutoClaw : défaut `%LOCALAPPDATA%\\Programs\\AutoClaw2\\AutoClaw2.exe`) |
 | `HERMES_HOME` | dossier des profils Hermes |
 | `SWARM_EXTERNAL_ENV_PATH` | fichier `.env` externe lu en plus de ceux du workspace |
 | `SWARM_HISTORY_MAX` | taille du journal d'un agent avant rotation, en octets (sinon défaut interne, 5 Mio) |
@@ -358,6 +381,9 @@ Tout est optionnel. Les variables peuvent aussi être mises dans un fichier `.en
 | `SWARM_AGENT_PORT` | port imposé au serveur d'un agent résident (`0` = port éphémère ; sert surtout au harnais de tests) |
 | `SWARM_AGENT_PATH` | chemin local du crate `swarm-control` pour compiler un agent avec des changements non publiés (développement, CI ; sinon version publiée) |
 | `SWARM_SKIP_AGENT_BUILD=1` | saute la compilation du binaire dédié d'un agent (tests, CI sans Rust) |
+| `AUTOCLAW_ENGINE` | chemin du moteur `zcode.cjs` (défaut : `<binaire AutoClaw>\\resources\\vendor\\zcode\\zcode.cjs`) |
+| `AUTOCLAW_PROFILES_ROOT` | racine des profils AutoClaw (défaut : `~/AutoClaw-profils`) |
+| `AUTOCLAW_TURN_TIMEOUT_SECS` | durée maximale d'un tour headless autoclaw (défaut 1800 s) |
 | `ARENA_BIN` | chemin du binaire `arena` (sinon `/opt/agent-arena/bin/arena` sous Linux, puis le `PATH`) |
 | `ARENA_CONFIG`, `ARENA_ENV_FILE` | `arena.toml` et fichier d'environnement d'AgentArena, transmis à `arena swarm …` |
 | `ARENA_TURN_TIMEOUT_SECS` | durée maximale d'un tour d'agent arena (défaut 900 s) |
@@ -399,10 +425,10 @@ Si vous l'avez téléchargé avec un navigateur : `xattr -d com.apple.quarantine
 </details>
 
 <details>
-<summary><b>doctor dit que <code>claude</code> / <code>hermes</code> / <code>agy</code> est introuvable</b></summary>
+<summary><b>doctor dit que <code>claude</code> / <code>hermes</code> / <code>agy</code> / <code>autoclaw</code> est introuvable</b></summary>
 
 Le runner n'est pas installé, ou pas dans le `PATH`. Installez-le, ou indiquez son chemin :
-`CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`.
+`CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN`.
 </details>
 
 <details>

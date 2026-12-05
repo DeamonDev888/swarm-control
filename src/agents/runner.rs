@@ -7,6 +7,10 @@ pub enum Runner {
     Antigravity,
     /// AgentArena : identité et conversation gérées par le binaire `arena`.
     Arena,
+    /// AutoClaw : un agent = un **profil** AutoClaw (dossier de données = un compte) ;
+    /// ses tours tournent sur le moteur `zcode` embarqué, en mode headless et isolé
+    /// (voir `agents::autoclaw` et `docs/AUTOCLAW.md`).
+    Autoclaw,
 }
 
 impl Runner {
@@ -16,6 +20,7 @@ impl Runner {
             Runner::Hermes => "hermes",
             Runner::Antigravity => "antigravity",
             Runner::Arena => "arena",
+            Runner::Autoclaw => "autoclaw",
         }
     }
 
@@ -25,6 +30,7 @@ impl Runner {
             "hermes" => Some(Runner::Hermes),
             "antigravity" => Some(Runner::Antigravity),
             "arena" => Some(Runner::Arena),
+            "autoclaw" => Some(Runner::Autoclaw),
             _ => None,
         }
     }

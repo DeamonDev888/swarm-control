@@ -34,7 +34,7 @@ pub enum Bridge {
 }
 
 /// Options de la ligne de commande, partagées par toutes les commandes.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Options {
     /// Port d'écoute ; `None` = premier port libre de 23080..=23099 (et, pour `schema`, une
     /// instance vivante).
@@ -135,6 +135,8 @@ pub enum Command {
     Auth { action: String, claudeai: bool, console: bool, sso: bool, email: Option<String> },
     /// `hermes <cmd> [args…]` : gestion complète et pilotage natif de Hermes Agent.
     Hermes { args: Vec<String> },
+    /// `autoclaw <cmd> [args…]` : harnais AutoClaw — profils, fenêtres, modèles, connexion.
+    Autoclaw { args: Vec<String> },
 }
 
 impl Command {
@@ -157,6 +159,7 @@ impl Command {
             Command::Doctor => "doctor",
             Command::Auth { .. } => "auth",
             Command::Hermes { .. } => "hermes",
+            Command::Autoclaw { .. } => "autoclaw",
         }
     }
 
@@ -204,6 +207,7 @@ enum Kind {
     Doctor,
     Auth,
     Hermes,
+    Autoclaw,
 }
 
 impl Kind {
@@ -226,6 +230,7 @@ impl Kind {
             "doctor" => Kind::Doctor,
             "auth" => Kind::Auth,
             "hermes" => Kind::Hermes,
+            "autoclaw" => Kind::Autoclaw,
             other => return Err(format!("commande inconnue: {other} (voir --help)")),
         })
     }
@@ -253,6 +258,8 @@ struct CommandOptions {
     sso: bool,
     /// `auth login --email <EMAIL>` : pré-remplit l'adresse e-mail.
     email: Option<String>,
+    /// `autoclaw stop <profil> --force` (aussi accepté avant la sous-commande).
+    force: bool,
 }
 
 pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
@@ -262,7 +269,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
     let mut positional: Vec<String> = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
-        if matches!(kind, Some(Kind::Hermes)) && !positional.is_empty() {
+        if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) && !positional.is_empty() {
             positional.push(arg);
             continue;
         }
@@ -329,6 +336,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
             }
             "--tags" => command_options.tags = Some(value(&mut args, "--tags")?),
             "--swarm" => command_options.swarm = true,
+            "--force" => command_options.force = true,
             "--claudeai" => command_options.claudeai = true,
             "--console" => command_options.console = true,
             "--sso" => command_options.sso = true,
@@ -338,21 +346,21 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
             }
             "--file" | "-f" => command_options.file = Some(value(&mut args, "--file")?),
             "--help" | "-h" => {
-                if matches!(kind, Some(Kind::Hermes)) {
+                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) {
                     positional.push(arg);
                 } else {
                     return Ok(Parsed::Help);
                 }
             }
             "--version" | "-V" => {
-                if matches!(kind, Some(Kind::Hermes)) {
+                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) {
                     positional.push(arg);
                 } else {
                     return Ok(Parsed::Version);
                 }
             }
             other if other.starts_with('-') && other.len() > 1 => {
-                if matches!(kind, Some(Kind::Hermes)) {
+                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) {
                     positional.push(other.to_string());
                 } else {
                     return Err(format!("option inconnue: {other} (voir --help)"));
@@ -415,6 +423,7 @@ fn build(
         console,
         sso,
         email,
+        force,
     } = command_options;
     Ok(match kind {
         Kind::Serve => unreachable!("serve est traité avant build"),
@@ -500,6 +509,23 @@ fn build(
             }
             Command::Hermes { args: positional.to_vec() }
         }
+        Kind::Autoclaw => {
+            let positional: Vec<String> = if force {
+                let mut with = vec!["--force".to_string()];
+                with.extend(positional.iter().cloned());
+                with
+            } else {
+                positional.to_vec()
+            };
+            let positional = positional.as_slice();
+            if positional.is_empty() {
+                return Err(
+                    "autoclaw attend une sous-commande : autoclaw profiles | launch | stop | inspect | models | doctor | login | status | logout"
+                        .into(),
+                );
+            }
+            Command::Autoclaw { args: positional.to_vec() }
+        }
     })
 }
 
@@ -519,8 +545,9 @@ fn parse_instance(raw: &str) -> Result<u32, String> {
 }
 
 fn parse_runner(raw: &str) -> Result<Runner, String> {
-    Runner::parse(raw)
-        .ok_or_else(|| format!("runner: claude, hermes ou antigravity attendu (reçu « {raw} »)"))
+    Runner::parse(raw).ok_or_else(|| {
+        format!("runner: claude, hermes, antigravity, arena ou autoclaw attendu (reçu « {raw} »)")
+    })
 }
 
 fn parse_dialect(raw: &str) -> Result<Dialect, String> {
@@ -993,6 +1020,7 @@ mod tests {
             "doctor",
             "auth",
             "hermes",
+            "autoclaw",
         ];
         let mut triees = documentees.clone();
         triees.sort();
@@ -1036,6 +1064,7 @@ mod tests {
             "email",
             "every",
             "file",
+            "force",
             "headless",
             "help",
             "host",

@@ -14,6 +14,16 @@ pub struct ExtraArgs<'a> {
     pub mode: Option<&'a str>,
     pub agy_settings: Option<&'a str>,
     pub add_dirs: &'a [PathBuf],
+    /// `Some(false)` désactive `--dangerously-skip-permissions` pour cet agent.
+    pub skip_permissions: Option<bool>,
+    pub sandbox: bool,
+    pub disable_slash_commands: bool,
+    pub agy_agent: Option<&'a str>,
+    pub project: Option<&'a str>,
+    pub remote_agent: bool,
+    pub remote_control: bool,
+    pub print_timeout: Option<&'a str>,
+    pub json_schema: Option<&'a str>,
 }
 
 /// Arguments passés à `agy` en mode headless (`-p <prompt> --output-format json`).
@@ -26,13 +36,31 @@ pub fn build(
 ) -> Vec<String> {
     let prompt = with_persona_and_skill(persona, extra.skill, &req.prompt, resume);
     let mut args = vec!["-p".into(), prompt, "--output-format".into(), "json".into()];
-    let permissions =
-        config::app_var("ANTIGRAVITY_PERMISSIONS").unwrap_or_else(|| DEFAULT_PERMISSIONS.into());
-    args.extend(permissions.split_whitespace().map(String::from));
+    if extra.skip_permissions != Some(false) {
+        let permissions = config::app_var("ANTIGRAVITY_PERMISSIONS")
+            .unwrap_or_else(|| DEFAULT_PERMISSIONS.into());
+        args.extend(permissions.split_whitespace().map(String::from));
+    }
+    if extra.sandbox {
+        args.push("--sandbox".into());
+    }
+    if extra.disable_slash_commands {
+        args.push("--disable-slash-commands".into());
+    }
+    if extra.remote_agent {
+        args.push("--remote-agent".into());
+    }
+    if extra.remote_control {
+        args.push("--remote-control".into());
+    }
     push_pair(&mut args, "--conversation", resume);
     push_pair(&mut args, "--model", model);
     push_pair(&mut args, "--effort", extra.effort);
     push_pair(&mut args, "--mode", extra.mode);
+    push_pair(&mut args, "--agent", extra.agy_agent);
+    push_pair(&mut args, "--project", extra.project);
+    push_pair(&mut args, "--print-timeout", extra.print_timeout);
+    push_pair(&mut args, "--json-schema", extra.json_schema);
     push_pair(&mut args, "--settings", extra.agy_settings);
     for dir in extra.add_dirs {
         args.push("--add-dir".into());
@@ -119,6 +147,15 @@ mod tests {
             mode: Some("accept-edits"),
             agy_settings: Some("{\"telemetry\":false}"),
             add_dirs: &dirs,
+            skip_permissions: Some(false),
+            sandbox: true,
+            disable_slash_commands: true,
+            agy_agent: Some("architect"),
+            project: Some("proj-1"),
+            remote_agent: true,
+            remote_control: true,
+            print_timeout: Some("120s"),
+            json_schema: Some("{\"type\":\"object\"}"),
         };
         let args = build(
             &req("salut"),
@@ -129,11 +166,20 @@ mod tests {
         );
         assert_eq!(args[0], "-p");
         assert_eq!(args[1], "salut");
+        assert!(!args.iter().any(|a| a == "--dangerously-skip-permissions"));
+        assert!(args.iter().any(|a| a == "--sandbox"));
+        assert!(args.iter().any(|a| a == "--disable-slash-commands"));
+        assert!(args.iter().any(|a| a == "--remote-agent"));
+        assert!(args.iter().any(|a| a == "--remote-control"));
         assert!(args.windows(2).any(|w| w == ["--output-format", "json"]));
         assert!(args.windows(2).any(|w| w == ["--conversation", "c-9"]));
         assert!(args.windows(2).any(|w| w == ["--model", "gemini-4-neon-medium"]));
         assert!(args.windows(2).any(|w| w == ["--effort", "low"]));
         assert!(args.windows(2).any(|w| w == ["--mode", "accept-edits"]));
+        assert!(args.windows(2).any(|w| w == ["--agent", "architect"]));
+        assert!(args.windows(2).any(|w| w == ["--project", "proj-1"]));
+        assert!(args.windows(2).any(|w| w == ["--print-timeout", "120s"]));
+        assert!(args.windows(2).any(|w| w == ["--json-schema", "{\"type\":\"object\"}"]));
         assert!(args.windows(2).any(|w| w == ["--settings", "{\"telemetry\":false}"]));
         assert!(args.windows(2).any(|w| w == ["--add-dir", "agents/nova"]));
     }

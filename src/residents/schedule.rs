@@ -219,6 +219,7 @@ fn definition_path(ws: &Path, runner: Runner, agent: &str) -> PathBuf {
         Runner::Claude => crate::agents::claude_settings_path(ws, agent),
         Runner::Antigravity => crate::agents::antigravity_settings_path(ws, agent),
         Runner::Arena => crate::agents::arena_settings_path(ws, agent),
+        Runner::Autoclaw => crate::agents::autoclaw_settings_path(ws, agent),
         // Même chemin que `agents::paths::hermes_profile_dir` (privé) : `<home>/profiles/<nom>`.
         Runner::Hermes => {
             crate::config::native_hermes_home().join("profiles").join(agent).join("swarm.json")

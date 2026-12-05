@@ -2,7 +2,7 @@
 
 use litemcp::zod::{self, Obj, Schema};
 
-pub const RUNNERS: &[&str] = &["claude", "hermes", "antigravity", "arena"];
+pub const RUNNERS: &[&str] = &["claude", "hermes", "antigravity", "arena", "autoclaw"];
 
 pub fn name_schema(desc: &str) -> impl Schema + 'static {
     zod::describe(desc, zod::string().min(1).max(128))
@@ -25,7 +25,7 @@ pub fn str_array(desc: &str) -> impl Schema + 'static {
 /// où `tasks` les remplace).
 pub fn run_object(required: bool) -> Obj {
     let runner = zod::describe(
-        "Runner : claude | hermes | antigravity (natifs), opencode | kilo | gemini | qwen | cline | \
+        "Runner : claude | hermes | antigravity | arena | autoclaw (natifs), opencode | kilo | gemini | qwen | cline | \
          openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
         zod::string().min(1),
     );
@@ -95,8 +95,8 @@ mod tests {
     }
 
     #[test]
-    fn runners_contient_les_quatre_runners_attendus() {
-        assert_eq!(RUNNERS, ["claude", "hermes", "antigravity", "arena"]);
+    fn runners_contient_les_cinq_runners_attendus() {
+        assert_eq!(RUNNERS, ["claude", "hermes", "antigravity", "arena", "autoclaw"]);
     }
 
     #[test]
@@ -125,7 +125,10 @@ mod tests {
         assert_eq!(props["name"]["description"], "Nom agent");
         assert_eq!(props["name"]["minLength"], 1);
         assert_eq!(props["name"]["maxLength"], 128);
-        assert_eq!(props["runner"]["enum"], json!(["claude", "hermes", "antigravity", "arena"]));
+        assert_eq!(
+            props["runner"]["enum"],
+            json!(["claude", "hermes", "antigravity", "arena", "autoclaw"])
+        );
         assert_eq!(props["config"]["minLength"], 1);
         assert_eq!(props["items"]["type"], json!(["array", "null"]));
         assert_eq!(props["items"]["items"]["minLength"], 1);

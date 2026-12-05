@@ -4,17 +4,17 @@ default-members = ["."]
 
 [package]
 name = "swarm-control"
-version = "0.6.0"
+version = "0.7.0"
 build = "build.rs"
 edition = "2024"
 rust-version = "1.85"
-description = "Instancie des agents IA persistants via LiteMCP en Rust. Chaque agent créé = 1 profil et 1 exécutable : il vit, se souvient et communique avec ses pairs. Compatible Hermes (natif), Claude Code, Antigravity, grokbot, opencode, Kilo/Cline, OpenClaw, et extensible à tout runner CLI."
+description = "Instancie des agents IA persistants via LiteMCP en Rust. Chaque agent créé = 1 profil et 1 exécutable : il vit, se souvient et communique avec ses pairs. Compatible Hermes (natif), Claude Code, Antigravity, AutoClaw (profils et moteur zcode), grokbot, opencode, Kilo/Cline, OpenClaw, et extensible à tout runner CLI."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/DeamonDev888/swarm-control"
 homepage = "https://github.com/DeamonDev888/swarm-control"
 documentation = "https://docs.rs/swarm-control"
 readme = "README.md"
-keywords = ["mcp", "agents", "claude-code", "hermes", "orchestration"]
+keywords = ["mcp", "agents", "claude-code", "hermes", "autoclaw", "orchestration"]
 categories = ["command-line-utilities", "development-tools"]
 # Hors paquet publié : CI, outillage de release, documentation de travail, médias lourds.
 # `assets/templates/` (modèles d'agents) et `assets/classes/*.svg` (logos, icônes) restent dans

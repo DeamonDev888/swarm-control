@@ -1,7 +1,7 @@
 //! Création d'un agent : aiguillage vers le runner.
 
 use super::runner::Runner;
-use super::{antigravity, claude, hermes};
+use super::{antigravity, autoclaw, claude, hermes};
 use std::path::{Path, PathBuf};
 
 pub struct CreateArgs<'a> {
@@ -32,5 +32,6 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
         Runner::Hermes => hermes::create::create(ws, args),
         Runner::Antigravity => antigravity::create::create(ws, args),
         Runner::Arena => super::arena::create::create(ws, args),
+        Runner::Autoclaw => autoclaw::create::create(ws, args),
     }
 }

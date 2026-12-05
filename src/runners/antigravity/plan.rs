@@ -43,11 +43,28 @@ pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> 
         env.entry("AGY_ACCOUNT".to_string()).or_insert_with(|| json!(acc));
     }
     let agy_settings = pick_agy_settings(settings.as_ref());
+    let skip_permissions =
+        pick_bool(settings.as_ref(), &env, "skipPermissions", "AGY_SKIP_PERMISSIONS");
+    let sandbox = pick_bool(settings.as_ref(), &env, "sandbox", "AGY_SANDBOX").unwrap_or(false);
+    let disable_slash_commands =
+        pick_bool(settings.as_ref(), &env, "disableSlashCommands", "AGY_DISABLE_SLASH_COMMANDS")
+            .unwrap_or(false);
+    let agy_agent = pick_str(settings.as_ref(), &env, "agyAgent", "AGY_AGENT");
+    let project = pick_str(settings.as_ref(), &env, "project", "AGY_PROJECT");
+    let remote_agent =
+        pick_bool(settings.as_ref(), &env, "remoteAgent", "AGY_REMOTE_AGENT").unwrap_or(false);
+    let remote_control =
+        pick_bool(settings.as_ref(), &env, "remoteControl", "AGY_REMOTE_CONTROL").unwrap_or(false);
+    let print_timeout = pick_str(settings.as_ref(), &env, "printTimeout", "AGY_PRINT_TIMEOUT");
+    let json_schema = pick_str(settings.as_ref(), &env, "jsonSchema", "AGY_JSON_SCHEMA");
 
-    let mut add_dirs = Vec::new();
+    let mut add_dirs = pick_dirs(settings.as_ref(), &env);
     if let (Some(name), Some(skill_text)) = (&req.agent, &skill) {
         let _ = sync_antigravity_native_skill(&req.workspace, name, skill_text);
-        add_dirs.push(profile_dir(&req.workspace, name));
+        let prof = profile_dir(&req.workspace, name);
+        if !add_dirs.contains(&prof) {
+            add_dirs.push(prof);
+        }
     }
 
     let extra = ExtraArgs {
@@ -56,6 +73,15 @@ pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> 
         mode: mode.as_deref(),
         agy_settings: agy_settings.as_deref(),
         add_dirs: &add_dirs,
+        skip_permissions,
+        sandbox,
+        disable_slash_commands,
+        agy_agent: agy_agent.as_deref(),
+        project: project.as_deref(),
+        remote_agent,
+        remote_control,
+        print_timeout: print_timeout.as_deref(),
+        json_schema: json_schema.as_deref(),
     };
     let args = args::build(req, persona.as_deref(), model.as_deref(), resume, &extra);
     Ok(Plan { args, env, timeout, model, cwd: req.working_dir() })
@@ -120,6 +146,56 @@ fn pick_agy_settings(settings: Option<&Value>) -> Option<String> {
         Value::Object(_) => serde_json::to_string(val).ok(),
         _ => None,
     }
+}
+
+fn parse_bool_val(v: &Value) -> Option<bool> {
+    if let Some(b) = v.as_bool() {
+        return Some(b);
+    }
+    let s = v.as_str()?.trim().to_ascii_lowercase();
+    match s.as_str() {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+fn pick_bool(
+    settings: Option<&Value>,
+    env: &Map<String, Value>,
+    settings_key: &str,
+    env_key: &str,
+) -> Option<bool> {
+    settings
+        .and_then(|s| s.get(settings_key))
+        .and_then(parse_bool_val)
+        .or_else(|| env.get(env_key).and_then(parse_bool_val))
+}
+
+fn pick_dirs(settings: Option<&Value>, env: &Map<String, Value>) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(arr) = settings.and_then(|s| s.get("addDirs")).and_then(Value::as_array) {
+        for item in arr {
+            if let Some(s) = item.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                let p = PathBuf::from(s);
+                if !dirs.contains(&p) {
+                    dirs.push(p);
+                }
+            }
+        }
+    }
+    if let Some(raw) = env.get("AGY_ADD_DIRS").and_then(Value::as_str) {
+        for part in raw.split([',', ';']) {
+            let s = part.trim();
+            if !s.is_empty() {
+                let p = PathBuf::from(s);
+                if !dirs.contains(&p) {
+                    dirs.push(p);
+                }
+            }
+        }
+    }
+    dirs
 }
 
 fn pick_model(
@@ -262,6 +338,73 @@ mod tests {
                 .join("SKILL.md")
                 .is_file()
         );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn plan_wires_all_modern_agy_cli_flags() {
+        let ws = std::env::temp_dir().join(format!("swarm-agy-plan-flags-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(&ws).unwrap();
+        agents::create(
+            &ws,
+            &CreateArgs {
+                name: "fbot",
+                prompt: "Tu es FBot.",
+                runner: Runner::Antigravity,
+                model: Some("gemini-4-neon-medium"),
+                copy_env_from: None,
+                auth_mode: None,
+                clone_from: None,
+                provider: None,
+            },
+        )
+        .unwrap();
+        let mut env = serde_json::Map::new();
+        env.insert("AGY_EFFORT".into(), serde_json::json!("xhigh"));
+        env.insert("AGY_MODE".into(), serde_json::json!("accept-edits"));
+        env.insert("AGY_SANDBOX".into(), serde_json::json!("1"));
+        env.insert("AGY_SKIP_PERMISSIONS".into(), serde_json::json!("0"));
+        env.insert("AGY_DISABLE_SLASH_COMMANDS".into(), serde_json::json!("true"));
+        env.insert("AGY_AGENT".into(), serde_json::json!("reviewer"));
+        env.insert("AGY_PROJECT".into(), serde_json::json!("my-proj"));
+        env.insert("AGY_REMOTE_AGENT".into(), serde_json::json!("1"));
+        env.insert("AGY_REMOTE_CONTROL".into(), serde_json::json!("1"));
+        env.insert("AGY_PRINT_TIMEOUT".into(), serde_json::json!("3m"));
+        env.insert("AGY_ADD_DIRS".into(), serde_json::json!("dir_a, dir_b"));
+        agents::update(
+            &ws,
+            "fbot",
+            Some(Runner::Antigravity),
+            &agents::Updates { env: Some(env), ..Default::default() },
+        )
+        .unwrap();
+
+        let req = RunRequest {
+            runner: Runner::Antigravity,
+            generic: None,
+            prompt: "check".into(),
+            agent: Some("fbot".into()),
+            session_id: None,
+            auto_resume: true,
+            model: None,
+            provider: None,
+            cwd: None,
+            workspace: ws.clone(),
+        };
+        let plan = build(&req, None).unwrap();
+        assert!(!plan.args.iter().any(|a| a == "--dangerously-skip-permissions"));
+        assert!(plan.args.iter().any(|a| a == "--sandbox"));
+        assert!(plan.args.iter().any(|a| a == "--disable-slash-commands"));
+        assert!(plan.args.iter().any(|a| a == "--remote-agent"));
+        assert!(plan.args.iter().any(|a| a == "--remote-control"));
+        assert!(plan.args.windows(2).any(|w| w == ["--effort", "xhigh"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--mode", "accept-edits"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--agent", "reviewer"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--project", "my-proj"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--print-timeout", "3m"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--add-dir", "dir_a"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--add-dir", "dir_b"]));
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

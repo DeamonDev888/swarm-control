@@ -1,6 +1,8 @@
 //! Cycle de vie d'un run : reprise, lancement, session, clôture du registre.
 
-use super::{RunRequest, RunResult, antigravity, arena, claude, generic, guard, hermes, session};
+use super::{
+    RunRequest, RunResult, antigravity, arena, autoclaw, claude, generic, guard, hermes, session,
+};
 use crate::agents::Runner;
 use crate::registry::{LiveRun, Outcome, Status};
 use crate::sessions;
@@ -90,6 +92,7 @@ fn attempt(
             Runner::Hermes => hermes::run(req, live, resume, cancel),
             Runner::Antigravity => antigravity::run(req, live, resume, cancel),
             Runner::Arena => arena::run(req, live, resume, cancel),
+            Runner::Autoclaw => autoclaw::run(req, live, resume, cancel),
         }
     };
     match &result.error {

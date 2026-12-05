@@ -28,6 +28,7 @@ struct Args {
     mcp_servers: Option<Vec<String>>,
     env: Option<Map<String, Value>>,
     prompt: Option<String>,
+    mode: Option<String>,
     file: Option<String>,
     content: Option<String>,
     config: Option<String>,
@@ -44,6 +45,7 @@ impl Args {
             ("mcpServers", self.mcp_servers.is_some()),
             ("env", self.env.is_some()),
             ("prompt", self.prompt.is_some()),
+            ("mode", self.mode.is_some()),
             ("file", self.file.is_some()),
             ("content", self.content.is_some()),
         ]
@@ -85,6 +87,13 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
             zod::describe("set : variables d'environnement à écrire", zod::record(zod::string())),
         )
         .opt("prompt", zod::describe("set : nouveau prompt système", zod::string().min(1)))
+        .opt(
+            "mode",
+            zod::describe(
+                "AutoClaw (yolo, build, edit, plan, guarded) ou Antigravity (accept-edits, auto, plan)",
+                zod::enumeration(&["yolo", "build", "edit", "plan", "guarded", "accept-edits", "auto"]),
+            ),
+        )
         .opt(
             "file",
             zod::describe("set : fichier à réécrire (avec content)", zod::enumeration(FILES)),
@@ -134,6 +143,7 @@ fn set(a: Args) -> ToolResult {
         mcp_servers: a.mcp_servers,
         env: a.env,
         prompt: a.prompt,
+        mode: a.mode,
         class: a.class,
         auth_mode: a.auth_mode,
         provider: a.provider,

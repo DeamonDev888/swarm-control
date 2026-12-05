@@ -79,6 +79,22 @@
             "null"
           ]
         },
+        "mode": {
+          "description": "AutoClaw (yolo, build, edit, plan, guarded) ou Antigravity (accept-edits, auto, plan)",
+          "enum": [
+            "yolo",
+            "build",
+            "edit",
+            "plan",
+            "guarded",
+            "accept-edits",
+            "auto"
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "model": {
           "description": "set : nouveau modèle",
           "minLength": 1,
@@ -115,7 +131,8 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena"
+            "arena",
+            "autoclaw"
           ],
           "type": [
             "string",
@@ -167,7 +184,8 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena"
+            "arena",
+            "autoclaw"
           ],
           "type": [
             "string",
@@ -183,7 +201,58 @@
     "name": "agent_resident"
   },
   {
-    "description": "Crée un agent persistant. Claude : profil agents/<nom>/.claude (prompt, settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil agents/<nom>/.antigravity (CLI agy). Le prompt définit sa persona ; avec template, la persona du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir list_agents {templates:true}. resident:true le rend aussitôt résident (serveur MCP propre, file de demandes). executable:true génère un crate sous <workspace>/agents/<nom>/build/ et lance cargo build --release en arrière-plan (journal : <workspace>/logs/build-<nom>.log) ; le binaire arrive dans <workspace>/bin/<nom>. Sans cargo : erreur claire avec le lien rustup (https://rustup.rs), l'agent reste créé. unit:true (Linux) écrit en plus une unit systemd --headless (écrite, non activée).",
+    "description": "Harnais AutoClaw : profils isolés (un profil = un dossier de données = un compte). list : tous les profils avec compte connecté, catalogue de modèles de la fenêtre et instance (PID). inspect : un profil en détail (taille, agent lié). launch : ouvre la fenêtre du profil (déjà ouverte → rien). stop : la referme (force:true après la fermeture gracieuse). adopt : crée l'agent autoclaw lié à un profil existant (run_agent {runner:\"autoclaw\"}). purge : supprime DÉFINITIVEMENT le dossier du profil (compte et données ; refusé si ouvert ou lié). models : catalogue d'un profil, sinon de tous. doctor : installation, moteur zcode, connexion du moteur.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "Action du harnais",
+          "enum": [
+            "list",
+            "inspect",
+            "launch",
+            "stop",
+            "adopt",
+            "purge",
+            "models",
+            "doctor"
+          ],
+          "type": "string"
+        },
+        "config": {
+          "description": "Racine du workspace (défaut: workspace global)",
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "force": {
+          "description": "stop : arrêt forcé si la fenêtre ne se ferme pas (défaut: true)",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "profile": {
+          "description": "Nom du profil AutoClaw (obligatoire sauf list, models et doctor)",
+          "maxLength": 40,
+          "minLength": 2,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "name": "autoclaw_profile"
+  },
+  {
+    "description": "Crée un agent persistant. Claude : profil agents/<nom>/.claude (prompt, settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil agents/<nom>/.antigravity (CLI agy). Arena : identité AgentArena. Autoclaw : profil AutoClaw <nom> adopté ou créé, moteur zcode isolé (tours par run_agent {runner:\"autoclaw\"}, fenêtre par autoclaw_profile). Le prompt définit sa persona ; avec template, la persona du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir list_agents {templates:true}. resident:true le rend aussitôt résident (serveur MCP propre, file de demandes). executable:true génère un crate sous <workspace>/agents/<nom>/build/ et lance cargo build --release en arrière-plan (journal : <workspace>/logs/build-<nom>.log) ; le binaire arrive dans <workspace>/bin/<nom>. Sans cargo : erreur claire avec le lien rustup (https://rustup.rs), l'agent reste créé. unit:true (Linux) écrit en plus une unit systemd --headless (écrite, non activée).",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -294,7 +363,8 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena"
+            "arena",
+            "autoclaw"
           ],
           "type": [
             "string",
@@ -349,7 +419,8 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena"
+            "arena",
+            "autoclaw"
           ],
           "type": [
             "string",
@@ -365,7 +436,7 @@
     "name": "delete_agent"
   },
   {
-    "description": "Liste les agents (Claude, Hermes et Antigravity) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie.",
+    "description": "Liste les agents (Claude, Hermes, Antigravity et AutoClaw) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -472,7 +543,7 @@
           ]
         },
         "runner": {
-          "description": "Runner : claude | hermes | antigravity (natifs), opencode | kilo | gemini | qwen | cline | openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
+          "description": "Runner : claude | hermes | antigravity | arena | autoclaw (natifs), opencode | kilo | gemini | qwen | cline | openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
           "minLength": 1,
           "type": [
             "string",
@@ -554,7 +625,7 @@
                 ]
               },
               "runner": {
-                "description": "Runner : claude | hermes | antigravity (natifs), opencode | kilo | gemini | qwen | cline | openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
+                "description": "Runner : claude | hermes | antigravity | arena | autoclaw (natifs), opencode | kilo | gemini | qwen | cline | openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
                 "minLength": 1,
                 "type": "string"
               },
@@ -659,7 +730,8 @@
             "claude",
             "hermes",
             "antigravity",
-            "arena"
+            "arena",
+            "autoclaw"
           ],
           "type": [
             "string",

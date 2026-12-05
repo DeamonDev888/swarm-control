@@ -1,7 +1,7 @@
 //! Modification d'un agent : aiguillage vers le runner.
 
 use super::runner::Runner;
-use super::{antigravity, claude, hermes, lookup};
+use super::{antigravity, autoclaw, claude, hermes, lookup};
 use serde_json::{Map, Value};
 use std::path::Path;
 
@@ -11,6 +11,8 @@ pub struct Updates {
     pub mcp_servers: Option<Vec<String>>,
     pub env: Option<Map<String, Value>>,
     pub prompt: Option<String>,
+    /// AutoClaw : mode de permission d'un tour (`yolo`, `build`, `edit`, `plan`, `guarded`).
+    pub mode: Option<String>,
     pub class: Option<String>,
     pub auth_mode: Option<String>,
     /// Hermes : provider d'inférence explicite (`model.provider`).
@@ -34,6 +36,7 @@ pub fn update(
         Runner::Hermes => hermes::update::apply(ws, name, up, &mut changes)?,
         Runner::Antigravity => antigravity::update::apply(ws, name, up, &mut changes)?,
         Runner::Arena => super::arena::update::apply(ws, name, up, &mut changes)?,
+        Runner::Autoclaw => autoclaw::update::apply(ws, name, up, &mut changes)?,
     }
     if let Some(raw_cls) = up.class.as_deref() {
         let trimmed = raw_cls.trim();
@@ -165,6 +168,7 @@ mod tests {
                 mcp_servers: Some(vec!["srv_a".into()]),
                 env: Some(env),
                 prompt: Some("Nouvelle persona".into()),
+                mode: None,
                 class: Some("  coder  ".into()),
                 auth_mode: None,
                 provider: None,

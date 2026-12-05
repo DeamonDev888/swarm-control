@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-const RUNNERS: [&str; 4] = ["claude", "hermes", "antigravity", "arena"];
+const RUNNERS: [&str; 5] = ["claude", "hermes", "antigravity", "arena", "autoclaw"];
 const STOP_TIMEOUT: Duration = Duration::from_secs(15);
 const GRACE: Duration = Duration::from_secs(10);
 
