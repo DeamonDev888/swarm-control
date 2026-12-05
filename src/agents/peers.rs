@@ -46,8 +46,6 @@ pub fn refresh(ws: &Path, runner: Runner, agent: &str) -> Result<(), String> {
         Runner::Claude => claude(ws, agent),
         Runner::Hermes => hermes(ws, agent),
         Runner::Antigravity => antigravity(ws, agent),
-        // Les agents arena ne parlent qu'au desk `agent-arena` : pas de pairs injectés.
-        Runner::Arena => Ok(()),
     }
 }
 

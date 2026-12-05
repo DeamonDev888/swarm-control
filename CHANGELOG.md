@@ -5,15 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
-## [0.6.0] - 2026-12-04
+## [0.6.1] - 2026-12-04
+
+### Retiré
+
+- **Runner `arena` (0.6.0)** : AgentArena n'a plus de runner maison. Les agents de trading sont des agents Hermes (ou AutoClaw) ordinaires, créés et opérés par swarm-control avec les harness qu'il fournit. Le runner, ses outils de création/suppression, `ARENA_BIN` et les variables `ARENA_*` disparaissent.
 
 ### Ajouté
 
-- **Runner natif `arena` (AgentArena)** : swarm-control crée, héberge et exécute les agents de trading d'AgentArena.
-  - `create_agent {runner:"arena"}` délègue l'identité à `arena swarm add` (clé Ed25519, bloc `[[agents]]` d'`arena.toml`) et rend l'agent résident ; `delete_agent` appelle `arena swarm remove`, `agent_config`, `list_agents` et `run_control` connaissent le runner.
-  - Un tour lance `arena swarm turn <agent>` (prompt sur stdin) : enveloppe `arena-turn/1` du conductor (tick, réveil, compaction) ou message libre d'un opérateur.
-  - Au démarrage, l'instance rend résidents tous les agents `arena` du workspace (`SWARM_ARENA_AUTOHOST=0` pour désactiver).
-  - Nouvelles variables : `ARENA_BIN`, `ARENA_CONFIG`, `ARENA_ENV_FILE`, `ARENA_TURN_TIMEOUT_SECS`, `SWARM_ARENA_AUTOHOST`.
+- **Hermes — `headers` des serveurs MCP HTTP** : une entrée `url` du `.mcp.json` du workspace peut porter `headers` ; ils sont écrits dans `mcp_servers.<nom>.headers` du `config.yaml` du profil. Une valeur `Bearer ${NOM}` reste une référence résolue par Hermes depuis le `.env` du profil (le secret n'est jamais écrit dans `config.yaml`).
 
 ## [0.5.0] - 2026-12-04
 

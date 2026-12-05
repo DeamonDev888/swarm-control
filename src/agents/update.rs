@@ -33,7 +33,6 @@ pub fn update(
         Runner::Claude => claude::update::apply(ws, name, up, &mut changes)?,
         Runner::Hermes => hermes::update::apply(ws, name, up, &mut changes)?,
         Runner::Antigravity => antigravity::update::apply(ws, name, up, &mut changes)?,
-        Runner::Arena => super::arena::update::apply(ws, name, up, &mut changes)?,
     }
     if let Some(raw_cls) = up.class.as_deref() {
         let trimmed = raw_cls.trim();

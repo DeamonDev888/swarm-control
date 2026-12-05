@@ -18,7 +18,6 @@ pub fn delete(ws: &Path, name: &str, wanted: Option<Runner>) -> Result<Deleted, 
         Runner::Claude => claude::delete::delete(ws, name),
         Runner::Hermes => hermes::delete::delete(name),
         Runner::Antigravity => antigravity::delete::delete(ws, name),
-        Runner::Arena => super::arena::delete::delete(ws, name),
     };
     remove_local(ws, name, &mut deleted);
     sessions::delete(ws, runner.as_str(), name);

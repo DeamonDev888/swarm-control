@@ -23,7 +23,7 @@ Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par
 
 ---
 
-Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`) et **AgentArena** (`arena`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
+Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`) et **Antigravity** (`agy`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-live-strip.svg" alt="swarm-control — agents de l'essaim : coordinator, coder, explorer, browser, monitor, verifier" width="740" />
@@ -301,24 +301,6 @@ Bon à savoir :
 
 Guide détaillé : [docs/RESIDENT-AGENTS.md](docs/RESIDENT-AGENTS.md).
 
-### Agents de l'arène (runner `arena`)
-
-Le runner `arena` héberge les agents de trading d'[AgentArena](https://github.com/DeamonDev888/AgentArena) :
-swarm-control les **crée**, les rend **résidents** (visibles dans l'onglet Swarm de MCP Control) et exécute
-chacun de leurs tours ; l'identité (clé Ed25519, bloc `[[agents]]` d'`arena.toml`) et la conversation de saison
-(Postgres) restent gérées par le binaire `arena`.
-
-```text
-create_agent(name:"trade8", runner:"arena", class:"trading", prompt:"Tu es…")   ← arena swarm add (toujours résident)
-run_agent(runner:"arena", agentName:"trade8", prompt:"Où en es-tu ?")         ← message d'opérateur hors tick
-delete_agent(name:"trade8", runner:"arena")                                   ← arena swarm remove
-```
-
-- Un tour lance `arena swarm turn <agent>` (prompt sur stdin) ; le conductor d'AgentArena envoie ses ticks,
-  réveils et compactions par `run_agent`, routés dans la file du résident.
-- Au démarrage, l'instance rend résidents tous les agents `arena` du workspace.
-- Profil : `<workspace>/agents/<nom>/.arena/{prompt.md, settings.json}`, sans aucun secret.
-
 ### Mémoire native
 
 Un agent résident garde des **souvenirs** en dehors de sa conversation — préférences, décisions,
@@ -358,10 +340,6 @@ Tout est optionnel. Les variables peuvent aussi être mises dans un fichier `.en
 | `SWARM_AGENT_PORT` | port imposé au serveur d'un agent résident (`0` = port éphémère ; sert surtout au harnais de tests) |
 | `SWARM_AGENT_PATH` | chemin local du crate `swarm-control` pour compiler un agent avec des changements non publiés (développement, CI ; sinon version publiée) |
 | `SWARM_SKIP_AGENT_BUILD=1` | saute la compilation du binaire dédié d'un agent (tests, CI sans Rust) |
-| `ARENA_BIN` | chemin du binaire `arena` (sinon `/opt/agent-arena/bin/arena` sous Linux, puis le `PATH`) |
-| `ARENA_CONFIG`, `ARENA_ENV_FILE` | `arena.toml` et fichier d'environnement d'AgentArena, transmis à `arena swarm …` |
-| `ARENA_TURN_TIMEOUT_SECS` | durée maximale d'un tour d'agent arena (défaut 900 s) |
-| `SWARM_ARENA_AUTOHOST=0` | ne pas rendre résidents les agents `arena` au démarrage de l'instance |
 | `SWARM_AGENT_NAME`, `SWARM_RUNNER` | posées par swarm-control pour le processus du runner (internes, à ne pas régler) |
 
 Alias de modèles : `<workspace>/model-aliases.json` → `{"rapide": "claude-haiku-5-5"}`.

@@ -5,8 +5,6 @@ pub enum Runner {
     Claude,
     Hermes,
     Antigravity,
-    /// AgentArena : identité et conversation gérées par le binaire `arena`.
-    Arena,
 }
 
 impl Runner {
@@ -15,7 +13,6 @@ impl Runner {
             Runner::Claude => "claude",
             Runner::Hermes => "hermes",
             Runner::Antigravity => "antigravity",
-            Runner::Arena => "arena",
         }
     }
 
@@ -24,7 +21,6 @@ impl Runner {
             "claude" => Some(Runner::Claude),
             "hermes" => Some(Runner::Hermes),
             "antigravity" => Some(Runner::Antigravity),
-            "arena" => Some(Runner::Arena),
             _ => None,
         }
     }

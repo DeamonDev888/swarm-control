@@ -8,7 +8,6 @@
 //! (`create`, `update`, `delete`, `configs`) y aiguillent vers le bon runner.
 
 mod antigravity;
-pub(crate) mod arena;
 mod claude;
 pub mod compile;
 mod configs;
@@ -40,9 +39,8 @@ pub use list::{AgentInfo, list};
 pub use lookup::{exists_for, peek_runner, resolve};
 pub use name::validate_name;
 pub use paths::{
-    antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path,
-    arena_settings_path, claude_mcp_path, claude_prompt_path, claude_settings_path,
-    global_mcp_path, hermes_profile_dir, profile_dir,
+    antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path, claude_mcp_path,
+    claude_prompt_path, claude_settings_path, global_mcp_path, hermes_profile_dir, profile_dir,
 };
 pub use runner::Runner;
 pub use templates::class_of;
