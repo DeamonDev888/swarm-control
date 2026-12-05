@@ -25,9 +25,7 @@ pub fn file_name(runner: &str, agent: &str) -> String {
 /// `hermes-claude-x.jsonl`, et non l'agent `x` sous Claude.
 pub fn parse(file: &str) -> Option<(String, String)> {
     let stem = file.strip_suffix(".jsonl")?;
-    for runner in
-        [Runner::Claude, Runner::Hermes, Runner::Antigravity, Runner::Autoclaw]
-    {
+    for runner in [Runner::Claude, Runner::Hermes, Runner::Antigravity, Runner::Autoclaw] {
         if let Some(agent) = stem.strip_prefix(&format!("{}-", runner.as_str())) {
             if !agent.is_empty() {
                 return Some((runner.as_str().to_string(), agent.to_string()));

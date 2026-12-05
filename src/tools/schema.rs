@@ -125,10 +125,7 @@ mod tests {
         assert_eq!(props["name"]["description"], "Nom agent");
         assert_eq!(props["name"]["minLength"], 1);
         assert_eq!(props["name"]["maxLength"], 128);
-        assert_eq!(
-            props["runner"]["enum"],
-            json!(["claude", "hermes", "antigravity", "autoclaw"])
-        );
+        assert_eq!(props["runner"]["enum"], json!(["claude", "hermes", "antigravity", "autoclaw"]));
         assert_eq!(props["config"]["minLength"], 1);
         assert_eq!(props["items"]["type"], json!(["array", "null"]));
         assert_eq!(props["items"]["items"]["minLength"], 1);

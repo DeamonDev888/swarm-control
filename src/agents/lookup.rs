@@ -2,8 +2,8 @@
 
 use super::name::validate_name;
 use super::paths::{
-    antigravity_prompt_path, antigravity_settings_path,
-    autoclaw_settings_path, claude_prompt_path, claude_settings_path, hermes_profile_dir,
+    antigravity_prompt_path, antigravity_settings_path, autoclaw_settings_path, claude_prompt_path,
+    claude_settings_path, hermes_profile_dir,
 };
 use super::runner::Runner;
 use std::path::Path;
