@@ -21,13 +21,15 @@ pub struct Instance {
 
 /// Toutes les instances vivantes (une par dossier de données).
 pub fn scan() -> Vec<Instance> {
-    let bin = crate::binaries::autoclaw_binary();
-    let exe = bin
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "AutoClaw2.exe".into());
     #[cfg(windows)]
-    let text = windows_listing(&exe);
+    let text = {
+        let bin = crate::binaries::autoclaw_binary();
+        let exe = bin
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "AutoClaw2.exe".into());
+        windows_listing(&exe)
+    };
     #[cfg(not(windows))]
     let text = unix_listing();
     parse_listing(&text)
