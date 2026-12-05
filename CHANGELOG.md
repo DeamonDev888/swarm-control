@@ -13,6 +13,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ### Ajouté
 
+- **Hermes sans `--query-file`** : un Hermes plus ancien (ex. v0.19) ne connaît pas `chat --query-file -` et refusait chaque tour (`unrecognized arguments`). Le runner sonde une fois `chat --help` ; sans l'option, le prompt passe en `-q` (limite 120 Kio, erreur explicite au-delà).
 - **Hermes — `headers` des serveurs MCP HTTP** : une entrée `url` du `.mcp.json` du workspace peut porter `headers` ; ils sont écrits dans `mcp_servers.<nom>.headers` du `config.yaml` du profil. Une valeur `Bearer ${NOM}` reste une référence résolue par Hermes depuis le `.env` du profil (le secret n'est jamais écrit dans `config.yaml`).
 
 ## [0.5.0] - 2026-12-04
