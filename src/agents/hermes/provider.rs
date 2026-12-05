@@ -43,6 +43,7 @@ mod tests {
     #[test]
     fn detects_known_families() {
         assert_eq!(detect_provider("MiniMax-M3"), "minimax-cn");
+        assert_eq!(detect_provider("MiniMax-M4"), "minimax-cn");
         assert_eq!(detect_provider("glm-5.3-flash"), "zai");
         assert_eq!(detect_provider("claude-opus-4-7"), "anthropic");
         assert_eq!(detect_provider("deepseek-v4-flash"), "deepseek");

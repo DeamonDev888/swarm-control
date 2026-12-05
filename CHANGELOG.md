@@ -11,6 +11,10 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 - **Runner natif `arena`** (introduit en 0.6.0) : les agents d'AgentArena sont désormais opérés par les harness fournis (Hermes, AutoClaw…), sans runner dédié. `arena` n'est plus un runner valide.
 
+### Modifié
+
+- **Hermes** : modèle par défaut des nouveaux profils `MiniMax-M4` (plus récent modèle MiniMax servi par l'API ; `MiniMax-M3.1` seul n'existe pas, seulement `MiniMax-M3.1-Flash`).
+
 ### Corrigé
 
 - **Hermes : en-têtes MCP HTTP** (`Authorization`…) rendus dans `config.yaml` des profils, avec interpolation `${VAR}` depuis le `.env` du profil.

@@ -12,7 +12,7 @@ use crate::agents::paths::hermes_profile_dir;
 use crate::agents::{CreateArgs, Created};
 use std::path::Path;
 
-const DEFAULT_MODEL: &str = "MiniMax-M3";
+const DEFAULT_MODEL: &str = "MiniMax-M4";
 
 pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
     validate_hermes_name(args.name)?;
