@@ -8,8 +8,13 @@
 use super::path_lookup::Lookup;
 use std::path::PathBuf;
 
-/// Dossier d'installation par défaut (Windows) : `%LOCALAPPDATA%\Programs\AutoClaw2`.
-const WIN_DIRS: [&str; 2] = ["Programs\\AutoClaw2", "..\\Program Files\\AutoClaw2"];
+/// Dossiers d'installation par défaut (Windows) : `%LOCALAPPDATA%\Programs\AutoClaw2`
+/// et `..\Program Files\AutoClaw2` (segments séparés pour que les tests multi-OS fonctionnent).
+const WIN_DIRS: [&[&str]; 2] = [&["Programs", "AutoClaw2"], &["..", "Program Files", "AutoClaw2"]];
+
+fn join_segments(base: &std::path::Path, segments: &[&str]) -> PathBuf {
+    segments.iter().fold(base.to_path_buf(), |p, seg| p.join(seg))
+}
 
 /// `AutoClaw2` : `AUTOCLAW_BIN`, emplacements d'installation, puis le PATH.
 pub fn autoclaw_binary() -> PathBuf {
@@ -23,8 +28,9 @@ pub fn autoclaw_binary_in(env: &Lookup<'_>) -> PathBuf {
     }
     if env.windows {
         if let Some(local) = env.localappdata.as_deref() {
+            let local_path = PathBuf::from(local);
             for dir in WIN_DIRS {
-                let candidate = PathBuf::from(local).join(dir).join("AutoClaw2.exe");
+                let candidate = join_segments(&local_path, dir).join("AutoClaw2.exe");
                 if candidate.is_file() {
                     return candidate;
                 }
@@ -32,7 +38,7 @@ pub fn autoclaw_binary_in(env: &Lookup<'_>) -> PathBuf {
         }
         let home_local = env.home.join("AppData").join("Local");
         for dir in WIN_DIRS {
-            let candidate = home_local.join(dir).join("AutoClaw2.exe");
+            let candidate = join_segments(&home_local, dir).join("AutoClaw2.exe");
             if candidate.is_file() {
                 return candidate;
             }
