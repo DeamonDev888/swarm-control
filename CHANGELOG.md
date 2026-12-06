@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.4] - 2026-12-06
+
+### Modifié
+
+- **Agents résidents & configuration MCP (`src/residents/mcp/`, `src/agents/peers.rs`)** : suppression des outils `memory_store` / `memory_search` / `memory_forget` exposés par défaut sur les serveurs MCP résidents ainsi que de l'injection automatique du serveur MCP `memory` (Claude / Hermes / Antigravity) ; les serveurs `memory` explicitement déclarés par l'utilisateur restent inchangés et les anciens `memory` injectés sont nettoyés automatiquement au rafraîchissement.
+- **Dépendances (`Cargo.toml`, `Cargo.lock`)** : mise à jour de `litemcp` vers `0.12.2` et de ses dépendances.
+
+### Ajouté
+
+- **`list_agents` (`src/tools/list_agents.rs`)** : exposition de `compiled: true` et `executable` lorsque le binaire autonome compilé de l'agent existe dans `<workspace>/bin/`.
+
 ## [0.7.3] - 2026-12-06
 
 ### Corrigé
