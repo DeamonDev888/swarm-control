@@ -244,9 +244,9 @@ checksum = "d26c52dbd32dccf2d10cac7725f8eae5296885fb5703b261f7d0a0739ec807ab"
 
 [[package]]
 name = "litemcp"
-version = "0.12.1"
+version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01ca2afae617561884d11879d5b82cdebc15fec7013e16bf18160ea39b13ab34"
+checksum = "09cb2c85a4b72b6a0c59c005a0bf9d5c1c91ef0d0603299056c8da55a858d6e3"
 dependencies = [
  "getrandom",
  "litemcp-macros",
@@ -256,9 +256,9 @@ dependencies = [
 
 [[package]]
 name = "litemcp-macros"
-version = "0.4.2"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0625d28f0bbe269dbe6aedb02c1470ddf4c442ed849e8270b6df6b54003cdb7"
+checksum = "cfc398e1447fee539fb8bd8d5ea74f6f8c2ce3c80d144caeb76b188dacdf12f4"
 
 [[package]]
 name = "lock_api"
