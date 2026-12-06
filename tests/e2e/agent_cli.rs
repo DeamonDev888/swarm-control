@@ -37,6 +37,7 @@ fn command(h: &Harness, exe: &Path) -> Command {
         ("CLAUDE_BIN", fake_cli()),
         ("HERMES_BIN", fake_cli()),
         ("AGY_BIN", fake_cli()),
+        ("AUTOCLAW_BIN", fake_cli()),
         ("ANTHROPIC_AUTH_TOKEN", PathBuf::from("primary-token")),
     ] {
         cmd.env(key, value);
