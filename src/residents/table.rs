@@ -38,3 +38,12 @@ pub fn find(agent: &str, runner: Option<Runner>) -> Vec<Arc<AgentHost>> {
         })
         .unwrap_or_default()
 }
+
+/// Renouvelle le bail d'hébergement de tous les résidents actifs (même en plein tour long).
+pub fn heartbeat_all() {
+    let list: Vec<Arc<AgentHost>> =
+        hosts().as_ref().map(|m| m.values().cloned().collect()).unwrap_or_default();
+    for host in list {
+        host.touch_lease();
+    }
+}

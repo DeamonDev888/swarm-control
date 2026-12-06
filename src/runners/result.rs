@@ -8,6 +8,7 @@ pub struct RunResult {
     /// Sortie brute (fin de flux) — diagnostic en cas d'échec.
     pub raw: String,
     pub model: Option<String>,
+    pub exit_code: Option<i32>,
 }
 
 impl RunResult {

@@ -26,7 +26,9 @@ fn claim_in(dir: &Path, requested: Option<u32>) -> Result<u32, String> {
     };
     for n in candidates {
         let file = dir.join(format!("{n}.json"));
-        match owners::acquire_at(dir, &file, Holder::current("instance")) {
+        let mut holder = Holder::current("instance");
+        holder.instance = super::name(n);
+        match owners::acquire_at(dir, &file, holder) {
             Ok(lease) => {
                 std::thread::spawn(move || {
                     loop {

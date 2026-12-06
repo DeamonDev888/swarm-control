@@ -13,8 +13,13 @@ use serde_json::Value;
 use std::path::Path;
 
 pub fn scan(ws: &Path) -> Vec<AgentInfo> {
-    let mut out = scan_legacy(ws);
-    out.extend(scan_profiles(ws));
+    let mut out = scan_profiles(ws);
+    let mut seen: std::collections::HashSet<String> = out.iter().map(|a| a.name.clone()).collect();
+    for a in scan_legacy(ws) {
+        if seen.insert(a.name.clone()) {
+            out.push(a);
+        }
+    }
     out
 }
 
@@ -28,7 +33,7 @@ fn scan_legacy(ws: &Path) -> Vec<AgentInfo> {
         .filter_map(|entry| {
             let file = entry.file_name().to_string_lossy().into_owned();
             let name = file.strip_suffix(".md")?.to_string();
-            if validate_name(&name).is_err() {
+            if name.ends_with("_skill") || validate_name(&name).is_err() {
                 return None;
             }
             let prompt_bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);

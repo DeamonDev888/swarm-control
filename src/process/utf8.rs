@@ -3,22 +3,28 @@
 /// Extrait la partie décodable de `carry` ; garde une séquence incomplète en
 /// fin de tampon pour le prochain morceau.
 pub fn take_utf8(carry: &mut Vec<u8>) -> String {
-    match std::str::from_utf8(carry) {
-        Ok(s) => {
-            let out = s.to_owned();
-            carry.clear();
-            out
-        }
-        Err(e) if e.error_len().is_none() => {
-            let valid = e.valid_up_to();
-            let out = String::from_utf8_lossy(&carry[..valid]).into_owned();
-            carry.drain(..valid);
-            out
-        }
-        Err(_) => {
-            let out = String::from_utf8_lossy(carry).into_owned();
-            carry.clear();
-            out
+    let mut out = String::new();
+    loop {
+        match std::str::from_utf8(carry) {
+            Ok(s) => {
+                out.push_str(s);
+                carry.clear();
+                return out;
+            }
+            Err(e) => {
+                let valid = e.valid_up_to();
+                if valid > 0 {
+                    out.push_str(std::str::from_utf8(&carry[..valid]).expect("valid_up_to"));
+                    carry.drain(..valid);
+                }
+                match e.error_len() {
+                    Some(bad) => {
+                        out.push('\u{FFFD}');
+                        carry.drain(..bad);
+                    }
+                    None => return out,
+                }
+            }
         }
     }
 }

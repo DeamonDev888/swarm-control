@@ -100,6 +100,7 @@ fn command(req: &RunRequest, plan: &Plan, token: Option<&String>) -> Command {
     if account_mode {
         cmd.env_remove("ANTHROPIC_AUTH_TOKEN");
         cmd.env_remove("ANTHROPIC_API_KEY");
+        cmd.env_remove("CLAUDE_CODE_OAUTH_TOKEN");
     }
     if let Some(t) = token {
         cmd.env("ANTHROPIC_AUTH_TOKEN", t);
@@ -108,7 +109,7 @@ fn command(req: &RunRequest, plan: &Plan, token: Option<&String>) -> Command {
 }
 
 fn is_api_token_var(key: &str) -> bool {
-    matches!(key, "ANTHROPIC_AUTH_TOKEN" | "ANTHROPIC_API_KEY")
+    matches!(key, "ANTHROPIC_AUTH_TOKEN" | "ANTHROPIC_API_KEY" | "CLAUDE_CODE_OAUTH_TOKEN")
 }
 
 fn spawn_error(e: &str) -> RunResult {

@@ -46,7 +46,7 @@ fn cycle(req: &RunRequest, live: &Arc<LiveRun>, cancel: Option<&CancelToken>) ->
     persist_session(req, live, &result);
     live.finish(
         status_of(live, &result),
-        None,
+        result.exit_code,
         Outcome { result: result.result.clone(), error: result.error.clone() },
     );
     result

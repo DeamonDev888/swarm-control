@@ -12,7 +12,6 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-const RUNNERS: [&str; 4] = ["claude", "hermes", "antigravity", "autoclaw"];
 const STOP_TIMEOUT: Duration = Duration::from_secs(15);
 const GRACE: Duration = Duration::from_secs(10);
 
@@ -194,7 +193,7 @@ fn try_stop_residents(
     runner: Option<&str>,
     skip: Option<&str>,
 ) -> Option<Value> {
-    let candidates: Vec<&str> = runner.map_or_else(|| RUNNERS.to_vec(), |r| vec![r]);
+    let candidates: Vec<&str> = runner.map_or_else(|| Runner::ALL_NAMES.to_vec(), |r| vec![r]);
     for r in candidates {
         if skip == Some(r) {
             continue;

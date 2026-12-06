@@ -2,7 +2,7 @@
 
 use super::url::Target;
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 pub enum PostError {
@@ -18,10 +18,29 @@ pub fn post(
     body: &str,
     wait: Duration,
 ) -> Result<String, PostError> {
-    let mut stream = TcpStream::connect((target.host.as_str(), target.port))
+    let connect_timeout = wait.min(Duration::from_secs(5));
+    let mut addrs = (target.host.as_str(), target.port)
+        .to_socket_addrs()
         .map_err(|e| PostError::Unreachable(e.to_string()))?;
+    let Some(first_addr) = addrs.next() else {
+        return Err(PostError::Unreachable(format!(
+            "adresse introuvable: {}:{}",
+            target.host, target.port
+        )));
+    };
+    let mut stream = TcpStream::connect_timeout(&first_addr, connect_timeout);
+    if stream.is_err() {
+        for addr in addrs {
+            if let Ok(s) = TcpStream::connect_timeout(&addr, connect_timeout) {
+                stream = Ok(s);
+                break;
+            }
+        }
+    }
+    let mut stream = stream.map_err(|e| PostError::Unreachable(e.to_string()))?;
     let failed = |e: std::io::Error| PostError::Failed(e.to_string());
     stream.set_read_timeout(Some(wait)).map_err(failed)?;
+    stream.set_write_timeout(Some(wait)).map_err(failed)?;
 
     let mut head = format!(
         "POST {} HTTP/1.1\r\nHost: {}:{}\r\nContent-Type: application/json\r\nAccept: application/json\r\n",
@@ -39,35 +58,59 @@ pub fn post(
 
     let mut raw = Vec::new();
     stream.read_to_end(&mut raw).map_err(failed)?;
-    let text = String::from_utf8_lossy(&raw).into_owned();
-    let (head, payload) =
-        text.split_once("\r\n\r\n").ok_or_else(|| PostError::Failed("réponse HTTP vide".into()))?;
-    Ok(if head.to_lowercase().contains("transfer-encoding: chunked") {
-        dechunk(payload)
+    let Some(split_pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") else {
+        return Err(PostError::Failed("réponse HTTP vide".into()));
+    };
+    let head_str = String::from_utf8_lossy(&raw[..split_pos]);
+    let status_line = head_str.lines().next().unwrap_or("");
+    let status_code = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse::<u16>().ok())
+        .ok_or_else(|| PostError::Failed(format!("statut HTTP illisible: {status_line}")))?;
+    let payload_bytes = &raw[split_pos + 4..];
+    let body_bytes = if head_str.to_ascii_lowercase().contains("transfer-encoding: chunked") {
+        dechunk_bytes(payload_bytes)
     } else {
-        payload.to_string()
-    })
+        payload_bytes.to_vec()
+    };
+    let body_text = String::from_utf8_lossy(&body_bytes).into_owned();
+    if !(200..300).contains(&status_code) {
+        return Err(PostError::Failed(format!("HTTP {status_code}: {body_text}")));
+    }
+    Ok(body_text)
 }
 
-fn dechunk(mut s: &str) -> String {
-    let mut out = String::new();
-    while let Some((size, rest)) = s.split_once("\r\n") {
-        let n = usize::from_str_radix(size.trim(), 16).unwrap_or(0);
+fn dechunk_bytes(mut s: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    while let Some(pos) = s.windows(2).position(|w| w == b"\r\n") {
+        let size_line = String::from_utf8_lossy(&s[..pos]);
+        let size_hex = size_line.split(';').next().unwrap_or("").trim();
+        let n = usize::from_str_radix(size_hex, 16).unwrap_or(0);
+        let rest = &s[pos + 2..];
         if n == 0 || rest.len() < n {
             break;
         }
-        out.push_str(&rest[..n]);
-        s = rest[n..].trim_start_matches("\r\n");
+        out.extend_from_slice(&rest[..n]);
+        s = &rest[n..];
+        if let Some(after) = s.strip_prefix(b"\r\n") {
+            s = after;
+        }
     }
     out
 }
 
 #[cfg(test)]
 mod tests {
-    use super::dechunk;
+    use super::dechunk_bytes;
 
     #[test]
     fn joins_chunks() {
-        assert_eq!(dechunk("3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"), "abcde");
+        assert_eq!(dechunk_bytes(b"3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"), b"abcde");
+        // Caractère UTF-8 coupé sur deux chunks.
+        assert_eq!(
+            String::from_utf8(dechunk_bytes(b"1\r\n\xc3\r\n1\r\n\xa9\r\n0\r\n\r\n")).unwrap(),
+            "é"
+        );
     }
 }

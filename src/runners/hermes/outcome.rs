@@ -21,13 +21,34 @@ pub fn from_output(
         .or_else(|| find_session_id(&out.stdout))
         .or_else(|| resume.map(String::from));
     if let Some(error) = end_error(out, timeout) {
-        return RunResult { error: Some(error), raw, session_id, model, ..Default::default() };
+        return RunResult {
+            error: Some(error),
+            raw,
+            session_id,
+            model,
+            exit_code: out.code,
+            ..Default::default()
+        };
     }
     let text = strip_session_line(&out.stdout).trim().to_string();
     if out.code == Some(0) {
-        return RunResult { result: text, session_id, raw, model, ..Default::default() };
+        return RunResult {
+            result: text,
+            session_id,
+            raw,
+            model,
+            exit_code: out.code,
+            ..Default::default()
+        };
     }
-    RunResult { error: Some(failure(req, out, &text)), result: text, raw, session_id, model }
+    RunResult {
+        error: Some(failure(req, out, &text)),
+        result: text,
+        raw,
+        session_id,
+        model,
+        exit_code: out.code,
+    }
 }
 
 fn resolved_model(req: &RunRequest) -> Option<String> {

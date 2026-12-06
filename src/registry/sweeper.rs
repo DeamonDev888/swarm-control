@@ -12,6 +12,7 @@ const INTERVAL: Duration = Duration::from_secs(30);
 fn sweep(workspaces: &HashSet<PathBuf>) {
     let now = now_ms();
     index::heartbeat();
+    crate::residents::heartbeat();
     let active_pids = index::prune_finished(now);
     for workspace in workspaces {
         disk::sweep_workspace(workspace, &active_pids, now);

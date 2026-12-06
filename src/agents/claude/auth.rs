@@ -114,16 +114,18 @@ fn extract_json_object(raw: &str) -> Option<Value> {
             return Some(v);
         }
     }
-    let end = t.rfind('}')?;
-    let mut start = t[..end].rfind('{')?;
-    loop {
-        if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end]) {
-            if v.is_object() {
-                return Some(v);
+    for (end, _) in t.rmatch_indices('}') {
+        let mut cursor = end;
+        while let Some(start) = t[..cursor].rfind('{') {
+            if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end]) {
+                if v.is_object() {
+                    return Some(v);
+                }
             }
+            cursor = start;
         }
-        start = t[..start].rfind('{')?;
     }
+    None
 }
 
 /// Dossier de configuration Claude Code (`CLAUDE_CONFIG_DIR` ou `~/.claude`).

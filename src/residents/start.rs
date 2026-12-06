@@ -41,8 +41,10 @@ pub fn start_on(
     // Un bail d'hébergement pris AVANT de lier le serveur : lier annonce `swarm-<agent>`
     // dans le registre, ce qui écraserait l'annonce d'un hébergeur déjà en place.
     let token = format!("host-{}-{}", std::process::id(), TOKEN_SEQ.fetch_add(1, Ordering::SeqCst));
-    let lease = owners::acquire_host(ws, runner.as_str(), agent, &token)
-        .map_err(|busy| hosted_error(busy, agent))?;
+    let lease = Arc::new(
+        owners::acquire_host(ws, runner.as_str(), agent, &token)
+            .map_err(|busy| hosted_error(busy, agent))?,
+    );
 
     let ctx = Arc::new(Ctx::new(agent, runner, ws.to_path_buf(), owners::instance_name()));
     let (bound, handle) = server::bind(&ctx, listen)?;
@@ -58,16 +60,18 @@ pub fn start_on(
         })
         .map_err(|e| format!("thread du serveur impossible: {e}"))?;
     let worker_ctx = Arc::clone(&ctx);
+    let worker_lease = Arc::clone(&lease);
     let schedule = schedule.cloned();
     let worker = std::thread::Builder::new()
         .name(format!("swarm-worker-{agent}"))
-        .spawn(move || worker::run(worker_ctx, lease, schedule))
+        .spawn(move || worker::run(worker_ctx, worker_lease, schedule))
         .map_err(|e| {
             handle.shutdown();
             format!("thread de travail impossible: {e}")
         })?;
 
     let host = Arc::new(AgentHost::new(ctx, handle, worker));
+    host.attach_lease(lease);
     let info = host.info();
     table::insert(host);
     // Pairs vivants dans la config MCP dès le démarrage de la résidence (contrat de

@@ -3,7 +3,7 @@
 
 use super::{engine, settings};
 use crate::agents::Updates;
-use crate::agents::paths::{autoclaw_prompt_path, autoclaw_settings_path};
+use crate::agents::paths::{autoclaw_data_dir, autoclaw_prompt_path, autoclaw_settings_path};
 use crate::store::{read_json, write_json_atomic};
 use serde_json::Value;
 use std::path::Path;
@@ -62,7 +62,16 @@ pub fn apply(ws: &Path, name: &str, up: &Updates, changes: &mut Vec<String>) -> 
         changes.push(format!("Mode : {old} → {m}"));
     }
     if model.is_some() || provider.is_some() {
-        settings::apply_model(ws, name, model, provider)?;
+        let effective_model = model.map(String::from).or_else(|| {
+            let doc_model = read_json(&autoclaw_settings_path(ws, name))
+                .and_then(|d| d.get("model").and_then(Value::as_str).map(String::from));
+            doc_model.or_else(|| {
+                settings::read_selection(&autoclaw_data_dir(ws, name)).map(|s| s.model_id)
+            })
+        });
+        if effective_model.is_some() || model.is_some() {
+            settings::apply_model(ws, name, effective_model.as_deref(), provider)?;
+        }
     }
     if up.env.is_some() || up.mcp_servers.is_some() {
         changes.push(

@@ -123,7 +123,7 @@ fn antigravity(ws: &Path, agent: &str) -> Result<(), String> {
     let mut added = Vec::new();
     // Fichier partagé par les agents du workspace : on n'exclut personne, sinon le
     // dernier rafraîchissement retirerait son propre serveur aux autres.
-    for (name, cfg) in pairs::servers("").into_iter().chain(memory_server(agent)) {
+    for (name, cfg) in pairs::servers("").into_iter().chain(memory_server_named(agent)) {
         if servers.contains_key(&name) {
             continue;
         }
@@ -132,6 +132,12 @@ fn antigravity(ws: &Path, agent: &str) -> Result<(), String> {
     }
     remember(&dir, &added)?;
     write_json_atomic(&path, &json!({ "mcpServers": servers })).map_err(io)
+}
+
+/// Serveur mémoire propre à `agent` dans `.agents/mcp_config.json` (partagé entre agents Antigravity).
+fn memory_server_named(agent: &str) -> Option<(String, Value)> {
+    let peer = crate::peers::find(agent).filter(|peer| peer.alive)?;
+    Some((format!("{MEMORY_SERVER}-{agent}"), json!({ "url": peer.url })))
 }
 
 /// Le serveur `memory` de l'agent : son propre serveur MCP résident, annoncé sous

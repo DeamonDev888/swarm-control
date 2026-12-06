@@ -119,7 +119,13 @@ fn run_one(args: RunArgs) -> ToolResult {
     if !args.background {
         let started = Instant::now();
         if let Some(routed) = routing::forward(&req) {
-            let out = routed_json(&req, &routed, started.elapsed());
+            let mut out = routed_json(&req, &routed, started.elapsed());
+            if verify {
+                annotate_verified(
+                    &mut out,
+                    run_verifier(&req.workspace, args.prompt_text(), &routed.result.result),
+                );
+            }
             return match &routed.result.error {
                 Some(e) => Err(ToolError::upstream(format!("{e}\n{out}"))),
                 None => Ok(out),

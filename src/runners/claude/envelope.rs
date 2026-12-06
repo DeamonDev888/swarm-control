@@ -13,7 +13,14 @@ pub fn parse(out: &ProcOutput, timeout: Duration, model: Option<String>) -> RunR
     let envelope = last_object(&out.stdout);
     let session_id = envelope.as_ref().and_then(session_id);
     if let Some(error) = end_error(out, timeout) {
-        return RunResult { error: Some(error), raw, session_id, model, ..Default::default() };
+        return RunResult {
+            error: Some(error),
+            raw,
+            session_id,
+            model,
+            exit_code: out.code,
+            ..Default::default()
+        };
     }
     match envelope {
         Some(v) => from_envelope(&v, out, raw, session_id, model),
@@ -36,7 +43,14 @@ fn from_envelope(
         .to_string();
     let is_error = v.get("is_error").and_then(Value::as_bool).unwrap_or(false);
     if !is_error && out.code.is_none_or(|c| c == 0) {
-        return RunResult { result: text, session_id, raw, model, error: None };
+        return RunResult {
+            result: text,
+            session_id,
+            raw,
+            model,
+            error: None,
+            exit_code: out.code,
+        };
     }
     let subtype = v.get("subtype").and_then(Value::as_str).unwrap_or("error");
     let status = v.get("api_error_status").and_then(Value::as_u64);
@@ -52,6 +66,7 @@ fn from_envelope(
         raw,
         session_id,
         model,
+        exit_code: out.code,
     }
 }
 
@@ -62,6 +77,7 @@ fn from_plain_output(out: &ProcOutput, raw: String, model: Option<String>) -> Ru
             result: out.stdout.trim().to_string(),
             raw,
             model,
+            exit_code: out.code,
             ..Default::default()
         };
     }
@@ -72,6 +88,7 @@ fn from_plain_output(out: &ProcOutput, raw: String, model: Option<String>) -> Ru
         error: Some(format!("EXIT_CODE_{code}: {detail}{hint}")),
         raw,
         model,
+        exit_code: out.code,
         ..Default::default()
     }
 }
@@ -97,16 +114,18 @@ pub fn last_object(stdout: &str) -> Option<Value> {
     if let Ok(v) = serde_json::from_str::<Value>(t) {
         return v.is_object().then_some(v);
     }
-    let end = t.rfind('}')?;
-    let mut start = t[..end].rfind('{')?;
-    loop {
-        if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end]) {
-            if v.is_object() {
-                return Some(v);
+    for (end, _) in t.rmatch_indices('}') {
+        let mut cursor = end;
+        while let Some(start) = t[..cursor].rfind('{') {
+            if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end]) {
+                if v.is_object() {
+                    return Some(v);
+                }
             }
+            cursor = start;
         }
-        start = t[..start].rfind('{')?;
     }
+    None
 }
 
 fn session_id(v: &Value) -> Option<String> {

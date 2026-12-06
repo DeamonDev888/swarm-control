@@ -155,6 +155,7 @@ fn binaires(checks: &mut Checks) {
         ("binaire claude", binaries::claude_binary()),
         ("binaire hermes", binaries::hermes_binary()),
         ("binaire antigravity", binaries::antigravity_binary()),
+        ("binaire autoclaw", binaries::autoclaw_binary()),
     ];
     for (label, path) in found {
         if path.is_file() {

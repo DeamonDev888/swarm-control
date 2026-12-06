@@ -19,6 +19,7 @@ use super::target;
 use crate::history;
 use crate::owners;
 use crate::peers::{self, CallError};
+use crate::registry::{Outcome, Status};
 use crate::residents::Ctx;
 use crate::runners::{self, RunRequest, RunResult};
 use serde_json::json;
@@ -104,13 +105,19 @@ fn local(options: &Options, ws: &Path, agent: &str, prompt: &str) -> Result<(), 
     };
     let (sender, receiver) = mpsc::channel::<RunResult>();
     let running = Arc::clone(&live);
-    std::thread::Builder::new()
-        .name("swarm-cli-run".into())
-        .spawn(move || {
-            let result = runners::execute(&request, &running, None);
-            let _ = sender.send(result);
-        })
-        .map_err(|e| format!("thread de run impossible: {e}"))?;
+    let spawned = std::thread::Builder::new().name("swarm-cli-run".into()).spawn(move || {
+        let result = runners::execute(&request, &running, None);
+        let _ = sender.send(result);
+    });
+    if let Err(e) = spawned {
+        let error = format!("thread de run impossible: {e}");
+        live.finish(
+            Status::Failed,
+            None,
+            Outcome { result: String::new(), error: Some(error.clone()) },
+        );
+        return Err(error);
+    }
     let started = Instant::now();
     match receiver.recv_timeout(Duration::from_millis(options.timeout_ms)) {
         Ok(result) => {

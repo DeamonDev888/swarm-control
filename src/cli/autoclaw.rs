@@ -73,14 +73,15 @@ pub fn run(options: &Options, agent: Option<&str>, args: &[String]) -> Result<()
         "adopt" => {
             let out = harness::adopt(&ws, one(&positional, "adopt <profil>")?, None)?;
             emit(&options, out.clone(), |_| {
+                let agent_name =
+                    out["agent"].as_str().or_else(|| out["profile"].as_str()).unwrap_or("");
                 if out["adopted"] == true {
                     println!(
-                        "Profil '{}' adopté : agent autoclaw créé ({}).",
-                        name(&out),
+                        "Profil '{agent_name}' adopté : agent autoclaw créé ({}).",
                         out["configPath"].as_str().unwrap_or("")
                     );
                 } else {
-                    println!("Profil '{}' : agent déjà existant.", name(&out));
+                    println!("Profil '{agent_name}' : agent déjà existant.");
                 }
             })
         }
@@ -95,7 +96,10 @@ pub fn run(options: &Options, agent: Option<&str>, args: &[String]) -> Result<()
             })
         }
         "models" => {
-            let out = harness::models(positional.first().copied())?;
+            if positional.len() > 1 {
+                return Err("autoclaw models accepte au plus un profil".into());
+            }
+            let out = harness::models(positional.first().copied().or(agent))?;
             emit(&options, out, print_models)
         }
         "doctor" => {
@@ -103,22 +107,28 @@ pub fn run(options: &Options, agent: Option<&str>, args: &[String]) -> Result<()
             let out = harness::doctor(&ws);
             emit(&options, out.clone(), print_doctor)
         }
-        "login" | "status" | "logout" => auth::run(
-            &Options {
-                json: options.json,
-                runner: Some(crate::agents::Runner::Autoclaw),
-                provider: options.provider.clone(),
-                workspace: options.workspace.clone(),
-                agent: options.agent.clone(),
-                ..Default::default()
-            },
-            Some(positional.first().copied().unwrap_or(DEFAULT_AGENT)).or(agent),
-            cmd,
-            false,
-            false,
-            false,
-            None,
-        ),
+        "login" | "status" | "logout" => {
+            if positional.len() > 1 {
+                return Err(format!("autoclaw {cmd} accepte au plus un agent"));
+            }
+            let target = positional.first().copied().or(agent).unwrap_or(DEFAULT_AGENT);
+            auth::run(
+                &Options {
+                    json: options.json,
+                    runner: Some(crate::agents::Runner::Autoclaw),
+                    provider: options.provider.clone(),
+                    workspace: options.workspace.clone(),
+                    agent: options.agent.clone(),
+                    ..Default::default()
+                },
+                Some(target),
+                cmd,
+                false,
+                false,
+                false,
+                None,
+            )
+        }
         "--help" | "-h" | "help" => {
             println!(
                 "swarm-control autoclaw — harnais AutoClaw (profils isolés, fenêtres, moteur zcode)\n\n{USAGE}\n\n--json   sortie JSON brute\n"

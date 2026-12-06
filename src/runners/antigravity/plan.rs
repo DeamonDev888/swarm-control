@@ -24,6 +24,7 @@ pub struct Plan {
     pub cwd: PathBuf,
 }
 
+#[allow(clippy::result_large_err)]
 pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> {
     let (settings, persona, skill) = match &req.agent {
         Some(name) => (
@@ -87,6 +88,7 @@ pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> 
     Ok(Plan { args, env, timeout, model, cwd: req.working_dir() })
 }
 
+#[allow(clippy::result_large_err)]
 fn load_settings(ws: &Path, name: &str) -> Result<Option<Value>, RunResult> {
     let path = antigravity_settings_path(ws, name);
     if !path.is_file() {

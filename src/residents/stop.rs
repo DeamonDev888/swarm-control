@@ -25,7 +25,7 @@ pub fn stop(ws: &Path, agent: &str, runner: Option<Runner>) -> Result<HostInfo, 
 
 /// Message d'erreur : l'agent n'est pas hébergé ici — peut-être l'est-il ailleurs.
 fn not_here(ws: &Path, agent: &str) -> String {
-    for runner in ["claude", "hermes"] {
+    for runner in Runner::ALL_NAMES {
         if let Some(h) = owners::host_of(ws, runner, agent) {
             return format!(
                 "L'agent '{agent}' n'est pas hébergé par cette instance : il l'est par {} ({}).",

@@ -9,6 +9,18 @@
 use crate::{binaries, config, process};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static PROMPT_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Garde RAII : supprime le fichier de prompt temporaire quand le tour se termine.
+pub struct PromptGuard(PathBuf);
+
+impl Drop for PromptGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
 
 /// Modes de permission d'un tour headless (`--mode`).
 pub const MODES: &[&str] = &["yolo", "build", "edit", "plan", "guarded"];
@@ -54,13 +66,13 @@ impl Engine {
     pub fn command(&self, args: &[&str], data_dir: &Path, secret: &Path) -> Command {
         let mut cmd = process::command(&self.binary);
         cmd.arg(&self.script).args(args);
+        for (k, v) in &config::get().dotenv() {
+            cmd.env(k, v);
+        }
         cmd.env("ELECTRON_RUN_AS_NODE", "1")
             .env("ZCODE_DATA_BASE_DIR", data_dir)
             .env("ZCODE_CREDENTIAL_SECRET_FILE", secret)
             .env("ZCODE_ENV", "production");
-        for (k, v) in &config::get().dotenv() {
-            cmd.env(k, v);
-        }
         cmd
     }
 
@@ -81,26 +93,46 @@ pub fn ensure_secret(secret: &Path) -> Result<(), String> {
     if let Some(parent) = secret.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
-    std::fs::write(secret, random_secret()).map_err(|e| format!("{}: {e}", secret.display()))
+    let value = random_secret()?;
+    write_private_file(secret, &value).map_err(|e| format!("{}: {e}", secret.display()))
 }
 
-/// 64 hexadécimaux : nanosecondes, PID et deux graines aléatoires du process, mélangés.
-fn random_secret() -> String {
-    use std::hash::BuildHasher;
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or_default();
-    let mut out = String::with_capacity(64);
-    let state = std::collections::hash_map::RandomState::new();
-    for salt in [0u64, 1, 2, 3] {
-        out.push_str(&format!("{:016x}", state.hash_one((nanos, std::process::id(), salt))));
+fn write_private_file(path: &Path, content: &str) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        f.write_all(content.as_bytes())?;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        Ok(())
     }
-    out
+    #[cfg(not(unix))]
+    {
+        std::fs::write(path, content)
+    }
+}
+
+/// 64 hexadécimaux générés via le CSPRNG système (`getrandom`).
+fn random_secret() -> Result<String, String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes)
+        .map_err(|e| format!("génération du secret aléatoire impossible: {e}"))?;
+    let mut out = String::with_capacity(64);
+    for b in bytes {
+        out.push_str(&format!("{b:02x}"));
+    }
+    Ok(out)
 }
 
 /// Arguments d'un tour : `-p <prompt> --cwd <répertoire> --mode <mode> [--resume <session>] --json`.
 /// Un prompt long est écrit dans `prompt_dir` et remplacé par une consigne de lecture.
+#[cfg(test)]
 pub fn turn_args(
     prompt: &str,
     cwd: &Path,
@@ -108,14 +140,32 @@ pub fn turn_args(
     resume: Option<&str>,
     prompt_dir: Option<&Path>,
 ) -> Vec<String> {
+    let (args, guard) = turn_args_guarded(prompt, cwd, mode, resume, prompt_dir);
+    std::mem::forget(guard);
+    args
+}
+
+/// Variante avec garde RAII pour supprimer le fichier de prompt temporaire en fin de tour.
+pub fn turn_args_guarded(
+    prompt: &str,
+    cwd: &Path,
+    mode: &str,
+    resume: Option<&str>,
+    prompt_dir: Option<&Path>,
+) -> (Vec<String>, Option<PromptGuard>) {
     let inline = prompt.trim_end().to_string();
+    let mut guard = None;
     let text = if inline.len() > MAX_INLINE_PROMPT {
         match prompt_dir.and_then(|dir| write_prompt_file(dir, prompt).ok()) {
-            Some(path) => format!(
-                "Le prompt complet de cette demande est dans le fichier {} : lis-le en entier, \
-                 puis exécute exactement ce qu'il demande.",
-                path.display()
-            ),
+            Some(path) => {
+                let msg = format!(
+                    "Le prompt complet de cette demande est dans le fichier {} : lis-le en entier, \
+                     puis exécute exactement ce qu'il demande.",
+                    path.display()
+                );
+                guard = Some(PromptGuard(path));
+                msg
+            }
             None => inline,
         }
     } else {
@@ -133,13 +183,14 @@ pub fn turn_args(
         args.extend(["--resume".into(), session.to_string()]);
     }
     args.extend(["--json".into(), "--no-color".into()]);
-    args
+    (args, guard)
 }
 
 fn write_prompt_file(dir: &Path, prompt: &str) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let stamp = crate::store::now_ms();
-    let path = dir.join(format!("prompt-{stamp}-{}.md", std::process::id()));
+    let seq = PROMPT_SEQ.fetch_add(1, Ordering::Relaxed);
+    let path = dir.join(format!("prompt-{stamp}-{}-{seq}.md", std::process::id()));
     std::fs::write(&path, prompt).map_err(|e| e.to_string())?;
     Ok(path)
 }
@@ -220,7 +271,7 @@ mod tests {
             "x".repeat(40),
             "un secret valide est conservé"
         );
-        assert_ne!(random_secret(), random_secret());
+        assert_ne!(random_secret().unwrap(), random_secret().unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

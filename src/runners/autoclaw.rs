@@ -37,9 +37,14 @@ pub fn run(
         return RunResult::err(format!("SPAWN_ERROR: {e}"));
     }
     let mode = profile_mode(&req.workspace, agent);
-    let prompt =
-        compose_prompt(&std::fs::read_to_string(&files.prompt).unwrap_or_default(), &req.prompt);
-    let args = engine::turn_args(&prompt, &req.working_dir(), &mode, resume, Some(&files.prompt));
+    let prompt = if resume.is_some() {
+        req.prompt.clone()
+    } else {
+        compose_prompt(&std::fs::read_to_string(&files.prompt).unwrap_or_default(), &req.prompt)
+    };
+    let prompt_dir = files.prompt.parent().unwrap_or(files.data_dir.as_path());
+    let (args, _prompt_guard) =
+        engine::turn_args_guarded(&prompt, &req.working_dir(), &mode, resume, Some(prompt_dir));
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut cmd = engine.command(&refs, &files.data_dir, &files.secret);
     cmd.current_dir(req.working_dir());
@@ -89,6 +94,7 @@ pub fn parse(
             return RunResult {
                 error: Some(format!("TIMEOUT: tour autoclaw au-delà de {} s", timeout.as_secs())),
                 raw,
+                exit_code: code,
                 ..Default::default()
             };
         }
@@ -96,6 +102,7 @@ pub fn parse(
             return RunResult {
                 error: Some("KILLED: tour autoclaw interrompu".into()),
                 raw,
+                exit_code: code,
                 ..Default::default()
             };
         }
@@ -125,9 +132,10 @@ pub fn parse(
         (_, Some(0)) if summary.is_some() => None,
         _ => error_line.map(|e| format!("ENGINE_ERROR: {}", with_auth_hint(&e, agent))).or_else(
             || {
+                let code_str = code.map_or_else(|| "?".to_string(), |c| c.to_string());
                 let tail: Vec<&str> = stderr.trim().lines().rev().take(6).collect();
                 let tail: Vec<&str> = tail.into_iter().rev().collect();
-                Some(format!("EXIT_CODE_{code:?}: {}", with_auth_hint(&tail.join("\n"), agent)))
+                Some(format!("EXIT_CODE_{code_str}: {}", with_auth_hint(&tail.join("\n"), agent)))
             },
         ),
     };
@@ -137,6 +145,7 @@ pub fn parse(
         error,
         raw,
         model: summary.as_ref().and_then(|v| text(v, "model")),
+        exit_code: code,
     }
 }
 

@@ -50,7 +50,7 @@ pub fn text() -> String {
          \x20                     (sans N, utilise le bridgePort de la définition de l'agent ;\n\
          \x20                     POST /send, POST /reset, GET /status, GET /health)\n\
          --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)\n\
-         --runner R            claude | hermes | antigravity (si l'agent existe sous plusieurs)\n\
+         --runner R            claude | hermes | antigravity | autoclaw (si l'agent existe sous plusieurs)\n\
          --model M             modèle imposé au tour (`ask`, `run`)\n\
          --provider PROVIDER   provider Hermes (auth login, hermes login, ask, run)\n\
          --timeout-ms MS       attente maximale d'un tour (défaut 3600000)\n\

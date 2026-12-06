@@ -57,7 +57,7 @@ fn handle(args: ControlArgs) -> ToolResult {
         return Ok(list::all());
     }
     let workspace = config::workspace_for(args.config.as_deref());
-    let Some(run) = find::find_run(&args)? else {
+    let Some(run) = find::find_run(&args, &workspace)? else {
         return disk::from_disk(&args, &workspace);
     };
     // Run fini (< 1 h) encore en mémoire : avec agentName seul, un autre run peut tourner

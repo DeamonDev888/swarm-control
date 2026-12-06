@@ -20,7 +20,9 @@ pub fn delete(ws: &Path, name: &str, wanted: Option<Runner>) -> Result<Deleted, 
         Runner::Antigravity => antigravity::delete::delete(ws, name),
         Runner::Autoclaw => autoclaw::delete::delete(ws, name),
     };
-    remove_local(ws, name, &mut deleted);
+    if !Runner::ALL.iter().any(|&r| r != runner && super::exists_for(ws, name, r)) {
+        remove_local(ws, name, &mut deleted);
+    }
     sessions::delete(ws, runner.as_str(), name);
     state::remove(ws, runner.as_str(), name);
     Ok(deleted)

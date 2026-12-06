@@ -520,7 +520,7 @@ fn build(
             let positional = positional.as_slice();
             if positional.is_empty() {
                 return Err(
-                    "autoclaw attend une sous-commande : autoclaw profiles | launch | stop | inspect | models | doctor | login | status | logout"
+                    "autoclaw attend une sous-commande : autoclaw profiles | inspect | launch | stop | adopt | purge | models | doctor | login | status | logout"
                         .into(),
                 );
             }

@@ -44,6 +44,7 @@ fn apply_auth_mode(
             if let Some(env) = settings.get_mut("env").and_then(Value::as_object_mut) {
                 env.remove("ANTHROPIC_AUTH_TOKEN");
                 env.remove("ANTHROPIC_API_KEY");
+                env.remove("CLAUDE_CODE_OAUTH_TOKEN");
             }
             changes.push("Auth : compte Claude (account)".into());
             Ok(())

@@ -54,6 +54,11 @@ pub fn ctx_of(agent: &str, runner: Runner) -> Option<Arc<Ctx>> {
     table::find(agent, Some(runner)).first().map(|host| Arc::clone(host.ctx()))
 }
 
+/// Rafraîchit le bail d'hébergement de tous les agents résidents actifs dans ce process.
+pub(crate) fn heartbeat() {
+    table::heartbeat_all();
+}
+
 #[cfg(test)]
 mod tests {
     use super::ctx::Ctx;

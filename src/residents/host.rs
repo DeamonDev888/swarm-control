@@ -2,6 +2,7 @@
 
 use super::ctx::Ctx;
 use super::info::HostInfo;
+use crate::owners::Lease;
 use litemcp::http::ServerHandle;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -14,11 +15,23 @@ pub struct AgentHost {
     ctx: Arc<Ctx>,
     server: ServerHandle,
     worker: Mutex<Option<JoinHandle<()>>>,
+    lease: Mutex<Option<Arc<Lease>>>,
 }
 
 impl AgentHost {
     pub fn new(ctx: Arc<Ctx>, server: ServerHandle, worker: JoinHandle<()>) -> Self {
-        AgentHost { ctx, server, worker: Mutex::new(Some(worker)) }
+        AgentHost { ctx, server, worker: Mutex::new(Some(worker)), lease: Mutex::new(None) }
+    }
+
+    pub fn attach_lease(&self, lease: Arc<Lease>) {
+        *self.lease.lock().unwrap_or_else(|e| e.into_inner()) = Some(lease);
+    }
+
+    pub fn touch_lease(&self) {
+        let lease = self.lease.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some(l) = lease {
+            l.touch();
+        }
     }
 
     pub fn ctx(&self) -> &Arc<Ctx> {
@@ -40,6 +53,7 @@ impl AgentHost {
     pub fn shutdown(&self) {
         self.ctx.begin_stop();
         self.server.shutdown();
+        let _dropped_lease = self.lease.lock().unwrap_or_else(|e| e.into_inner()).take();
         let worker = self.worker.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Some(handle) = worker {
             let deadline = Instant::now() + JOIN_GRACE;

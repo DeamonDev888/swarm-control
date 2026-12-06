@@ -29,8 +29,7 @@ const DESCRIPTION: &str = "Harnais AutoClaw : profils isolés (un profil = un do
 struct Args {
     action: String,
     profile: Option<String>,
-    #[serde(default)]
-    force: bool,
+    force: Option<bool>,
     config: Option<String>,
 }
 
@@ -63,7 +62,7 @@ fn handle(a: Args) -> ToolResult {
     config::reload_env();
     let ws = config::workspace_for(a.config.as_deref());
     let name = a.profile.as_deref();
-    let force = a.force || a.action != "stop";
+    let force = a.force.unwrap_or(true);
     let out = match a.action.as_str() {
         "list" => harness::list(),
         "doctor" => harness::doctor(&ws),

@@ -25,6 +25,7 @@ pub struct Plan {
     _temps: TempFiles,
 }
 
+#[allow(clippy::result_large_err)]
 pub fn build(
     req: &RunRequest,
     live: &Arc<LiveRun>,

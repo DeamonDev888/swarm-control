@@ -543,6 +543,7 @@ dependencies = [
 name = "swarm-control"
 version = "0.7.1"
 dependencies = [
+ "getrandom",
  "litemcp",
  "ratatui",
  "serde",

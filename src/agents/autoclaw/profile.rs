@@ -298,22 +298,35 @@ fn model_json(m: &Model) -> Value {
     v
 }
 
-/// Comparaison de chemins tolérante à la casse et aux séparateurs (Windows).
+/// Comparaison de chemins tolérante à la casse (Windows) et aux séparateurs.
 pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
-    let norm =
-        |p: &Path| p.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+    let norm = |p: &Path| {
+        let s = p.to_string_lossy().replace('\\', "/");
+        let trimmed = s.trim_end_matches('/');
+        #[cfg(windows)]
+        {
+            trimmed.to_lowercase()
+        }
+        #[cfg(not(windows))]
+        {
+            trimmed.to_string()
+        }
+    };
     norm(a) == norm(b)
 }
 
-/// Poids total d'un dossier (somme récursive des fichiers ; erreurs ignorées).
+/// Poids total d'un dossier (somme récursive des fichiers ; sous-dossiers illisibles ignorés).
 pub fn dir_size(dir: &Path) -> Option<u64> {
+    let first = std::fs::read_dir(dir).ok()?;
     let mut total = 0u64;
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current) = stack.pop() {
-        for entry in std::fs::read_dir(&current).ok()?.flatten() {
+    let mut stack = vec![first];
+    while let Some(entries) = stack.pop() {
+        for entry in entries.flatten() {
             let Ok(kind) = entry.file_type() else { continue };
             if kind.is_dir() {
-                stack.push(entry.path());
+                if let Ok(sub) = std::fs::read_dir(entry.path()) {
+                    stack.push(sub);
+                }
             } else if kind.is_file() {
                 total += entry.metadata().map(|m| m.len()).unwrap_or(0);
             }

@@ -5,7 +5,10 @@ const MARKER: &str = "session_id:";
 /// `session_id: local-18e0…` → `local-18e0…` (dernière occurrence).
 pub fn find_session_id(text: &str) -> Option<String> {
     text.lines().rev().find_map(|line| {
-        let idx = line.to_lowercase().find(MARKER)?;
+        let idx = line
+            .as_bytes()
+            .windows(MARKER.len())
+            .position(|w| w.eq_ignore_ascii_case(MARKER.as_bytes()))?;
         let id: String = line[idx + MARKER.len()..]
             .trim()
             .chars()
@@ -19,7 +22,11 @@ pub fn find_session_id(text: &str) -> Option<String> {
 pub fn strip_session_line(stdout: &str) -> String {
     stdout
         .lines()
-        .filter(|l| !l.trim().to_lowercase().starts_with(MARKER))
+        .filter(|l| {
+            let trimmed = l.trim().as_bytes();
+            !(trimmed.len() >= MARKER.len()
+                && trimmed[..MARKER.len()].eq_ignore_ascii_case(MARKER.as_bytes()))
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }

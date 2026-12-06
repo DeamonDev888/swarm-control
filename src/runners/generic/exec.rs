@@ -231,6 +231,7 @@ fn parse_text(
             raw,
             session_id: extracted.or_else(|| resume.map(String::from)),
             model,
+            exit_code: out.code,
             ..Default::default()
         };
     }
@@ -245,6 +246,7 @@ fn parse_text(
             error: None,
             raw,
             model,
+            exit_code: out.code,
         };
     }
     let code = out.code.map_or("?".to_string(), |c| c.to_string());
@@ -255,6 +257,7 @@ fn parse_text(
         session_id: extracted,
         raw,
         model,
+        exit_code: out.code,
     }
 }
 
@@ -278,6 +281,7 @@ fn parse_json(
             raw,
             session_id: extracted.or_else(|| resume.map(String::from)),
             model,
+            exit_code: out.code,
             ..Default::default()
         };
     }
@@ -290,6 +294,7 @@ fn parse_json(
                 )),
                 raw,
                 model,
+                exit_code: out.code,
                 ..Default::default()
             };
         }
@@ -303,6 +308,7 @@ fn parse_json(
             error: Some(format!("EXIT_CODE_{code}: {detail}")),
             raw,
             model,
+            exit_code: out.code,
             ..Default::default()
         };
     };
@@ -317,6 +323,7 @@ fn parse_json(
             error: None,
             raw,
             model,
+            exit_code: out.code,
         };
     }
     let detail = err_value
@@ -333,6 +340,7 @@ fn parse_json(
         session_id: extracted,
         raw,
         model,
+        exit_code: out.code,
     }
 }
 
@@ -395,24 +403,44 @@ fn extract_session_from_streams(
     }
 }
 
+fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    if needle.is_ascii() {
+        return haystack
+            .as_bytes()
+            .windows(needle.len())
+            .position(|w| w.eq_ignore_ascii_case(needle.as_bytes()));
+    }
+    let needle_lower: Vec<char> = needle.chars().flat_map(char::to_lowercase).collect();
+    for (idx, _) in haystack.char_indices() {
+        let mut h = haystack[idx..].chars().flat_map(char::to_lowercase);
+        let mut matched = true;
+        for &nc in &needle_lower {
+            if h.next() != Some(nc) {
+                matched = false;
+                break;
+            }
+        }
+        if matched {
+            return Some(idx);
+        }
+    }
+    None
+}
+
 fn find_prefixed_session(text: &str, prefix: &str) -> Option<String> {
-    let needle = prefix.to_lowercase();
     text.lines().rev().find_map(|line| {
-        let lower = line.to_lowercase();
-        let idx = lower.find(&needle)?;
-        let rest = line[idx + prefix.len()..].trim();
+        let idx = find_ci(line, prefix)?;
+        let rest = line.get(idx + prefix.len()..)?.trim();
         let id: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
         (!id.is_empty()).then_some(id)
     })
 }
 
 fn strip_prefix_lines(stdout: &str, prefix: &str) -> String {
-    let needle = prefix.to_lowercase();
-    stdout
-        .lines()
-        .filter(|l| !l.trim().to_lowercase().starts_with(&needle))
-        .collect::<Vec<_>>()
-        .join("\n")
+    stdout.lines().filter(|l| find_ci(l.trim(), prefix) != Some(0)).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

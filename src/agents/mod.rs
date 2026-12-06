@@ -39,7 +39,7 @@ pub use hermes::auth as hermes_auth;
 pub(crate) use hermes::yaml_model as hermes_yaml_model;
 pub use list::{AgentInfo, list};
 pub use lookup::{exists_for, peek_runner, resolve};
-pub use name::validate_name;
+pub use name::{validate_hermes_name, validate_name};
 pub use paths::{
     antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path, autoclaw_data_dir,
     autoclaw_prompt_path, autoclaw_secret_path, autoclaw_settings_path, claude_mcp_path,

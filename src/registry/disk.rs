@@ -7,8 +7,6 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::path::Path;
 
-const RUNNERS: [&str; 4] = ["claude", "hermes", "antigravity", "autoclaw"];
-
 /// Modifie (ou crée) l'objet `lastRun` de l'agent.
 pub fn record(ws: &Path, runner: &str, agent: &str, edit: impl FnOnce(&mut Value)) {
     let _ = state::update(ws, runner, agent, |doc| {
@@ -25,7 +23,8 @@ pub fn record(ws: &Path, runner: &str, agent: &str, edit: impl FnOnce(&mut Value
 /// Sert quand le run n'est pas dans la mémoire de ce process (autre instance, ou
 /// serveur redémarré depuis). Sans runner : le plus récent des deux.
 pub fn disk_entry(ws: &Path, agent: &str, runner: Option<&str>) -> Option<(String, Value)> {
-    let runners: Vec<&str> = runner.map_or_else(|| RUNNERS.to_vec(), |r| vec![r]);
+    let runners: Vec<&str> =
+        runner.map_or_else(|| crate::agents::Runner::ALL_NAMES.to_vec(), |r| vec![r]);
     runners
         .into_iter()
         .filter_map(|r| {

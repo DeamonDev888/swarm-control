@@ -13,6 +13,7 @@ use std::time::Duration;
 const POLL: Duration = Duration::from_millis(200);
 
 /// Réserve le run du tour ; en cas d'`AGENT_BUSY`, réessaie jusqu'à annulation ou arrêt.
+#[allow(clippy::result_large_err)]
 pub fn prepare(
     ctx: &Ctx,
     req: &RunRequest,

@@ -9,10 +9,12 @@ use std::path::Path;
 
 pub fn delete(ws: &Path, name: &str) -> Deleted {
     let mut out = Deleted { files: Vec::new(), errors: Vec::new() };
+    let mcp_path = claude_mcp_path(ws, name);
     let paths = [
         claude_prompt_path(ws, name),
         claude_settings_path(ws, name),
-        claude_mcp_path(ws, name),
+        mcp_path.with_file_name(format!(".swarm-peers.{name}.json")),
+        mcp_path,
         claude_skill_path(ws, name),
     ];
     for path in paths {

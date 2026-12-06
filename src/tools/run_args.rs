@@ -122,10 +122,15 @@ pub fn current_archetype() -> Option<String> {
 /// Exécute `run` avec `name` posé comme archétype courant, puis le retire.
 /// Chaque appel repose la valeur : un appel sans archétype efface le précédent.
 pub fn with_archetype<R>(name: Option<&str>, run: impl FnOnce() -> R) -> R {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            set_current_archetype(None);
+        }
+    }
     set_current_archetype(name);
-    let out = run();
-    set_current_archetype(None);
-    out
+    let _reset = Reset;
+    run()
 }
 
 /// Tour verifier : relit `result` (réponse à `prompt`) sur le workspace `ws`, puis

@@ -20,11 +20,12 @@ fn in_auth_file(dir: &Path, provider: &str) -> bool {
     let Some(auth) = read_json(&dir.join("auth.json")) else {
         return false;
     };
+    let ptr_seg = provider.replace('~', "~0").replace('/', "~1");
     let in_pool = auth
-        .pointer(&format!("/credential_pool/{provider}"))
+        .pointer(&format!("/credential_pool/{ptr_seg}"))
         .and_then(serde_json::Value::as_array)
         .is_some_and(|l| !l.is_empty());
-    in_pool || auth.pointer(&format!("/providers/{provider}")).is_some()
+    in_pool || auth.pointer(&format!("/providers/{ptr_seg}")).is_some()
 }
 
 fn has_env_entries(dir: &Path) -> bool {

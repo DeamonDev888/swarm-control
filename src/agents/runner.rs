@@ -12,6 +12,10 @@ pub enum Runner {
 }
 
 impl Runner {
+    pub const ALL: [Runner; 4] =
+        [Runner::Claude, Runner::Hermes, Runner::Antigravity, Runner::Autoclaw];
+    pub const ALL_NAMES: [&'static str; 4] = ["claude", "hermes", "antigravity", "autoclaw"];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Runner::Claude => "claude",

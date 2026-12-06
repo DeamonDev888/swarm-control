@@ -3,6 +3,9 @@
 /target-*
 /work
 *.log
+.zcode/
+.zwork/
+**/.zwork/
 
 # Secrets locaux
 .env

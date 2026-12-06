@@ -17,7 +17,28 @@ pub fn apply(
         content = set_line(&content, key, value);
         changes.push(format!("Env '{key}' → {}", if value.is_empty() { "(vide)" } else { "***" }));
     }
-    std::fs::write(&path, content).map_err(io)
+    write_env_private(&path, &content).map_err(io)
+}
+
+fn write_env_private(path: &Path, content: &str) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        f.write_all(content.as_bytes())?;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::write(path, content)
+    }
 }
 
 fn validate(key: &str, value: &str) -> Result<(), String> {

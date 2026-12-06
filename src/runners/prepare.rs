@@ -8,6 +8,7 @@ use std::sync::Arc;
 /// Réserve le run dans le registre, puis rafraîchit les pairs dans la config MCP
 /// de l'agent (jamais bloquant). Les erreurs d'agent (nom, existence,
 /// occupé) sont rendues ici, avant tout lancement.
+#[allow(clippy::result_large_err)]
 pub fn prepare(req: &RunRequest) -> Result<Arc<LiveRun>, RunResult> {
     // Même relecture que pour un tour de résident : chaque tour voit le `.env` à jour.
     crate::config::reload_env();
@@ -36,6 +37,7 @@ pub fn prepare(req: &RunRequest) -> Result<Arc<LiveRun>, RunResult> {
     Ok(live)
 }
 
+#[allow(clippy::result_large_err)]
 fn check_exists(req: &RunRequest, name: &str) -> Result<(), RunResult> {
     if agents::exists_for(&req.workspace, name, req.runner) {
         return Ok(());

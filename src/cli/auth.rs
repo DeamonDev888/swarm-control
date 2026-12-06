@@ -34,6 +34,7 @@ fn run_autoclaw(
 ) -> Result<(), String> {
     use crate::agents::autoclaw::{auth, engine, settings};
     let agent = agent.unwrap_or(crate::agents::autoclaw::DEFAULT_AGENT);
+    crate::agents::validate_name(agent)?;
     let ws = crate::config::init(options.workspace.clone()).workspace.clone();
     let files = settings::files(&ws, agent);
     match action {
@@ -147,6 +148,9 @@ fn run_claude(
 }
 
 fn run_hermes(options: &Options, agent: Option<&str>, action: &str) -> Result<(), String> {
+    if let Some(a) = agent {
+        crate::agents::validate_hermes_name(a)?;
+    }
     let provider = options.provider.as_deref();
     match action {
         "login" => {

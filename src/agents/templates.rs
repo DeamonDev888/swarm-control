@@ -283,8 +283,14 @@ fn workspace_templates(ws: &Path) -> Vec<(String, String)> {
 /// sinon. La persona (`promptFile`, défaut `<nom>.md`) vient de la surcharge du workspace
 /// quand elle existe, du Markdown embarqué sinon, puis est interpolée.
 pub fn load(ws: &Path, name: &str) -> Result<Loaded, String> {
-    let override_path = ws.join("templates").join(format!("{name}.json"));
+    if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(format!("nom de modèle invalide : '{name}'"));
+    }
+    let templates_dir = ws.join("templates");
+    let override_path = templates_dir.join(format!("{name}.json"));
     let (doc, source, origin) = if override_path.is_file() {
+        ensure_inside_dir(&templates_dir, &override_path, name)?;
         let text = std::fs::read_to_string(&override_path).map_err(|e| {
             format!("modèle '{name}' illisible ({}) : {e}", override_path.display())
         })?;
@@ -338,8 +344,16 @@ fn load_prompt(ws: &Path, name: &str, prompt_file: Option<&str>) -> Result<Strin
         Some(f) => f.to_string(),
         None => format!("{name}.md"),
     };
-    let override_path = ws.join("templates").join(&file);
+    let mut comps = Path::new(&file).components();
+    let is_single_normal =
+        matches!(comps.next(), Some(std::path::Component::Normal(_))) && comps.next().is_none();
+    if !is_single_normal || file.contains('/') || file.contains('\\') {
+        return Err(format!("modèle '{name}' : promptFile invalide ('{file}')."));
+    }
+    let templates_dir = ws.join("templates");
+    let override_path = templates_dir.join(&file);
     let raw = if override_path.is_file() {
+        ensure_inside_dir(&templates_dir, &override_path, name)?;
         std::fs::read_to_string(&override_path).map_err(|e| {
             format!("persona du modèle '{name}' illisible ({}) : {e}", override_path.display())
         })?
@@ -356,6 +370,18 @@ fn load_prompt(ws: &Path, name: &str, prompt_file: Option<&str>) -> Result<Strin
         Value::String(s) => Ok(s),
         _ => unreachable!("interpolate_json d'une chaîne rend une chaîne"),
     }
+}
+
+fn ensure_inside_dir(dir: &Path, file: &Path, name: &str) -> Result<(), String> {
+    let canon_dir = dir
+        .canonicalize()
+        .map_err(|e| format!("modèle '{name}' : dossier templates illisible ({e})"))?;
+    let canon_file =
+        file.canonicalize().map_err(|e| format!("modèle '{name}' : fichier illisible ({e})"))?;
+    if !canon_file.starts_with(&canon_dir) {
+        return Err(format!("modèle '{name}' : chemin hors du dossier templates refusé."));
+    }
+    Ok(())
 }
 
 /// Variables requises absentes de l'environnement (système ou `.env` déjà chargé).

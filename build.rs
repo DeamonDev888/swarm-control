@@ -14,12 +14,17 @@
 //! `.github/workflows/release.yml` (voir docs/RELEASE.md, section Windows).
 
 fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=assets/windows/swarm-control.ico");
     #[cfg(windows)]
     embed_windows_resources();
 }
 
 #[cfg(windows)]
 fn embed_windows_resources() {
+    if std::env::var_os("CARGO_CFG_WINDOWS").is_none() {
+        return;
+    }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("assets/windows/swarm-control.ico");
     res.set_language(0x040c); // Français (France)

@@ -157,20 +157,32 @@ fn str_field(doc: &Value, key: &str) -> Option<String> {
 
 fn resolve_source_path<'a>(ws: &Path, rel: &'a str) -> Result<(PathBuf, Option<&'a str>), String> {
     let p = Path::new(rel);
-    if p.components().any(|c| matches!(c, Component::ParentDir)) {
+    if p.is_absolute()
+        || p.components()
+            .any(|c| matches!(c, Component::Prefix(_) | Component::RootDir | Component::ParentDir))
+    {
         return Err(format!("copyEnvFrom sort du workspace: {rel}"));
     }
     let looks_like_agent_name =
         !rel.contains('/') && !rel.contains('\\') && !rel.ends_with(".json");
-    if looks_like_agent_name {
+    let (resolved, matched_agy) = if looks_like_agent_name {
         let agy = antigravity_settings_path(ws, rel);
         if agy.is_file() {
-            return Ok((agy, Some(rel)));
+            (agy, Some(rel))
+        } else {
+            let claude = claude_settings_path(ws, rel);
+            if claude.is_file() { (claude, None) } else { (ws.join(p), None) }
         }
-        let claude = claude_settings_path(ws, rel);
-        if claude.is_file() {
-            return Ok((claude, None));
+    } else {
+        (ws.join(p), None)
+    };
+    if resolved.exists() {
+        let canon_ws = ws.canonicalize().map_err(|e| format!("workspace illisible: {e}"))?;
+        let canon_src =
+            resolved.canonicalize().map_err(|e| format!("copyEnvFrom illisible: {e}"))?;
+        if !canon_src.starts_with(&canon_ws) {
+            return Err(format!("copyEnvFrom sort du workspace: {rel}"));
         }
     }
-    Ok((if p.is_absolute() { p.to_path_buf() } else { ws.join(p) }, None))
+    Ok((resolved, matched_agy))
 }

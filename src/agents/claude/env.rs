@@ -1,9 +1,10 @@
 //! Variables d'environnement d'un nouvel agent Claude.
 
 use super::token::{anthropic_api_key, anthropic_token, claude_oauth_token};
+use crate::agents::paths::{antigravity_settings_path, claude_settings_path};
 use crate::config;
 use serde_json::{Map, Value, json};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Variables par défaut d'un agent : modèle, jeton/clé, URL de l'API, délai.
 pub fn default_env(model: &str, agent: &str) -> Map<String, Value> {
@@ -70,10 +71,34 @@ pub fn copy_from(ws: &Path, rel: &str) -> Result<Copied, String> {
 
 fn resolve_inside(ws: &Path, rel: &str) -> Result<PathBuf, String> {
     let p = Path::new(rel);
-    if p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+    if p.is_absolute()
+        || p.components()
+            .any(|c| matches!(c, Component::Prefix(_) | Component::RootDir | Component::ParentDir))
+    {
         return Err(format!("copyEnvFrom sort du workspace: {rel}"));
     }
-    Ok(if p.is_absolute() { p.to_path_buf() } else { ws.join(p) })
+    let looks_like_agent_name =
+        !rel.contains('/') && !rel.contains('\\') && !rel.ends_with(".json");
+    let resolved = if looks_like_agent_name {
+        let claude = claude_settings_path(ws, rel);
+        if claude.is_file() {
+            claude
+        } else {
+            let agy = antigravity_settings_path(ws, rel);
+            if agy.is_file() { agy } else { ws.join(p) }
+        }
+    } else {
+        ws.join(p)
+    };
+    if resolved.exists() {
+        let canon_ws = ws.canonicalize().map_err(|e| format!("workspace illisible: {e}"))?;
+        let canon_src =
+            resolved.canonicalize().map_err(|e| format!("copyEnvFrom illisible: {e}"))?;
+        if !canon_src.starts_with(&canon_ws) {
+            return Err(format!("copyEnvFrom sort du workspace: {rel}"));
+        }
+    }
+    Ok(resolved)
 }
 
 #[cfg(test)]
@@ -84,6 +109,7 @@ mod tests {
     #[test]
     fn parent_dir_is_refused() {
         assert!(resolve_inside(Path::new("/ws"), "../secret.json").is_err());
+        assert!(resolve_inside(Path::new("/ws"), "/etc/passwd").is_err());
         assert!(resolve_inside(Path::new("/ws"), ".claude/settings_a.json").is_ok());
     }
 }

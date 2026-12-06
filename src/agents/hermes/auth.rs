@@ -115,14 +115,16 @@ pub fn inspect_in(home: &Path, binary: &Path, profile: Option<&str>) -> HermesAu
 
     let mut env_vars = env_provider_keys(home);
     if let Some(prof) = profile {
-        let pdir = home.join("profiles").join(prof);
-        read_auth_into(&pdir, "profile", &mut active_provider, &mut by_provider);
-        for key in env_provider_keys(&pdir) {
-            if !env_vars.iter().any(|existing| existing == &key) {
-                env_vars.push(key);
+        if crate::agents::validate_hermes_name(prof).is_ok() {
+            let pdir = home.join("profiles").join(prof);
+            read_auth_into(&pdir, "profile", &mut active_provider, &mut by_provider);
+            for key in env_provider_keys(&pdir) {
+                if !env_vars.iter().any(|existing| existing == &key) {
+                    env_vars.push(key);
+                }
             }
+            env_vars.sort();
         }
-        env_vars.sort();
     }
 
     let providers: Vec<ProviderSummary> = by_provider.into_values().collect();

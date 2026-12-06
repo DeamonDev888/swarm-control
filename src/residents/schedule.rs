@@ -385,9 +385,11 @@ impl Clock for RealClock {
 /// l'heure du système via `cmd` (Windows). `None` si le résultat est illisible.
 fn local_minute_of_day() -> Option<u16> {
     #[cfg(windows)]
-    let output = std::process::Command::new("cmd").args(["/c", "echo", "%TIME%"]).output();
+    let output = crate::process::command(std::path::Path::new("powershell"))
+        .args(["-NoProfile", "-NonInteractive", "-Command", "(Get-Date).ToString('HH:mm')"])
+        .output();
     #[cfg(not(windows))]
-    let output = std::process::Command::new("date").arg("+%H:%M").output();
+    let output = crate::process::command(std::path::Path::new("date")).arg("+%H:%M").output();
     parse_local_minute(&String::from_utf8_lossy(&output.ok()?.stdout))
 }
 

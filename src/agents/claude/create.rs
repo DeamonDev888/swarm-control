@@ -127,6 +127,7 @@ pub(crate) fn create_with_account_check(
 fn strip_api_tokens(env: &mut Map<String, Value>) {
     env.remove("ANTHROPIC_AUTH_TOKEN");
     env.remove("ANTHROPIC_API_KEY");
+    env.remove("CLAUDE_CODE_OAUTH_TOKEN");
 }
 
 fn missing_token_error() -> String {

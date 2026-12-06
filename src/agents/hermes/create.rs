@@ -17,14 +17,8 @@ const DEFAULT_MODEL: &str = "MiniMax-M4";
 pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
     validate_hermes_name(args.name)?;
     check_clone_source(args.clone_from)?;
-    let model = args.model.unwrap_or(DEFAULT_MODEL);
-    let provider = args.provider.unwrap_or_else(|| detect_provider(model));
 
     create_profile(args)?;
-    // Ordre important : `model.default` puis `model.provider` (provider en dernier).
-    cli::run(&["-p", args.name, "config", "set", "model.default", model])?;
-    cli::run(&["-p", args.name, "config", "set", "model.provider", provider])?;
-
     let dir = hermes_profile_dir(args.name);
     if !dir.is_dir() {
         return Err(format!(
@@ -32,6 +26,35 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
             dir.display()
         ));
     }
+
+    // Sans cloneFrom, pose les défauts (MiniMax-M4). Avec cloneFrom, ne réécrit model.default /
+    // model.provider que s'ils sont explicitement demandés (préserve la config du profil cloné).
+    let effective_provider: String = if args.clone_from.is_some() {
+        if let Some(m) = args.model {
+            cli::run(&["-p", args.name, "config", "set", "model.default", m])?;
+        }
+        let explicit_or_derived = args
+            .provider
+            .map(str::to_string)
+            .or_else(|| args.model.map(|m| detect_provider(m).to_string()));
+        if let Some(p) = &explicit_or_derived {
+            cli::run(&["-p", args.name, "config", "set", "model.provider", p])?;
+            p.clone()
+        } else {
+            let yaml = std::fs::read_to_string(dir.join("config.yaml")).unwrap_or_default();
+            super::yaml::yaml_provider(&yaml)
+                .or_else(|| super::yaml::yaml_model(&yaml).map(|m| detect_provider(&m).to_string()))
+                .unwrap_or_else(|| detect_provider(DEFAULT_MODEL).to_string())
+        }
+    } else {
+        let model = args.model.unwrap_or(DEFAULT_MODEL);
+        let provider = args.provider.unwrap_or_else(|| detect_provider(model));
+        // Ordre important : `model.default` puis `model.provider` (provider en dernier).
+        cli::run(&["-p", args.name, "config", "set", "model.default", model])?;
+        cli::run(&["-p", args.name, "config", "set", "model.provider", provider])?;
+        provider.to_string()
+    };
+
     let soul = dir.join("SOUL.md");
     std::fs::write(&soul, args.prompt).map_err(io)?;
     let servers = mcp_server_names(ws);
@@ -44,7 +67,7 @@ pub fn create(ws: &Path, args: &CreateArgs) -> Result<Created, String> {
         warnings: credential_warnings(
             &dir,
             &crate::config::native_hermes_home(),
-            provider,
+            &effective_provider,
             args.name,
         ),
     })

@@ -14,7 +14,14 @@ pub fn parse(out: &ProcOutput, timeout: Duration, model: Option<String>) -> RunR
     let envelope = last_object(&out.stdout);
     let session_id = envelope.as_ref().and_then(conversation_id);
     if let Some(error) = end_error(out, timeout) {
-        return RunResult { error: Some(error), raw, session_id, model, ..Default::default() };
+        return RunResult {
+            error: Some(error),
+            raw,
+            session_id,
+            model,
+            exit_code: out.code,
+            ..Default::default()
+        };
     }
     match envelope {
         Some(v) => from_envelope(&v, out, raw, session_id, model),
@@ -41,7 +48,14 @@ fn from_envelope(
         || v.get("status").and_then(Value::as_str) == Some("ERROR")
         || v.get("error").is_some_and(|e| !e.is_null() && e != &Value::Bool(false) && e != "");
     if !is_error && out.code.is_none_or(|c| c == 0) {
-        return RunResult { result: text, session_id, raw, model, error: None };
+        return RunResult {
+            result: text,
+            session_id,
+            raw,
+            model,
+            error: None,
+            exit_code: out.code,
+        };
     }
     let detail = with_actionable_hint(error_detail(v, &text, &out.stderr));
     RunResult {
@@ -50,6 +64,7 @@ fn from_envelope(
         raw,
         session_id,
         model,
+        exit_code: out.code,
     }
 }
 
@@ -144,13 +159,20 @@ fn from_plain_output(out: &ProcOutput, raw: String, model: Option<String>) -> Ru
             result: out.stdout.trim().to_string(),
             raw,
             model,
+            exit_code: out.code,
             ..Default::default()
         };
     }
     let code = out.code.map_or("?".to_string(), |c| c.to_string());
     let base = parse_stderr_agy_error(&out.stderr).unwrap_or_else(|| tail(out.stderr.trim(), 800));
     let hint = with_actionable_hint(base);
-    RunResult { error: Some(format!("EXIT_CODE_{code}: {hint}")), raw, model, ..Default::default() }
+    RunResult {
+        error: Some(format!("EXIT_CODE_{code}: {hint}")),
+        raw,
+        model,
+        exit_code: out.code,
+        ..Default::default()
+    }
 }
 
 fn conversation_id(v: &Value) -> Option<String> {

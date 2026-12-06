@@ -13,8 +13,13 @@ use serde_json::Value;
 use std::path::Path;
 
 pub fn scan(ws: &Path) -> Vec<AgentInfo> {
-    let mut out = scan_legacy(ws);
-    out.extend(scan_profiles(ws));
+    let mut out = scan_profiles(ws);
+    let mut seen: std::collections::HashSet<String> = out.iter().map(|a| a.name.clone()).collect();
+    for a in scan_legacy(ws) {
+        if seen.insert(a.name.clone()) {
+            out.push(a);
+        }
+    }
     out
 }
 

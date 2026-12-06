@@ -399,7 +399,9 @@ fn main() {
             res.set("FileVersion", env!("CARGO_PKG_VERSION"));
             res.set("ProductVersion", env!("CARGO_PKG_VERSION"));
             res.set("LegalCopyright", "MIT OR Apache-2.0");
-            res.compile().expect("ressources Windows");
+            if let Err(e) = res.compile() {
+                println!("cargo:warning=ressources Windows ignorées : {e}");
+            }
         }
     }
 }
@@ -431,7 +433,7 @@ fn cargo_in(path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
 /// se contente du chemin de `cargo`.
 #[allow(dead_code)]
 pub fn cargo_version(cargo: &Path) -> Option<String> {
-    let out = Command::new(cargo).arg("--version").output().ok()?;
+    let out = crate::process::command(cargo).arg("--version").output().ok()?;
     let text = String::from_utf8(out.stdout).ok()?;
     let line = text.lines().next()?.trim();
     (!line.is_empty()).then(|| line.to_string())
@@ -491,7 +493,7 @@ fn build_tracked(
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("Dossier '{}' impossible à créer : {e}", parent.display()))?;
     }
-    let mut cmd = Command::new(&cargo);
+    let mut cmd = crate::process::command(&cargo);
     cmd.arg("build")
         .arg("--release")
         .arg("--manifest-path")
@@ -508,7 +510,6 @@ fn build_tracked(
     journal.push_str(&String::from_utf8_lossy(&output.stderr));
     std::fs::write(&log, &journal)
         .map_err(|e| format!("Écriture du journal '{}' impossible : {e}", log.display()))?;
-    print!("{journal}");
     if !output.status.success() {
         return Err(format!(
             "compilation de '{agent}' échouée (code {}) — journal : {}",
@@ -561,6 +562,7 @@ fn spawn_and_wait(
     let stderr = spawn_reader(child.stderr.take());
     let status = loop {
         if run.is_some_and(|run| run.kill_requested()) {
+            crate::process::kill_tree(child.id());
             let _ = child.kill();
         }
         match child.try_wait() {
@@ -605,6 +607,7 @@ pub fn spawn_build(ws: &Path, agent: &str, opts: BuildOptions) -> Result<BuildSt
             .map_err(|e| format!("Dossier '{}' impossible à créer : {e}", parent.display()))?;
     }
     let run = crate::registry::begin_build(agent, ws);
+    let err_run = std::sync::Arc::clone(&run);
     let run_id = run.run_id.clone();
     let ws = ws.to_path_buf();
     let agent = agent.to_string();
@@ -625,7 +628,12 @@ pub fn spawn_build(ws: &Path, agent: &str, opts: BuildOptions) -> Result<BuildSt
                 ),
                 Err(e) => {
                     eprintln!("swarm-control: {e}");
-                    let _ = std::fs::write(&log, format!("swarm-control: {e}\n"));
+                    if let Ok(mut f) =
+                        std::fs::OpenOptions::new().create(true).append(true).open(&log)
+                    {
+                        use std::io::Write;
+                        let _ = writeln!(f, "swarm-control: {e}");
+                    }
                     (
                         crate::registry::Status::Failed,
                         crate::registry::Outcome { result: String::new(), error: Some(e.clone()) },
@@ -641,15 +649,22 @@ pub fn spawn_build(ws: &Path, agent: &str, opts: BuildOptions) -> Result<BuildSt
             );
         }
     });
-    spawned
-        .map_err(|e| format!("Fil de compilation de '{agent}' impossible à lancer : {e}"))
-        .map(|_| BuildStarted { log, run_id })
+    if let Err(e) = spawned {
+        let msg = format!("Fil de compilation de '{agent}' impossible à lancer : {e}");
+        err_run.finish_quiet(
+            crate::registry::Status::Failed,
+            None,
+            crate::registry::Outcome { result: String::new(), error: Some(msg.clone()) },
+        );
+        return Err(msg);
+    }
+    Ok(BuildStarted { log, run_id })
 }
 
 /// macOS : signature ad hoc si `codesign` est disponible (le binaire reste valide sans).
 #[cfg(target_os = "macos")]
 fn sign_macos(binary: &Path) {
-    let _ = Command::new("codesign").arg("-s").arg("-").arg(binary).output();
+    let _ = crate::process::command(Path::new("codesign")).arg("-s").arg("-").arg(binary).output();
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -664,7 +679,7 @@ fn args_text(cmd: &Command) -> String {
 /// Version rendue par `<bin> --version` (première ligne de stdout), ou `None` si le
 /// binaire ne se lance pas ou ne répond pas.
 pub fn bin_version(path: &Path) -> Option<String> {
-    let out = Command::new(path).arg("--version").output().ok()?;
+    let out = crate::process::command(path).arg("--version").output().ok()?;
     let text = String::from_utf8(out.stdout).ok()?;
     let line = text.lines().next()?.trim();
     (!line.is_empty()).then(|| line.to_string())

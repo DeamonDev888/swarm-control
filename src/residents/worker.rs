@@ -25,7 +25,7 @@ const HEARTBEAT: Duration = Duration::from_secs(30);
 /// Boucle du fil de travail. Détient le bail d'hébergement : il est libéré à la sortie.
 /// `cli` : la tâche planifiée de la ligne de commande (`--every`), qui prime sur celle de la
 /// définition de l'agent.
-pub fn run(ctx: Arc<Ctx>, lease: Lease, cli: Option<Schedule>) {
+pub fn run(ctx: Arc<Ctx>, lease: Arc<Lease>, cli: Option<Schedule>) {
     // Tâche planifiée (PLAN §4.4) : un fil à part qui dépose ses tours dans la même file.
     // Il sonde `stopping` pendant chaque attente ; sa fin est attendue avant de rendre le
     // bail, pour qu'aucun tour ne soit déposé après l'arrêt.

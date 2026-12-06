@@ -2,7 +2,7 @@
 
 use litemcp::zod::{self, Obj, Schema};
 
-pub const RUNNERS: &[&str] = &["claude", "hermes", "antigravity", "autoclaw"];
+pub const RUNNERS: &[&str] = &crate::agents::Runner::ALL_NAMES;
 
 pub fn name_schema(desc: &str) -> impl Schema + 'static {
     zod::describe(desc, zod::string().min(1).max(128))

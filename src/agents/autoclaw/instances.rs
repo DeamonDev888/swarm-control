@@ -42,12 +42,15 @@ pub fn of_profile(profile_dir: &std::path::Path) -> Option<Instance> {
 
 #[cfg(windows)]
 fn windows_listing(exe: &str) -> String {
-    let script = format!(
-        "Get-CimInstance Win32_Process -Filter \"Name='{exe}'\" | \
-         Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"
-    );
+    if exe.is_empty() || exe.contains(['\0', '\r', '\n']) {
+        return String::new();
+    }
+    let script = "Get-CimInstance Win32_Process | \
+        Where-Object { $_.Name -eq $env:AUTOCLAW_TARGET_EXE } | \
+        Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress";
     let out = process::command(Path::new("powershell"))
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .env("AUTOCLAW_TARGET_EXE", exe)
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .output();
     match out {
         Ok(o) => String::from_utf8_lossy(&o.stdout).into_owned(),

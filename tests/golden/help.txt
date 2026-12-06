@@ -50,7 +50,7 @@ Commandes d'instance :
                       (sans N, utilise le bridgePort de la définition de l'agent ;
                       POST /send, POST /reset, GET /status, GET /health)
 --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)
---runner R            claude | hermes | antigravity (si l'agent existe sous plusieurs)
+--runner R            claude | hermes | antigravity | autoclaw (si l'agent existe sous plusieurs)
 --model M             modèle imposé au tour (`ask`, `run`)
 --provider PROVIDER   provider Hermes (auth login, hermes login, ask, run)
 --timeout-ms MS       attente maximale d'un tour (défaut 3600000)

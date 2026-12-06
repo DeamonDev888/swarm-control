@@ -132,11 +132,13 @@ fn handle(a: Args) -> ToolResult {
         .transpose()?
         .or_else(|| loaded.as_ref().and_then(|l| l.runner))
         .unwrap_or(Runner::Claude);
+    // Défauts du modèle : l'appel explicite gagne, sinon la valeur du modèle, sinon false.
+    let executable_wanted =
+        effective(a.executable, loaded.as_ref().is_some_and(|l| l.template.defaults.executable));
+    let unit_wanted = effective(a.unit, loaded.as_ref().is_some_and(|l| l.template.defaults.unit));
     // Un agent autoclaw vit dans sa fenêtre AutoClaw (autoclaw_profile {action:"launch"}),
     // pas dans un serveur MCP résident de swarm-control.
-    if runner == Runner::Autoclaw
-        && (a.resident || a.executable.unwrap_or(false) || a.unit.unwrap_or(false))
-    {
+    if runner == Runner::Autoclaw && (a.resident || executable_wanted || unit_wanted) {
         return Err(invalid(
             "resident/executable/unit : un agent autoclaw n'est pas résident ; sa fenêtre se lance par \
              autoclaw_profile {action:\"launch\", profile:<nom>} et ses tours par run_agent {runner:\"autoclaw\"}.",
@@ -188,11 +190,6 @@ fn handle(a: Args) -> ToolResult {
         },
     )
     .map_err(ToolError::invalid_input)?;
-
-    // Défauts du modèle : l'appel explicite gagne, sinon la valeur du modèle, sinon false.
-    let executable_wanted =
-        effective(a.executable, loaded.as_ref().is_some_and(|l| l.template.defaults.executable));
-    let unit_wanted = effective(a.unit, loaded.as_ref().is_some_and(|l| l.template.defaults.unit));
 
     let mut out = json!({
         "created": a.name,
@@ -343,8 +340,7 @@ fn install_binary(
 fn write_service(ws: &Path, name: &str, exe: &Path) -> Result<PathBuf, ToolError> {
     executable::write_unit(ws, name, exe).map_err(|e| {
         invalid(format!(
-            "L'agent '{name}' est créé et son exécutable installé ('{}'), mais l'unit systemd \
-             n'a pas pu être écrite : {e}.",
+            "L'agent '{name}' est créé, mais l'unit systemd pour '{}' n'a pas pu être écrite : {e}.",
             exe.display()
         ))
     })

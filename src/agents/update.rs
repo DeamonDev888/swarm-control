@@ -30,6 +30,22 @@ pub fn update(
     up: &Updates,
 ) -> Result<Vec<String>, String> {
     let runner = lookup::resolve(ws, name, wanted)?;
+    let validated_class = match up.class.as_deref() {
+        Some(raw_cls) => {
+            let trimmed = raw_cls.trim();
+            if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
+                Some(None)
+            } else if let Some(&valid) = super::logo::CLASSES.iter().find(|&&c| c == trimmed) {
+                Some(Some(valid))
+            } else {
+                return Err(format!(
+                    "classe d'agent inconnue '{trimmed}' (attendu : {} ou 'auto')",
+                    super::logo::CLASSES.join(", ")
+                ));
+            }
+        }
+        None => None,
+    };
     let mut changes = Vec::new();
     match runner {
         Runner::Claude => claude::update::apply(ws, name, up, &mut changes)?,
@@ -37,18 +53,7 @@ pub fn update(
         Runner::Antigravity => antigravity::update::apply(ws, name, up, &mut changes)?,
         Runner::Autoclaw => autoclaw::update::apply(ws, name, up, &mut changes)?,
     }
-    if let Some(raw_cls) = up.class.as_deref() {
-        let trimmed = raw_cls.trim();
-        let target_cls = if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("auto") {
-            None
-        } else if let Some(&valid) = super::logo::CLASSES.iter().find(|&&c| c == trimmed) {
-            Some(valid)
-        } else {
-            return Err(format!(
-                "classe d'agent inconnue '{trimmed}' (attendu : {} ou 'auto')",
-                super::logo::CLASSES.join(", ")
-            ));
-        };
+    if let Some(target_cls) = validated_class {
         super::templates::set_class(ws, name, runner, target_cls)?;
         changes.push(format!("class -> {}", target_cls.unwrap_or("none")));
     }

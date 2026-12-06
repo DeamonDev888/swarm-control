@@ -98,13 +98,24 @@ pub fn mcp_blocks(yaml: &str) -> Vec<(String, Vec<String>)> {
 
 /// Scalaire YAML sûr : guillemets doubles dès qu'un caractère spécial apparaît.
 pub fn yaml_scalar(s: &str) -> String {
+    let lower = s.to_ascii_lowercase();
+    let yaml_kw =
+        matches!(lower.as_str(), "true" | "false" | "yes" | "no" | "on" | "off" | "null" | "~");
     let plain = !s.is_empty()
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"/._-:@+=%\\".contains(&b))
-        && !s.starts_with(['-', ':', '@', '%']);
+        && !yaml_kw
+        && !s.contains('#')
+        && !s.starts_with(['-', ':', '@', '%', '?', '!', '&', '*', '[', '{', '>', '|', '\'', '"'])
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"/._-:@+=%".contains(&b));
     if plain {
         s.to_string()
     } else {
-        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+        let escaped = s
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n")
+            .replace('\r', "\\r")
+            .replace('\t', "\\t");
+        format!("\"{escaped}\"")
     }
 }
 
