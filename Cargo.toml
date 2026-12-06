@@ -4,7 +4,7 @@ default-members = ["."]
 
 [package]
 name = "swarm-control"
-version = "0.7.1"
+version = "0.7.2"
 build = "build.rs"
 edition = "2024"
 rust-version = "1.85"

@@ -5,6 +5,24 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.2] - 2026-12-05
+
+### Sécurité
+
+- **Confinement des chemins (`templates`, `copyEnvFrom`, noms d'agents/profils)** : validation stricte du nom de modèle et d'un segment unique pour `promptFile` avec vérification canonique dans `<ws>/templates` (`src/agents/templates.rs`) ; rejet des chemins absolus, préfixes et `..` dans `copyEnvFrom` avec résolution par nom d'agent et contrôle canonique (`src/agents/claude/env.rs`, `src/agents/antigravity/create.rs`) ; validation systématique des identifiants avant tout accès disque dans `cli/auth.rs` et `agents/hermes/auth.rs`.
+- **Masquage des secrets & isolation d'environnement** : masquage JSON récursif dans `mask_settings` (y compris `.mcp.json` et en-têtes `Authorization`) et `mask_yaml` pour Hermes (`src/agents/secrets.rs`, `src/agents/{claude,hermes}/configs.rs`) ; suppression de l'interpolation WMI via `$env:AUTOCLAW_TARGET_EXE` (`src/agents/autoclaw/instances.rs`) ; génération CSPRNG via `getrandom` (32 octets) + permissions `0o600` sur les secrets AutoClaw et `.env` Hermes et chargement de `dotenv()` avant `ELECTRON_RUN_AS_NODE` / `ZCODE_*` (`src/agents/autoclaw/engine.rs`, `src/agents/hermes/env_edit.rs`).
+- **Durcissement HTTP & exécution** : vérification de statut `2xx`, timeouts connexion/écriture/lecture et déchunking sur octets bruts dans `peers/http.rs`, rejet des caractères de contrôle/espaces dans `peers/url.rs`, recherche insensible à la casse sans panique UTF-8 (`runners/generic/exec.rs`, `runners/hermes/session_id.rs`), et nettoyage `compile.rs` (pas de `print!` vers stdout MCP, journal append-only, `process::kill_tree` et clôture `LiveRun`).
+
+### Corrigé
+
+- **Cycle de vie des agents résidents** : battement de cœur des baux (`AgentHost::touch_lease`, `table::heartbeat_all`, `residents::heartbeat`) depuis `src/registry/sweeper.rs` pour empêcher l'expiration d'un bail pendant un tour long.
+- **Runners AutoClaw, Hermes, Claude & Antigravity** : dossier parent pour les prompts longs AutoClaw + nommage atomique + garde RAII `PromptGuard` (`autoclaw.rs`/`engine.rs`) ; préservation de `model.default`/`model.provider` lors d'un `cloneFrom` Hermes sans surcharge explicite (`hermes/create.rs`) ; exclusion de `CLAUDE_CODE_OAUTH_TOKEN` en mode `account` (`claude/{create,settings_edit}.rs`, `runners/claude/mod.rs`) ; propagation de `exit_code` sur tous les runners, skip persona sur reprise AutoClaw et horloge locale Windows corrigée (`residents/schedule.rs`).
+- **CLI, outils MCP & réseau** : alignement de `force` sur `Option<bool>` dans `autoclaw_profile`, contrôle `agentName`/`runner` dans `run_control/find.rs`, relecture `verify:true` dans `run_agent.rs`, garde RAII `CURRENT_ARCHETYPE`, respect de `--host` sans `--port` (`server/{mod,bind}.rs`), décodage streaming `take_utf8`, échappement YAML (`hermes/yaml.rs`) et JSON Pointer (`hermes/credentials.rs`).
+
+### Modifié
+
+- **Centralisation `Runner::ALL` & nettoyage dépôt** : liste unique des runners natifs (`src/agents/runner.rs`), suppression du fichier mort `src/residents/bridge/turns.rs`, règles `.gitignore` / `Cargo.toml` `exclude` et `build.rs` sans `expect` avec garde `CARGO_CFG_WINDOWS`.
+
 ## [0.7.1] - 2026-12-05
 
 ### Retiré
