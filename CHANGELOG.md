@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.3] - 2026-12-06
+
+### Corrigé
+
+- **Hermes (`src/agents/hermes/auth.rs`)** : délai de sonde `hermes --version` étendu à `15 s` (`VERSION_PROBE_TIMEOUT`) avec repli rapide sur disque (`install-stamp.json` puis tag git `hermes-agent`) lorsque le démarrage Python + vérification réseau dépasse l'ancien seuil de `2 s` sous Windows.
+
+### Tests
+
+- **E2E AutoClaw & `doctor` (`tests/e2e/agent_cli.rs`, `tests/e2e/tools_merge.rs`)** : injection systématique de `AUTOCLAW_BIN` dans `agent_cli::command`, test anti-régression vérifiant que `doctor` signale explicitement `✗ binaire autoclaw` quand le binaire est absent du `PATH`, et verrouillage du schéma JSON `tools/list` des `8` actions de `autoclaw_profile` (`config`, `force`).
+
 ## [0.7.2] - 2026-12-05
 
 ### Sécurité
