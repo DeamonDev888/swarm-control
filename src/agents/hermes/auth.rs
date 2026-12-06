@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-const VERSION_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+const VERSION_PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const POLL_INTERVAL: Duration = Duration::from_millis(25);
 
 /// Commandes globales de `hermes` qui n'acceptent pas `-p <profil>` devant elles.
@@ -379,10 +379,46 @@ fn probe_version_in(home: &Path, binary: &Path) -> Option<String> {
 
     let stdout = out_handle.join().unwrap_or_default();
     let stderr = err_handle.join().unwrap_or_default();
-    if !exited {
-        return None;
+    if exited {
+        if let Some(line) = first_non_empty_line(&stdout).or_else(|| first_non_empty_line(&stderr))
+        {
+            return Some(line);
+        }
     }
-    first_non_empty_line(&stdout).or_else(|| first_non_empty_line(&stderr))
+    fallback_version_from_disk(home)
+}
+
+/// Repli rapide si `hermes --version` expire ou ne répond pas : `install-stamp.json`
+/// puis tag git du dépôt `hermes-agent` (même ordre que `hermes_cli/version_info.py`).
+fn fallback_version_from_disk(home: &Path) -> Option<String> {
+    let repo = home.join("hermes-agent");
+    if let Some(doc) = read_json(&repo.join("install-stamp.json")) {
+        if let Some(v) = doc
+            .get("base_version")
+            .or_else(|| doc.get("version"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return Some(format!("Hermes Agent v{}", v.trim_start_matches('v')));
+        }
+    }
+    if repo.join(".git").exists() {
+        let out = crate::process::command(Path::new("git"))
+            .args(["-C", &repo.to_string_lossy(), "describe", "--tags", "--abbrev=0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        if out.status.success() {
+            let tag = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !tag.is_empty() {
+                return Some(format!("Hermes Agent v{}", tag.trim_start_matches('v')));
+            }
+        }
+    }
+    None
 }
 
 fn first_non_empty_line(text: &str) -> Option<String> {
