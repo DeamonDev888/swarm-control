@@ -148,7 +148,7 @@
     "name": "agent_config"
   },
   {
-    "description": "Résidence des agents. start : rend l'agent RÉSIDENT (chargé en mémoire, serveur MCP propre annoncé sous swarm-<agent>, file de demandes, fil de travail) et rend son URL ; ses outils sont ask, status, stop, history, logs, config, session, reload et memory_*. stop : arrête l'agent (tour en cours tué, file vidée, serveur fermé) ; il reste défini sur disque et sa session est conservée. list : les agents actuellement résidents (instance et URL). Un seul process héberge un agent à la fois.",
+    "description": "Résidence des agents. start : rend l'agent RÉSIDENT (chargé en mémoire, serveur MCP propre annoncé sous swarm-<agent>, file de demandes, fil de travail) et rend son URL ; ses outils sont ask, status, stop, history, logs, config, session et reload. stop : arrête l'agent (tour en cours tué, file vidée, serveur fermé) ; il reste défini sur disque et sa session est conservée. list : les agents actuellement résidents (instance et URL). Un seul process héberge un agent à la fois.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

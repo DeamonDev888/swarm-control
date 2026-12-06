@@ -12,11 +12,6 @@
 //! Un fichier de trace par emplacement retient les serveurs injectés au passage
 //! précédent : un serveur de l'utilisateur n'est jamais écrasé, et un pair
 //! arrêté n'est pas pris pour un serveur persistant.
-//!
-//! S'y ajoute le serveur **`memory`** (PLAN §4.6) : le serveur MCP du résident lui-même
-//! (`swarm-<agent>`, trouvé par [`crate::peers::discover`]), qui sert `memory_store` /
-//! `memory_search` / `memory_forget`. Injecté seulement quand l'agent est vivant dans le
-//! registre ; un serveur `memory` déjà déclaré par l'utilisateur garde sa configuration.
 
 use super::Runner;
 use super::files::io;
@@ -32,9 +27,6 @@ use std::path::Path;
 
 /// Trace des serveurs injectés au passage précédent.
 const INJECTED: &str = ".swarm-peers.json";
-
-/// Nom du serveur mémoire injecté dans la config de l'agent.
-const MEMORY_SERVER: &str = "memory";
 
 /// Réécrit la config MCP de `agent` avec ses serveurs persistants + les pairs
 /// vivants. Un agent inexistant est laissé tranquille.
@@ -83,7 +75,7 @@ fn claude(ws: &Path, agent: &str) -> Result<(), String> {
         }
     }
     let mut added = Vec::new();
-    for (name, cfg) in pairs::servers(agent).into_iter().chain(memory_server(agent)) {
+    for (name, cfg) in pairs::servers(agent) {
         if persistent.contains_key(&name) {
             continue;
         }
@@ -101,7 +93,7 @@ fn hermes(_ws: &Path, agent: &str) -> Result<(), String> {
     let mut blocks: Vec<(String, Vec<String>)> =
         mcp_blocks(&current).into_iter().filter(|(name, _)| !injected.contains(name)).collect();
     let mut added = Vec::new();
-    for (name, cfg) in pairs::servers(agent).into_iter().chain(memory_server(agent)) {
+    for (name, cfg) in pairs::servers(agent) {
         if blocks.iter().any(|(known, _)| known == &name) {
             continue;
         }
@@ -112,7 +104,7 @@ fn hermes(_ws: &Path, agent: &str) -> Result<(), String> {
     write_blocks(&dir, &blocks)
 }
 
-fn antigravity(ws: &Path, agent: &str) -> Result<(), String> {
+fn antigravity(ws: &Path, _agent: &str) -> Result<(), String> {
     let dir = ws.join(".agents");
     let path = dir.join("mcp_config.json");
     let injected = injected(&dir);
@@ -123,7 +115,7 @@ fn antigravity(ws: &Path, agent: &str) -> Result<(), String> {
     let mut added = Vec::new();
     // Fichier partagé par les agents du workspace : on n'exclut personne, sinon le
     // dernier rafraîchissement retirerait son propre serveur aux autres.
-    for (name, cfg) in pairs::servers("").into_iter().chain(memory_server_named(agent)) {
+    for (name, cfg) in pairs::servers("") {
         if servers.contains_key(&name) {
             continue;
         }
@@ -132,19 +124,6 @@ fn antigravity(ws: &Path, agent: &str) -> Result<(), String> {
     }
     remember(&dir, &added)?;
     write_json_atomic(&path, &json!({ "mcpServers": servers })).map_err(io)
-}
-
-/// Serveur mémoire propre à `agent` dans `.agents/mcp_config.json` (partagé entre agents Antigravity).
-fn memory_server_named(agent: &str) -> Option<(String, Value)> {
-    let peer = crate::peers::find(agent).filter(|peer| peer.alive)?;
-    Some((format!("{MEMORY_SERVER}-{agent}"), json!({ "url": peer.url })))
-}
-
-/// Le serveur `memory` de l'agent : son propre serveur MCP résident, annoncé sous
-/// `swarm-<agent>` et vivant. `None` sinon (agent non résident, annonce morte).
-fn memory_server(agent: &str) -> Option<(String, Value)> {
-    let peer = crate::peers::find(agent).filter(|peer| peer.alive)?;
-    Some((MEMORY_SERVER.to_string(), json!({ "url": peer.url })))
 }
 
 /// Noms injectés au passage précédent dans ce dossier.
@@ -202,26 +181,25 @@ mod tests {
     }
 
     #[test]
-    fn a_live_resident_gets_its_own_memory_server_in_its_mcp_config() {
+    fn a_live_resident_does_not_inject_default_memory_server() {
         // Notre propre PID : vivant par définition, sans lire le système.
         let (ws, agent, file) = announced("vivant", std::process::id());
-        refresh(&ws, Runner::Claude, &agent).unwrap();
-        let doc = read_json(&claude_mcp_path(&ws, &agent)).unwrap();
-        assert_eq!(
-            doc["mcpServers"]["memory"]["url"],
-            json!("http://127.0.0.1:23099/mcp"),
-            "le serveur mémoire pointe sur le résident lui-même"
-        );
-        // L'annonce devient morte (PID impair, jamais allouable sous Windows) : le serveur
-        // mémoire sort de la config au passage suivant.
+        // Simule un ancien `.swarm-peers.<agent>.json` ayant injecté `memory` par défaut :
+        // `refresh()` doit le retirer et ne jamais injecter `memory`.
+        let mcp_path = claude_mcp_path(&ws, &agent);
         std::fs::write(
-            &file,
-            format!(r#"{{"name":"swarm-{agent}","addr":"127.0.0.1:23099","port":23099,"pid":3000000201}}"#),
+            &mcp_path,
+            r#"{"mcpServers":{"memory":{"url":"http://127.0.0.1:23099/mcp"}}}"#,
         )
         .unwrap();
+        std::fs::write(super::claude_injected_path(&ws, &agent), r#"["memory"]"#).unwrap();
+
         refresh(&ws, Runner::Claude, &agent).unwrap();
-        let doc = read_json(&claude_mcp_path(&ws, &agent)).unwrap();
-        assert!(doc["mcpServers"].get("memory").is_none(), "annonce morte : rien d'injecté");
+        let doc = read_json(&mcp_path).unwrap();
+        assert!(
+            doc["mcpServers"].get("memory").is_none(),
+            "aucun serveur mémoire par défaut ne doit être injecté : {doc}"
+        );
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir_all(&ws);
     }
@@ -247,6 +225,15 @@ mod tests {
     #[test]
     fn direct_agent_mcp_servers_survive_refresh_while_stale_peers_are_removed() {
         let (ws, agent, file) = announced("direct", std::process::id());
+        let peer_name = format!("pair-direct-{}", std::process::id());
+        let peer_file =
+            std::env::temp_dir().join("litemcp-registry").join(format!("swarm-{peer_name}.json"));
+        let peer_body = format!(
+            r#"{{"name":"swarm-{peer_name}","addr":"127.0.0.1:23098","port":23098,"pid":{}}}"#,
+            std::process::id()
+        );
+        std::fs::write(&peer_file, &peer_body).unwrap();
+
         let mcp_path = claude_mcp_path(&ws, &agent);
         std::fs::write(
             &mcp_path,
@@ -262,24 +249,27 @@ mod tests {
             "le serveur câblé dans .mcp.<agent>.json survit au refresh"
         );
         assert_eq!(
-            doc["mcpServers"]["memory"]["url"],
-            json!("http://127.0.0.1:23099/mcp"),
-            "le serveur mémoire vivant est injecté en parallèle"
+            doc["mcpServers"][&peer_name]["url"],
+            json!("http://127.0.0.1:23098/mcp"),
+            "le pair vivant est injecté en parallèle"
         );
 
         std::fs::write(
-            &file,
-            format!(r#"{{"name":"swarm-{agent}","addr":"127.0.0.1:23099","port":23099,"pid":3000000201}}"#),
+            &peer_file,
+            format!(
+                r#"{{"name":"swarm-{peer_name}","addr":"127.0.0.1:23098","port":23098,"pid":3000000201}}"#
+            ),
         )
         .unwrap();
         refresh(&ws, Runner::Claude, &agent).unwrap();
         let doc = read_json(&mcp_path).unwrap();
-        assert!(doc["mcpServers"].get("memory").is_none(), "pair mort retiré");
+        assert!(doc["mcpServers"].get(&peer_name).is_none(), "pair mort retiré");
         assert!(
             doc["mcpServers"].get("serveur_discord").is_some(),
             "le serveur utilisateur direct survit toujours au retrait des pairs"
         );
 
+        let _ = std::fs::remove_file(&peer_file);
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir_all(&ws);
     }

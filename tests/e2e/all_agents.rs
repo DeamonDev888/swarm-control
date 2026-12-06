@@ -127,15 +127,6 @@ fn verifier_agent(nom: &str, runner: &str, complet: bool) {
         let reponse = ok_at(port, "ask", json!({"prompt": "tu es là ?"}));
         assert!(reponse["reply"].as_str().unwrap().contains("echo:tu es là ?"), "{reponse}");
 
-        let souvenir =
-            ok_at(port, "memory_store", json!({"text": format!("le salon de {nom} est calme")}));
-        let id = souvenir["id"].as_str().expect("id").to_string();
-        let trouve = ok_at(port, "memory_search", json!({"query": "salon calme"}));
-        assert_eq!(trouve["results"][0]["id"], id.as_str(), "{trouve}");
-        ok_at(port, "memory_forget", json!({"id": id}));
-        let vide = ok_at(port, "memory_search", json!({"query": "salon calme"}));
-        assert!(vide["results"].as_array().unwrap().is_empty(), "{vide}");
-
         let hist = ok_at(port, "history", json!({"limit": 10}));
         assert_eq!(
             hist["entries"].as_array().unwrap().len(),

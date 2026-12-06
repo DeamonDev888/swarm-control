@@ -105,20 +105,14 @@ mod tests {
 
         let noms: Vec<&str> =
             listed["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
-        for attendu in [
-            "ask",
-            "status",
-            "stop",
-            "history",
-            "session",
-            "logs",
-            "config",
-            "reload",
-            "memory_store",
-            "memory_search",
-            "memory_forget",
-        ] {
+        for attendu in ["ask", "status", "stop", "history", "session", "logs", "config", "reload"] {
             assert!(noms.contains(&attendu), "outil '{attendu}' absent de {noms:?}");
+        }
+        for interdit in ["memory_store", "memory_search", "memory_forget"] {
+            assert!(
+                !noms.contains(&interdit),
+                "outil mémoire par défaut '{interdit}' ne doit plus être exposé : {noms:?}"
+            );
         }
     }
 

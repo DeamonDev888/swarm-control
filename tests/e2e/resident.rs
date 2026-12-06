@@ -40,22 +40,7 @@ fn a_resident_agent_serves_ask_and_status_and_announces_itself() {
         .map(|t| t["name"].as_str().unwrap().to_string())
         .collect();
     tools.sort();
-    assert_eq!(
-        tools,
-        [
-            "ask",
-            "config",
-            "history",
-            "logs",
-            "memory_forget",
-            "memory_search",
-            "memory_store",
-            "reload",
-            "session",
-            "status",
-            "stop"
-        ]
-    );
+    assert_eq!(tools, ["ask", "config", "history", "logs", "reload", "session", "status", "stop"]);
 
     // Annonce LiteMCP et bail d'hébergement (avec l'URL) sont publiés.
     assert!(eventually(5, || h.announce_file("swarm-alice").is_file()), "annonce absente");
@@ -242,9 +227,8 @@ fn a_reset_during_a_running_turn_discards_the_session_of_that_turn() {
 }
 
 #[test]
-fn a_resident_agent_stores_and_searches_its_memory_across_a_session_reset() {
+fn a_resident_agent_does_not_inject_default_memory_server_or_tools() {
     let h = start(&[]);
-    // Retire le serveur "memory" par défaut du harnais pour laisser le résident injecter le sien.
     std::fs::write(h.ws.join(".mcp.json"), r#"{"mcpServers":{}}"#).unwrap();
 
     ok(&h, "create_agent", json!({"name": "alice", "prompt": "Tu es Alice."}));
@@ -254,44 +238,17 @@ fn a_resident_agent_stores_and_searches_its_memory_across_a_session_reset() {
     assert!(eventually(5, || h.announce_file("swarm-alice").is_file()), "annonce absente");
 
     let mcp_path = h.ws.join("agents").join("alice").join(".claude").join(".mcp.alice.json");
+    assert!(eventually(5, || mcp_path.is_file()), ".mcp.alice.json doit être généré");
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(&mcp_path).unwrap()).unwrap();
     assert!(
-        eventually(5, || {
-            std::fs::read_to_string(&mcp_path)
-                .ok()
-                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-                .is_some_and(|doc| doc["mcpServers"]["memory"]["url"] == url.as_str())
-        }),
-        "le fichier .mcp.alice.json doit pointer vers le serveur memory du résident ({url})"
+        doc["mcpServers"].get("memory").is_none(),
+        "aucun serveur memory par défaut ne doit être injecté : {doc}"
     );
 
-    // Tour 1 : écriture d'un souvenir via memory_store sur le serveur MCP du résident.
-    let first =
-        ok_at(port, "ask", json!({"prompt": "MEMSTORE:le mot secret du jardin est tournesol"}));
-    let first_reply = first["reply"].as_str().unwrap();
-    assert!(first_reply.contains("memstore:"), "{first_reply}");
-    let sid1 = first["sessionId"].as_str().unwrap().to_string();
-
-    let mem_file = h.ws.join("bridge").join("memory").join("claude-alice.jsonl");
-    assert!(mem_file.is_file(), "fichier mémoire absent : {}", mem_file.display());
-    let mem_content = std::fs::read_to_string(&mem_file).unwrap();
+    let first = ok_at(port, "ask", json!({"prompt": "bonjour"}));
+    assert!(first["reply"].as_str().unwrap().contains("echo:bonjour"), "{first}");
     assert!(
-        mem_content.contains("le mot secret du jardin est tournesol"),
-        "souvenir absent du journal JSONL : {mem_content}"
+        !h.ws.join("bridge").join("memory").exists(),
+        "aucun dossier bridge/memory par défaut ne doit être créé"
     );
-
-    // Réinitialise la session : le tour suivant repart sans --resume.
-    let reset = ok_at(port, "session", json!({"action": "reset"}));
-    assert_eq!(reset["hadSession"], true, "{reset}");
-    assert!(reset["session"].is_null(), "{reset}");
-    assert_eq!(session_of(&h.ws, "claude", "alice"), None);
-
-    // Tour 2 : recherche via memory_search MCP après perte complète de session.
-    let second = ok_at(port, "ask", json!({"prompt": "MEMSEARCH:tournesol"}));
-    let second_reply = second["reply"].as_str().unwrap();
-    assert!(
-        second_reply.contains("le mot secret du jardin est tournesol"),
-        "souvenir non retrouvé après reset : {second_reply}"
-    );
-    let sid2 = second["sessionId"].as_str().unwrap().to_string();
-    assert_ne!(sid2, sid1, "une nouvelle session doit avoir été créée après reset");
 }

@@ -42,7 +42,8 @@ impl Scope {
         }
     }
 
-    /// Portée nommée comme dans les outils MCP (`self`, `swarm`) ; autre nom → `None`.
+    /// Portée nommée (`self`, `swarm`) ; autre nom → `None`.
+    #[cfg(test)]
     pub fn parse(name: &str) -> Option<Scope> {
         match name {
             "self" => Some(Scope::Own),

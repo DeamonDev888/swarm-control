@@ -68,6 +68,11 @@ fn describe(ws: &Path, info: &AgentInfo, details: bool) -> Value {
     if let Some(host) = owners::host_of(ws, runner, &info.name) {
         v["resident"] = json!({ "instance": host.instance, "url": host.url });
     }
+    let exe = agents::executable::path(ws, &info.name);
+    if exe.is_file() {
+        v["compiled"] = json!(true);
+        v["executable"] = json!(exe.display().to_string());
+    }
     if details {
         v["model"] = json!(info.model);
         v["mcpServers"] = json!(info.mcp_servers);
@@ -165,6 +170,31 @@ mod tests {
         let ws = ws("exclusion");
         let err = handle(args(true, true, &ws)).unwrap_err().message;
         assert!(err.contains("templates et details s'excluent"), "{err}");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn agent_compile_expose_compiled_et_executable() {
+        let ws = ws("compiled");
+        let prompt = crate::agents::claude_prompt_path(&ws, "alpha");
+        let settings = crate::agents::claude_settings_path(&ws, "alpha");
+        std::fs::create_dir_all(prompt.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        std::fs::write(&prompt, "Tu es alpha.").unwrap();
+        std::fs::write(&settings, r#"{"model":"sonnet"}"#).unwrap();
+        let exe = crate::agents::executable::path(&ws, "alpha");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, b"bin").unwrap();
+
+        let out = handle(args(false, false, &ws)).unwrap();
+        let alpha = out["agents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["name"] == "alpha")
+            .expect("agent alpha listé");
+        assert_eq!(alpha["compiled"], true);
+        assert_eq!(alpha["executable"].as_str().unwrap(), exe.display().to_string());
         let _ = std::fs::remove_dir_all(&ws);
     }
 }
