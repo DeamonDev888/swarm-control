@@ -223,6 +223,33 @@ fn instance_subcommands_report_and_run() {
 }
 
 #[test]
+fn doctor_signale_binaire_autoclaw_manquant_et_passe_quand_present() {
+    let h = start(&[]);
+    let exe = Path::new(env!("CARGO_BIN_EXE_swarm-control"));
+
+    // Sans binaire AutoClaw accessible (comme sur un runner CI vierge), doctor doit
+    // explicitement signaler `✗ binaire autoclaw` (et ne pas annoncer `0 ✗`).
+    let out_missing = command(&h, exe)
+        .env("AUTOCLAW_BIN", "/chemin/inexistant/AutoClaw2")
+        .env("PATH", "")
+        .arg("doctor")
+        .output()
+        .expect("lancement doctor sans autoclaw");
+    let stdout_missing = String::from_utf8_lossy(&out_missing.stdout);
+    assert!(
+        stdout_missing.contains("✗ binaire autoclaw"),
+        "binaire autoclaw manquant non signalé:\n{stdout_missing}"
+    );
+    assert!(!stdout_missing.contains("0 ✗"), "doctor ne doit pas afficher 0 ✗:\n{stdout_missing}");
+
+    // Avec les 4 binaires de runners injectés (CLAUDE/HERMES/AGY/AUTOCLAW), doctor est 100 % vert.
+    let (code, out_ok, err_ok) = control(&h, &["doctor"]);
+    assert_eq!(code, 0, "{err_ok}");
+    assert!(out_ok.contains("✓ binaire autoclaw"), "{out_ok}");
+    assert!(out_ok.contains("0 ✗"), "{out_ok}");
+}
+
+#[test]
 fn bad_invocations_fail_with_clear_messages() {
     let h = start(&[]);
     ok(&h, "create_agent", json!({"name": "erin", "prompt": "Tu es Erin."}));

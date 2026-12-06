@@ -227,3 +227,34 @@ fn list_agents_lists_templates_instead_of_agents() {
     let (err, msg) = call(&h, "list_agents", json!({"templates": true, "details": true}));
     assert!(err && texte(&msg).contains("s'excluent"), "{msg}");
 }
+
+// ---- autoclaw_profile (contrat MCP ↔ mcp-control) ------------------------------------
+
+/// Verrouille le schéma de `autoclaw_profile` (les 8 actions + `config` + `force`) pour
+/// garantir la compatibilité entre `swarm-control` et `mcp-control`.
+#[test]
+fn autoclaw_profile_contract_matches_mcp_control() {
+    let h = start(&[]);
+    let resp = rpc(&h, "tools/list", None, json!({}));
+    let tools = resp["result"]["tools"].as_array().expect("tools/list doit renvoyer un tableau");
+    let tool = tools
+        .iter()
+        .find(|t| t["name"] == "autoclaw_profile")
+        .expect("outil autoclaw_profile exposé");
+    let props = &tool["inputSchema"]["properties"];
+    let actions: Vec<&str> = props["action"]["enum"]
+        .as_array()
+        .expect("enum action sur autoclaw_profile")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    for expected in ["list", "inspect", "launch", "stop", "adopt", "purge", "models", "doctor"] {
+        assert!(
+            actions.contains(&expected),
+            "action `{expected}` manquante dans le schéma autoclaw_profile: {actions:?}"
+        );
+    }
+    assert_eq!(actions.len(), 8, "nombre d'actions autoclaw_profile inattendu: {actions:?}");
+    assert!(props.get("config").is_some(), "propriété `config` manquante sur autoclaw_profile");
+    assert!(props.get("force").is_some(), "propriété `force` manquante sur autoclaw_profile");
+}
