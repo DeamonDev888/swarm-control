@@ -244,9 +244,9 @@ checksum = "d26c52dbd32dccf2d10cac7725f8eae5296885fb5703b261f7d0a0739ec807ab"
 
 [[package]]
 name = "litemcp"
-version = "0.12.1"
+version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01ca2afae617561884d11879d5b82cdebc15fec7013e16bf18160ea39b13ab34"
+checksum = "09cb2c85a4b72b6a0c59c005a0bf9d5c1c91ef0d0603299056c8da55a858d6e3"
 dependencies = [
  "getrandom",
  "litemcp-macros",
@@ -256,9 +256,9 @@ dependencies = [
 
 [[package]]
 name = "litemcp-macros"
-version = "0.4.2"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0625d28f0bbe269dbe6aedb02c1470ddf4c442ed849e8270b6df6b54003cdb7"
+checksum = "cfc398e1447fee539fb8bd8d5ea74f6f8c2ce3c80d144caeb76b188dacdf12f4"
 
 [[package]]
 name = "lock_api"
@@ -286,9 +286,9 @@ dependencies = [
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "mio"
@@ -491,9 +491,9 @@ dependencies = [
 
 [[package]]
 name = "signal-hook-registry"
-version = "1.4.8"
+version = "1.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
+checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
 dependencies = [
  "errno",
  "libc",
