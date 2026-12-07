@@ -1,0 +1,36 @@
+# Configuration du routeur Discord `sniper-discord` (exemple modèle swarm-control)
+# Zéro secret dans ce fichier : les tokens vivent uniquement dans `.env`.
+
+[swarm]
+url = "http://127.0.0.1:23081/mcp"
+token_env = "SWARM_TOKEN"
+turn_timeout_secs = 600
+watchdog_interval_secs = 60
+
+[discord]
+token_env = "DISCORD_BOT_TOKEN"
+status_auto_delete_secs = 8
+show_progress_embed = true
+# Laisser vide pour écouter tous les canaux accessibles au bot.
+allowed_channel_ids = []
+
+[[routes]]
+prefix = "!sniper"
+agent_name = "sniperbot_analyst"
+runner = "hermes"
+display_name = "Sniperbot"
+resident = true
+# `mcp_only` : l'agent répond EXCLUSIVEMENT via son serveur MCP `serveur_discord` (:3141).
+# Autres modes disponibles pour d'autres agents : "hybrid" ou "direct".
+output_mode = "mcp_only"
+embed_color = 0x00FF41
+
+# Exemple d'extension pour un 2e agent Discord sur le même binaire :
+# [[routes]]
+# prefix = "!veille"
+# agent_name = "veille_tech"
+# runner = "hermes"
+# display_name = "Veille Tech"
+# resident = true
+# output_mode = "direct"
+# embed_color = 0x00DDFF

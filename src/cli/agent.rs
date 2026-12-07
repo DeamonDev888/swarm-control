@@ -58,7 +58,8 @@ fn boot(options: Options) -> Result<(Arc<Ctx>, bool, bool), String> {
         }
         None => String::new(),
     };
-    // Une ligne contenant l'URL MCP, comme la bannière d'une instance (lue par les tests).
+    // Bannière ASCII en terminal interactif + ligne contenant l'URL MCP (lue par les tests).
+    crate::server::announce_ascii();
     eprintln!(
         "{} {} — MCP sur {}  (agent: {agent}, runner: {}, workspace: {}){bridge}",
         info.name,

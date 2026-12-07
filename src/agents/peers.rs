@@ -75,15 +75,25 @@ fn claude(ws: &Path, agent: &str) -> Result<(), String> {
         }
     }
     let mut added = Vec::new();
-    for (name, cfg) in pairs::servers(agent) {
-        if persistent.contains_key(&name) {
-            continue;
+    let expose = settings.get("exposePeers").and_then(Value::as_bool).unwrap_or(true);
+    if expose {
+        for (name, cfg) in pairs::servers(agent) {
+            if persistent.contains_key(&name) {
+                continue;
+            }
+            persistent.insert(name.clone(), cfg);
+            added.push(name);
         }
-        persistent.insert(name.clone(), cfg);
-        added.push(name);
     }
     write_json_atomic(&injected_path, &json!(added)).map_err(io)?;
     write_json_atomic(&mcp_path, &json!({ "mcpServers": persistent })).map_err(io)
+}
+
+fn hermes_expose_peers(yaml: &str) -> bool {
+    !yaml.lines().any(|line| {
+        let t = line.trim();
+        t == "expose_peers: false" || t == "peers: none"
+    })
 }
 
 fn hermes(_ws: &Path, agent: &str) -> Result<(), String> {
@@ -93,12 +103,14 @@ fn hermes(_ws: &Path, agent: &str) -> Result<(), String> {
     let mut blocks: Vec<(String, Vec<String>)> =
         mcp_blocks(&current).into_iter().filter(|(name, _)| !injected.contains(name)).collect();
     let mut added = Vec::new();
-    for (name, cfg) in pairs::servers(agent) {
-        if blocks.iter().any(|(known, _)| known == &name) {
-            continue;
+    if hermes_expose_peers(&current) {
+        for (name, cfg) in pairs::servers(agent) {
+            if blocks.iter().any(|(known, _)| known == &name) {
+                continue;
+            }
+            blocks.push((name.clone(), render_body(&cfg)));
+            added.push(name);
         }
-        blocks.push((name.clone(), render_body(&cfg)));
-        added.push(name);
     }
     remember(&dir, &added)?;
     write_blocks(&dir, &blocks)

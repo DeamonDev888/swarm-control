@@ -1,6 +1,6 @@
 {
   "name": "discord",
-  "description": "Agent persistant Discord : répond aux messages du serveur via son pont HTTP, peut poster directement avec le MCP serveur_discord.",
+  "description": "Agent persistant Discord : reçoit les messages via [DISCORD CONTEXT] (pont HTTP ou routeur) et répond exclusivement via le MCP serveur_discord (zéro script de contournement).",
   "class": "discord",
   "promptFile": "discord.md",
   "expectedMcpServers": ["serveur_discord"],

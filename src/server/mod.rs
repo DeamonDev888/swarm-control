@@ -6,6 +6,7 @@ mod bind;
 mod builder;
 
 pub(crate) use auth::{authorized, check_exposure, guard, token};
+pub(crate) use banner::announce_ascii;
 
 use std::path::Path;
 

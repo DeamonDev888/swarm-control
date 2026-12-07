@@ -30,7 +30,13 @@ pub fn run(
     let effective =
         compile::effective_agent_path(path, crate::config::var(compile::AGENT_PATH_VAR).as_deref())
             .map(compile::absolutize);
-    compile::regenerate_with_path(ws, agent, effective.as_deref())?;
+    if let Err(regen_err) = compile::regenerate_with_path(ws, agent, effective.as_deref()) {
+        // Si le profil existe déjà dans le workspace mais n'a jamais été généré (`agent.json`
+        // absent), on initialise automatiquement son crate (sans aucun secret) avant de compiler.
+        if !init_from_existing_profile(ws, agent, effective.as_deref())? {
+            return Err(regen_err);
+        }
+    }
     let outcome = compile::build(ws, agent, &compile::BuildOptions { offline })?;
     println!(
         "binaire : {} ({} ms) — journal : {}",
@@ -39,6 +45,58 @@ pub fn run(
         outcome.log.display()
     );
     Ok(())
+}
+
+/// Si l'agent existe déjà dans le workspace (profil Claude, Hermes ou Antigravity) mais que
+/// son dossier de compilation `build/agent.json` n'a jamais été généré, crée le crate depuis
+/// le profil sur disque (sans jamais copier de secret). Rend `Ok(false)` si l'agent n'existe
+/// pas dans le workspace.
+fn init_from_existing_profile(
+    ws: &Path,
+    agent: &str,
+    path_dependency: Option<&Path>,
+) -> Result<bool, String> {
+    if compile::build_dir(ws, agent).join("agent.json").is_file() {
+        return Ok(false);
+    }
+    let Some(runner) = agents::peek_runner(ws, agent) else {
+        return Ok(false);
+    };
+    let prompt_path = match runner {
+        agents::Runner::Claude => agents::claude_prompt_path(ws, agent),
+        agents::Runner::Hermes => agents::hermes_profile_dir(agent).join("SOUL.md"),
+        agents::Runner::Antigravity => agents::antigravity_prompt_path(ws, agent),
+        agents::Runner::Autoclaw => {
+            return Err(format!(
+                "compilation de '{agent}' impossible : le runner autoclaw ne supporte pas executable"
+            ));
+        }
+    };
+    let prompt = std::fs::read_to_string(&prompt_path)
+        .unwrap_or_else(|_| format!("Tu es l'agent '{agent}' ({}).", runner.as_str()));
+    let class = agents::class_of(ws, agent, runner).unwrap_or_else(|| "custom".into());
+    let mut doc = serde_json::Map::new();
+    doc.insert("name".into(), serde_json::Value::String(agent.into()));
+    doc.insert("class".into(), serde_json::Value::String(class.clone()));
+    doc.insert("runner".into(), serde_json::Value::String(runner.as_str().into()));
+    doc.insert("prompt".into(), serde_json::Value::String(prompt));
+    if runner == agents::Runner::Hermes {
+        let cfg_yaml =
+            std::fs::read_to_string(agents::hermes_profile_dir(agent).join("config.yaml"))
+                .unwrap_or_default();
+        if let Some(model) = agents::hermes_yaml_model(&cfg_yaml) {
+            doc.insert("model".into(), serde_json::Value::String(model));
+        }
+    }
+    compile::generate_with_path(
+        ws,
+        agent,
+        &class,
+        env!("CARGO_PKG_VERSION"),
+        &serde_json::Value::Object(doc),
+        path_dependency,
+    )?;
+    Ok(true)
 }
 
 /// Code de sortie de la commande : 1 sans `cargo` (erreur annoncée, pas un plantage),

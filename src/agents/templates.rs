@@ -893,4 +893,20 @@ mod tests {
         // Définition absente → erreur.
         assert!(stamp_schedule(&ws.0, "ghost", Runner::Claude, &other).is_err());
     }
+
+    #[test]
+    fn modele_discord_impose_mcp_in_out_sans_secret_ni_chemin_absolu() {
+        let ws = TempWs::new("discord-hygiene");
+        let loaded = load(&ws.0, "discord").expect("modèle discord intégré");
+        let prompt = &loaded.prompt;
+        assert!(prompt.contains("[DISCORD CONTEXT]"), "contrat IN manquant");
+        assert!(prompt.contains("serveur_discord"), "contrat OUT MCP manquant");
+        assert!(prompt.contains("INTERDICTION STRICTE"), "règle anti-bypass manquante");
+        for forbidden in ["/home/", "C:\\", "c:\\", "192.168.", "sk-", "ghp_", "Bearer "] {
+            assert!(
+                !prompt.contains(forbidden),
+                "le modèle discord ne doit pas contenir '{forbidden}'"
+            );
+        }
+    }
 }

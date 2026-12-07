@@ -1,0 +1,24 @@
+[Unit]
+Description=Sniper Discord Router (Rust, swarm-control, zero OverMind)
+After=network-online.target mcp-control.service serveur-discord-mcp.service
+Wants=network-online.target mcp-control.service serveur-discord-mcp.service
+
+[Service]
+Type=simple
+User=demon
+Group=demon
+WorkingDirectory=/home/demon/sniper-discord
+EnvironmentFile=/home/demon/sniper-discord/.env
+Environment=RUST_LOG=sniper_discord=info,warn
+ExecStart=/home/demon/sniper-discord/target/release/sniper-discord --config /home/demon/sniper-discord/sniper.toml --env /home/demon/sniper-discord/.env
+Restart=on-failure
+RestartSec=5s
+MemoryMax=128M
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sniper-discord
+
+[Install]
+WantedBy=multi-user.target

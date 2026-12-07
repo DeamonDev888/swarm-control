@@ -30,7 +30,7 @@ pub fn from_output(
             ..Default::default()
         };
     }
-    let text = strip_session_line(&out.stdout).trim().to_string();
+    let text = strip_reasoning(&strip_session_line(&out.stdout)).trim().to_string();
     if out.code == Some(0) {
         return RunResult {
             result: text,
@@ -49,6 +49,58 @@ pub fn from_output(
         model,
         exit_code: out.code,
     }
+}
+
+/// Retire les blocs de raisonnement interne émis par certains modèles/runners Hermes
+/// (`<think>...</think>` ou cadre `┌─ Reasoning ... └────┘`) de la réponse finale.
+/// La sortie complète reste toujours intacte dans `RunResult::raw`.
+pub(crate) fn strip_reasoning(text: &str) -> String {
+    let without_think = strip_think_tags(text);
+    strip_reasoning_boxes(&without_think)
+}
+
+fn strip_think_tags(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("<think>") {
+        out.push_str(&rest[..start]);
+        if let Some(end_rel) = rest[start + 7..].find("</think>") {
+            rest = &rest[start + 7 + end_rel + 8..];
+        } else {
+            // Balise non fermée : on conserve le reste tel quel pour ne rien perdre.
+            out.push_str(&rest[start..]);
+            return out;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn strip_reasoning_boxes(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out: Vec<&str> = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let trimmed = lines[i].trim_start();
+        let is_box_start = (trimmed.starts_with("┌─") || trimmed.starts_with("╭─"))
+            && trimmed.contains("Reasoning");
+        if is_box_start {
+            // Cherche la ligne de fermeture correspondante (`└─` ou `╰─`).
+            if let Some(close_rel) = lines[i + 1..].iter().position(|l| {
+                let t = l.trim_start();
+                t.starts_with("└─") || t.starts_with("╰─")
+            }) {
+                i = i + 1 + close_rel + 1;
+                continue;
+            }
+            // Cadre sans ligne de fermeture : retirer au moins l'en-tête décoratif.
+            i += 1;
+            continue;
+        }
+        out.push(lines[i]);
+        i += 1;
+    }
+    out.join("\n")
 }
 
 fn resolved_model(req: &RunRequest) -> Option<String> {
@@ -197,5 +249,24 @@ mod tests {
         let detail = err.strip_prefix("EXIT_CODE_1: ").unwrap();
         assert!(detail.starts_with('…'), "{detail}");
         assert_eq!(detail.len(), '…'.len_utf8() + 800);
+    }
+
+    #[test]
+    fn succes_nettoie_les_blocs_reasoning_et_think_tout_en_gardant_raw() {
+        let with_box = "\
+┌─ Reasoning ───────────────────┐
+│ Réflexion interne secrète     │
+└───────────────────────────────┘
+
+Réponse finale propre.";
+        let o = out(with_box, "", Some(0), End::Exited);
+        let res = from_output(&req(None), &o, Duration::from_secs(10), None);
+        assert_eq!(res.result, "Réponse finale propre.");
+        assert!(res.raw.contains("Réflexion interne secrète"));
+
+        let with_think = "<think>calcul interne</think>\nVerdict: LONG";
+        let o2 = out(with_think, "", Some(0), End::Exited);
+        let res2 = from_output(&req(None), &o2, Duration::from_secs(10), None);
+        assert_eq!(res2.result, "Verdict: LONG");
     }
 }

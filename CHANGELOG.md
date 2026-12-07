@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.5] - 2026-12-06
+
+### Ajouté
+
+- **Modèle d'agent `discord` par défaut (`assets/templates/discord.{json,md}`)** : contrat IN/OUT explicite (`[DISCORD CONTEXT]` en entrée, sortie exclusive via MCP `serveur_discord` avec `channelId` en chaîne JSON), interdiction stricte des scripts de contournement, zéro secret ni chemin absolu.
+- **Bannière ASCII `SWARM-CONTROL` (`src/server/banner.rs`, `src/cli/agent.rs`)** : affichage automatique en terminal interactif (respecte `NO_COLOR`, silencieux hors TTY pour préserver les journaux et tests).
+- **Auto-initialisation de `swarm-control build <agent>` (`src/cli/build.rs`)** : génère automatiquement `build/agent.json` (sans secret) depuis un profil existant (Claude, Hermes, Antigravity) si le crate n'avait pas encore été généré.
+- **Isolation optionnelle des pairs MCP (`src/agents/peers.rs`)** : support de `exposePeers: false` (Claude) et `expose_peers: false` / `peers: none` (Hermes) pour éviter d'exposer les autres agents résidents à un agent de façade.
+- **Exemple modèle Rust (`examples/sniper-discord/`)** : routeur Discord léger (`serenity` + `tokio` + `reqwest`) pilotant un agent résident `swarm-control` en MCP `2026-07-28` sans OverMind.
+
+### Modifié
+
+- **Runner Hermes (`src/runners/hermes/outcome.rs`)** : nettoyage des blocs de raisonnement interne (`<think>...</think>` et cadres `┌─ Reasoning … └─…─┘`) dans `RunResult::result` tout en préservant `RunResult::raw`.
+- **Dépendances (`Cargo.toml`, `Cargo.lock`)** : mise à jour de `litemcp` vers `0.12.3`.
+
 ## [0.7.4] - 2026-12-06
 
 ### Modifié
