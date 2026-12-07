@@ -198,6 +198,46 @@ impl SwarmClient {
         .await
     }
 
+    /// Kills any currently running `run_control` job belonging to `agent_name`.
+    /// Returns the number of runs killed.
+    pub async fn kill_running_for(&self, agent_name: &str) -> Result<usize, SwarmError> {
+        let listed = self
+            .call_tool(
+                "run_control",
+                json!({ "action": "list" }),
+                Duration::from_secs(15),
+            )
+            .await?;
+
+        let runs = listed
+            .get("runs")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+
+        let mut killed = 0usize;
+        for run in runs {
+            let status = run.get("status").and_then(Value::as_str).unwrap_or("");
+            let agent = run
+                .get("agentName")
+                .or_else(|| run.get("agent"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let run_id = run.get("runId").and_then(Value::as_str).unwrap_or("");
+            if status == "running" && agent == agent_name && !run_id.is_empty() {
+                let _ = self
+                    .call_tool(
+                        "run_control",
+                        json!({ "action": "kill", "runId": run_id }),
+                        Duration::from_secs(15),
+                    )
+                    .await?;
+                killed += 1;
+            }
+        }
+        Ok(killed)
+    }
+
     /// Executes a turn on a persistent agent via `run_agent`.
     /// When `auto_resume` is `false`, `swarm-control` starts a fresh session for that turn.
     pub async fn run_agent(

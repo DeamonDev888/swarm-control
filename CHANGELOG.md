@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.6] - 2026-12-06
+
+### Ajouté
+
+- **Auto-reset de session sur dépassement de contexte (`src/runners/session.rs`)** : `is_dead` détecte désormais `context length exceeded`, `context_length_exceeded`, `maximum context length`, `prompt is too long` et `input is too long` pour oublier la session saturée et relancer le tour à neuf une fois automatiquement (sans reset sur `TIMEOUT` ou `401`).
+- **Exemple `sniper-discord` (`examples/sniper-discord/`)** : ajout du contexte du message cité (`[REPLIED MESSAGE]`), de l'aperçu inline des petites pièces jointes texte/code (`<= 16 Ko`, max 2 fichiers), de la commande `!sniper stop` (`run_control kill`) et du `SOUL.md` recentré sur l'analyse technique et la comparaison de codebases.
+
+### Modifié
+
+- **Dépendances (`Cargo.toml`, `Cargo.lock`)** : mise à jour de `litemcp` vers `0.12.4`.
+
 ## [0.7.5] - 2026-12-06
 
 ### Ajouté

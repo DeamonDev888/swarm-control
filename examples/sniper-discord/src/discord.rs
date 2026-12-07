@@ -124,6 +124,21 @@ impl DiscordHandler {
         }
     }
 
+    async fn handle_stop(&self, ctx: &Context, msg: &Message, route: &RouteConfig) {
+        let reply = match self.swarm.kill_running_for(&route.agent_name).await {
+            Ok(0) => format!("**{}** : aucun tour en cours.", route.label()),
+            Ok(n) => format!("**{}** : {n} tour(s) en cours interrompu(s).", route.label()),
+            Err(err) => format!(
+                "**{}** : impossible d'arrêter le tour (`{}`).",
+                route.label(),
+                truncate_chars(&err.to_string(), 160)
+            ),
+        };
+        if let Err(err) = msg.reply(&ctx.http, reply).await {
+            warn!(error = %err, "impossible d'envoyer la confirmation de stop");
+        }
+    }
+
     async fn handle_agent_turn(
         &self,
         ctx: &Context,
@@ -150,7 +165,8 @@ impl DiscordHandler {
             None
         };
 
-        let prompt = build_discord_prompt(msg, route, command_text);
+        let inline_files = fetch_inline_text_attachments(msg).await;
+        let prompt = build_discord_prompt(msg, route, command_text, &inline_files);
         let auto_resume = self.take_auto_resume(&route.agent_name).await;
 
         info!(
@@ -294,7 +310,7 @@ impl EventHandler for DiscordHandler {
 
         if arg.is_empty() {
             let usage = format!(
-                "Usage : `{0} <demande>` • `{0} status` • `{0} reset`",
+                "Usage : `{0} <demande>` • `{0} status` • `{0} reset` • `{0} stop`",
                 route.prefix
             );
             let _ = msg.reply(&ctx.http, usage).await;
@@ -304,13 +320,55 @@ impl EventHandler for DiscordHandler {
         match arg.to_ascii_lowercase().as_str() {
             "status" => self.handle_status(&ctx, &msg, &route).await,
             "reset" => self.handle_reset(&ctx, &msg, &route).await,
+            "stop" => self.handle_stop(&ctx, &msg, &route).await,
             _ => self.handle_agent_turn(&ctx, &msg, &route, arg).await,
         }
     }
 }
 
+/// Maximum size (bytes) for inlining a text/code attachment into the prompt.
+const MAX_INLINE_ATTACHMENT_BYTES: u32 = 16_384;
+/// Maximum number of attachments inlined per Discord message.
+const MAX_INLINE_ATTACHMENTS: usize = 2;
+
+fn is_inline_text_filename(filename: &str) -> bool {
+    let lower = filename.to_ascii_lowercase();
+    [
+        ".rs", ".ts", ".tsx", ".js", ".jsx", ".py", ".md", ".txt", ".log", ".json", ".toml",
+        ".yaml", ".yml", ".sql", ".sh", ".go", ".c", ".h", ".cpp", ".java", ".css", ".html",
+    ]
+    .iter()
+    .any(|ext| lower.ends_with(ext))
+}
+
+async fn fetch_inline_text_attachments(msg: &Message) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for att in &msg.attachments {
+        if out.len() >= MAX_INLINE_ATTACHMENTS {
+            break;
+        }
+        if att.size == 0
+            || att.size > MAX_INLINE_ATTACHMENT_BYTES
+            || !is_inline_text_filename(&att.filename)
+        {
+            continue;
+        }
+        if let Ok(bytes) = att.download().await
+            && let Ok(text) = String::from_utf8(bytes)
+        {
+            out.push((att.filename.clone(), text));
+        }
+    }
+    out
+}
+
 /// Builds the structured prompt passed to `swarm-control` `run_agent`.
-pub fn build_discord_prompt(msg: &Message, route: &RouteConfig, command_text: &str) -> String {
+pub fn build_discord_prompt(
+    msg: &Message,
+    route: &RouteConfig,
+    command_text: &str,
+    inline_files: &[(String, String)],
+) -> String {
     let channel_id = msg.channel_id.get().to_string();
     let user_id = msg.author.id.get().to_string();
     let message_id = msg.id.get().to_string();
@@ -319,15 +377,44 @@ pub fn build_discord_prompt(msg: &Message, route: &RouteConfig, command_text: &s
         .map(|g| format!("guildId: \"{}\"\n", g.get()))
         .unwrap_or_default();
 
+    let replied_block = msg
+        .referenced_message
+        .as_deref()
+        .map(|ref_msg| {
+            let excerpt = truncate_chars(ref_msg.content.trim(), 2000);
+            format!(
+                "[REPLIED MESSAGE]\nauthor: \"{}\"\nmessageId: \"{}\"\ncontent: |\n{}\n[/REPLIED MESSAGE]\n",
+                ref_msg.author.name,
+                ref_msg.id.get(),
+                excerpt
+            )
+        })
+        .unwrap_or_default();
+
     let attachments_block = if msg.attachments.is_empty() {
         String::new()
     } else {
         let list: Vec<String> = msg
             .attachments
             .iter()
-            .map(|a| format!("- {} ({})", a.filename, a.url))
+            .map(|a| format!("- {} ({} bytes, {})", a.filename, a.size, a.url))
             .collect();
         format!("attachments:\n{}\n", list.join("\n"))
+    };
+
+    let inline_block = if inline_files.is_empty() {
+        String::new()
+    } else {
+        let mut buf = String::new();
+        for (name, content) in inline_files {
+            use std::fmt::Write as _;
+            let _ = write!(
+                buf,
+                "\n[ATTACHED FILE: {name}]\n{}\n[/ATTACHED FILE]\n",
+                truncate_chars(content, 8000)
+            );
+        }
+        buf
     };
 
     let output_rule = match route.output_mode {
@@ -346,7 +433,8 @@ pub fn build_discord_prompt(msg: &Message, route: &RouteConfig, command_text: &s
          username: \"{}\"\n\
          messageId: \"{message_id}\"\n\
          {guild_line}{attachments_block}\
-         [/DISCORD CONTEXT]{output_rule}\n\
+         [/DISCORD CONTEXT]\n\
+         {replied_block}{inline_block}{output_rule}\n\
          {command_text}",
         msg.author.name
     )

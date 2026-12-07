@@ -4,7 +4,7 @@ default-members = ["."]
 
 [package]
 name = "swarm-control"
-version = "0.7.5"
+version = "0.7.6"
 build = "build.rs"
 edition = "2024"
 rust-version = "1.85"
@@ -57,7 +57,7 @@ default = ["tui"]
 tui = ["dep:ratatui"]
 
 [dependencies]
-litemcp = "0.12.3"
+litemcp = "0.12.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 getrandom = "0.4"

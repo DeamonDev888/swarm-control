@@ -2,7 +2,7 @@
 
 use super::RunResult;
 
-const DEAD_SESSION_PHRASES: [&str; 9] = [
+const DEAD_SESSION_PHRASES: [&str; 14] = [
     "no conversation found",
     "conversation not found",
     "invalid conversation",
@@ -12,6 +12,11 @@ const DEAD_SESSION_PHRASES: [&str; 9] = [
     "could not find session",
     "unknown session",
     "no session found",
+    "context length exceeded",
+    "context_length_exceeded",
+    "maximum context length",
+    "prompt is too long",
+    "input is too long",
 ];
 
 /// Le run a-t-il échoué parce que la session reprise n'existe plus ?
@@ -33,6 +38,9 @@ mod tests {
         assert!(mentions_dead_session("EXIT_CODE_1", "No conversation found with session ID"));
         assert!(mentions_dead_session("EXIT_CODE_1", "Conversation not found: conv-1"));
         assert!(mentions_dead_session("Session not found: x", ""));
+        assert!(mentions_dead_session("EXIT_CODE_1", "context_length_exceeded: 1000000 tokens"));
+        assert!(mentions_dead_session("Prompt is too long for this model", ""));
         assert!(!mentions_dead_session("TIMEOUT", ""));
+        assert!(!mentions_dead_session("HTTP 401 unauthorized", ""));
     }
 }
