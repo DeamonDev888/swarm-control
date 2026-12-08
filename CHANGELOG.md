@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.7] - 2026-12-07
+
+### Corrigé
+
+- **Tests E2E (`tests/e2e/control.rs`)** : attente de l'écriture disque de `lastRun` via `eventually` dans `background_run_can_be_listed_and_killed` afin d'éviter la race condition entre la mise à jour du PID en mémoire et la persistance disque sur les runners CI chargés (notamment macOS arm64).
+
 ## [0.7.6] - 2026-12-06
 
 ### Ajouté
