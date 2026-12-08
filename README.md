@@ -17,7 +17,7 @@
 **Des agents IA qui se souviennent, tournent en continu et se parlent entre eux.**
 Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par [LiteMCP](https://github.com/DeamonDev888/litemcp).
 
-[Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Interface graphique](#interface-graphique--mcp-control) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-8-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
+[Interface graphique](#interface-graphique--mcp-control) · [Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-8-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
 
 </div>
 
@@ -25,10 +25,21 @@ Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par
 
 Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
 
-<div align="center">
-  <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-live-strip.svg" alt="swarm-control — agents de l'essaim : coordinator, coder, explorer, browser, monitor, verifier" width="740" />
-  <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-persistent-bridges.svg" alt="swarm-control — agents persistants Discord, WhatsApp, X, Google, Trading et Custom" width="740" />
-</div>
+---
+
+## Interface graphique : MCP Control
+
+Si vous préférez piloter votre essaim visuellement, [**MCP Control**](https://github.com/DeamonDev888/mcp-control) détecte automatiquement vos instances `swarm-control` (`23080–23099`) et vos agents résidents, et offre un tableau de bord dédié **Essaim Swarm** :
+
+![MCP Control — vue Essaim Swarm : topologie en direct, indicateurs KPI, orchestrateurs et agents résidents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
+
+- **Topologie en direct (`LIVE`)** : orchestrateurs, agents résidents MCP, compteurs KPI et logos animés par classe d'agent.
+- **Studio de création d'agent** : choix guidé de l'archétype/modèle métier, du runner natif (`claude`, `hermes`, `antigravity`, `autoclaw`), de la classe SVG animée et du modèle IA :
+
+![MCP Control — Studio de création d'agent Swarm : archétypes, runners natifs et emblèmes SVG animés](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
+
+- **Pilotage complet** : démarrage/arrêt des résidents (`agent_resident`), runs parallèles natifs et génériques (`run_agent {tasks}`), streaming en direct (`run_control`), édition des configurations avec câblage MCP 1-clic, mémoire sémantique et tiroir Bridge HTTP.
+- **Installation 1-clic** : `swarm-control` est également disponible directement dans la Boutique de MCP Control.
 
 ---
 
@@ -127,22 +138,6 @@ swarm-control agents                                  # liste vos agents
 swarm-control run architecte "Détaille l'étape 3"      # un tour, avec sa mémoire
 swarm-control runs                                    # ce qui tourne / a tourné
 ```
-
----
-
-## Interface graphique : MCP Control
-
-Si vous préférez piloter votre essaim visuellement, [**MCP Control**](https://github.com/DeamonDev888/mcp-control) détecte automatiquement vos instances `swarm-control` (`23080–23099`) et vos agents résidents, et offre un tableau de bord dédié **Essaim Swarm** :
-
-![MCP Control — vue Essaim Swarm : topologie en direct, indicateurs KPI, orchestrateurs et agents résidents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
-
-- **Topologie en direct (`LIVE`)** : orchestrateurs, agents résidents MCP, compteurs KPI et logos animés par classe d'agent.
-- **Studio de création d'agent** : choix guidé de l'archétype/modèle métier, du runner natif (`claude`, `hermes`, `antigravity`, `autoclaw`), de la classe SVG animée et du modèle IA :
-
-![MCP Control — Studio de création d'agent Swarm : archétypes, runners natifs et emblèmes SVG animés](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
-
-- **Pilotage complet** : démarrage/arrêt des résidents (`agent_resident`), runs parallèles natifs et génériques (`run_agent {tasks}`), streaming en direct (`run_control`), édition des configurations avec câblage MCP 1-clic, mémoire sémantique et tiroir Bridge HTTP.
-- **Installation 1-clic** : `swarm-control` est également disponible directement dans la Boutique de MCP Control.
 
 ---
 
@@ -302,6 +297,14 @@ Bon à savoir :
 - Plusieurs serveurs sur la même machine ? Chacun prend un numéro (`swarm-control-1`, `-2`…, ou `--instance N`).
 
 Guide détaillé : [docs/RESIDENT-AGENTS.md](docs/RESIDENT-AGENTS.md).
+
+<div align="center">
+  <br />
+  <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-live-strip.svg" alt="swarm-control — agents de l'essaim : coordinator, coder, explorer, browser, monitor, verifier" width="540" />
+  <br /><br />
+  <img src="https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/pixel/swarm-persistent-bridges.svg" alt="swarm-control — agents persistants Discord, WhatsApp, X, Google, Trading et Custom" width="540" />
+  <br />
+</div>
 
 ### Agents AutoClaw (runner `autoclaw`)
 
