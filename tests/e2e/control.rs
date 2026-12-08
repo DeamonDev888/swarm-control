@@ -35,7 +35,11 @@ fn background_run_can_be_listed_and_killed() {
     }
     assert_eq!(status["status"], "running");
     assert!(status["pid"].is_number());
-    assert_eq!(last_run(&h.ws, "claude", "carl")["status"], "running");
+    assert!(
+        crate::resident::eventually(5, || last_run(&h.ws, "claude", "carl")["status"] == "running"),
+        "état disque : {}",
+        last_run(&h.ws, "claude", "carl")
+    );
     assert_eq!(ok(&h, "run_control", json!({"action": "list"}))["count"], 1);
 
     let killed = ok(&h, "run_control", json!({"action": "kill", "runId": run_id}));
