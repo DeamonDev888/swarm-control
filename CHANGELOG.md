@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [Non publié]
+
+### Corrigé
+
+- **Serveurs MCP des agents résidents (`src/residents/server.rs`)** : profil LiteMCP dual-era (`.legacy(true)`). Les clients MCP des harnais (Hermes, SDK Python, Claude Code) ouvrent par `initialize` sans `MCP-Protocol-Version` ; en profil strict ils recevaient un `400` et les pairs (ex. `trade4`, `trade7`) restaient invisibles (« parked ») pour l'agent. Les requêtes `2026-07-28` restent servies sur le même port.
+- **Exemple `sniper-discord`** : l'embed d'erreur Discord n'affiche plus que un message court et sans secret (l'erreur brute pouvait contenir un préfixe de clé API) ; l'erreur complète reste dans le journal. Un échec transitoire (`swarm-control` injoignable ou `"retryable":true` hors épuisement de clés) est relancé une fois après 3 s.
+
 ## [0.7.6] - 2026-12-06
 
 ### Ajouté

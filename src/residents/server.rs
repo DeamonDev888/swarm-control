@@ -18,6 +18,11 @@ pub fn bind(ctx: &Arc<Ctx>, listen: Option<&str>) -> Result<(BoundServer, Server
     let builder = ServerBuilder::new(&ctx.name(), env!("CARGO_PKG_VERSION"))
         // Un tour dure des minutes ; `ask` borne lui-même son attente.
         .no_tool_timeout()
+        // Profil dual-era : sert `2026-07-28` (requêtes avec `_meta`) ET le handshake
+        // `initialize` legacy. Les pairs sont consommés par les clients MCP des harnais
+        // (Hermes, Claude Code…) qui ouvrent par `initialize` : en profil strict, ils
+        // recevaient un 400 et le pair restait invisible (« parked ») pour l'agent.
+        .legacy(true)
         // Une ligne par requête MCP reçue (`--debug`, PLAN §4.2).
         .on_call(|event| crate::debug!("mcp ← {} {}", event.method, event.name.unwrap_or("-")))
         .announce();
@@ -114,6 +119,40 @@ mod tests {
                 "outil mémoire par défaut '{interdit}' ne doit plus être exposé : {noms:?}"
             );
         }
+    }
+
+    #[test]
+    fn bind_accepte_le_handshake_initialize_legacy_des_harnais() {
+        use std::io::{Read, Write};
+        let ws = TempWs::new("legacy");
+        let ctx = ctx(&ws, "bob");
+        let (bound, handle) = bind(&ctx, Some("127.0.0.1:0")).expect("écoute locale réussie");
+        let addr = bound.local_addr().unwrap();
+        let srv = std::thread::spawn(move || {
+            let _ = bound.serve();
+        });
+
+        // Client MCP classique (Hermes, SDK Python) : `initialize` sans `MCP-Protocol-Version`.
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"hermes","version":"0"}}}"#;
+        let mut stream = std::net::TcpStream::connect(addr).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        write!(
+            stream,
+            "POST /mcp HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut resp = String::new();
+        let _ = stream.read_to_string(&mut resp);
+
+        // Le profil moderne reste servi sur le même port.
+        let listed = peers::list_tools(&format!("http://{addr}/mcp"), Duration::from_secs(5));
+        handle.shutdown();
+        let _ = srv.join();
+
+        assert!(resp.starts_with("HTTP/1.1 200"), "initialize legacy refusé : {resp}");
+        assert!(resp.contains("protocolVersion"), "réponse initialize inattendue : {resp}");
+        assert!(listed.is_ok(), "profil 2026-07-28 cassé : {listed:?}");
     }
 
     #[test]
