@@ -10,6 +10,8 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 ### Corrigé
 
 - **Tests E2E (`tests/e2e/control.rs`)** : attente de l'écriture disque de `lastRun` via `eventually` dans `background_run_can_be_listed_and_killed` afin d'éviter la race condition entre la mise à jour du PID en mémoire et la persistance disque sur les runners CI chargés (notamment macOS arm64).
+- **Contrat des variables d'environnement (`src/server/banner.rs`)** : renommage de la constante interne `SWARM_ASCII` en `ASCII_BANNER` pour ne plus être détectée à tort comme variable d'environnement `SWARM_*` par le test de contrat `contracts::environment_variables_are_frozen_and_documented`.
+- **Sécurité (`Cargo.lock`)** : mise à jour de `serde_json` `1.0.154` → `1.0.157` (correctifs `RUSTSEC-2026-0649` et `RUSTSEC-2026-0650`).
 
 ## [0.7.6] - 2026-12-06
 

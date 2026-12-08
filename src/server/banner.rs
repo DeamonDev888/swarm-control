@@ -4,7 +4,7 @@ use std::io::IsTerminal;
 use std::path::Path;
 
 /// Bannière ASCII `SWARM-CONTROL` affichée en terminal interactif au démarrage.
-pub const SWARM_ASCII: &str = r"
+const ASCII_BANNER: &str = r"
   ███████╗██╗    ██╗ █████╗ ██████╗ ███╗   ███╗      ██████╗ ██████╗ ███╗   ██╗████████╗██████╗  ██████╗ ██╗
   ██╔════╝██║    ██║██╔══██╗██╔══██╗████╗ ████║     ██╔════╝██╔═══██╗████╗  ██║╚══██╔══╝██╔══██╗██╔═══██╗██║
   ███████╗██║ █╗ ██║███████║██████╔╝██╔████╔██║█████╗██║     ██║   ██║██╔██╗ ██║   ██║   ██████╔╝██║   ██║██║
@@ -19,9 +19,9 @@ pub fn announce_ascii() {
         return;
     }
     if std::env::var_os("NO_COLOR").is_none() {
-        eprint!("\x1b[36m{SWARM_ASCII}\x1b[0m");
+        eprint!("\x1b[36m{ASCII_BANNER}\x1b[0m");
     } else {
-        eprint!("{SWARM_ASCII}");
+        eprint!("{ASCII_BANNER}");
     }
 }
 
