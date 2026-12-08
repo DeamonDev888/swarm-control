@@ -19,6 +19,8 @@ Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par
 
 [Interface graphique](#interface-graphique--mcp-control) · [Installer](#1-installer) · [Premiers pas](#2-premiers-pas) · [Un agent = un exécutable](#3-un-agent--un-exécutable) · [Commandes](#commandes) · [Outils MCP](#les-8-outils-mcp) · [Dépannage](#dépannage) · [Architecture](docs/ARCHITECTURE.md)
 
+🇫🇷 **Français** · [🇬🇧 English](README.en.md)
+
 </div>
 
 ---
