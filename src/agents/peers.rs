@@ -18,7 +18,10 @@ use super::files::io;
 use super::hermes::mcp::{render_body, write_blocks};
 use super::hermes::yaml::mcp_blocks;
 use super::mcp::global_mcp_servers;
-use super::paths::{claude_mcp_path, claude_settings_path, hermes_profile_dir};
+use super::paths::{
+    claude_mcp_path, claude_settings_path, hermes_profile_dir, opencode_mcp_path,
+    opencode_settings_path,
+};
 use crate::peers::pairs;
 use crate::store::{read_json, write_json_atomic};
 use serde_json::{Map, Value, json};
@@ -40,7 +43,15 @@ pub fn refresh(ws: &Path, runner: Runner, agent: &str) -> Result<(), String> {
         Runner::Antigravity => antigravity(ws, agent),
         // Les serveurs MCP d'un agent autoclaw se règlent dans son dossier de données zcode.
         Runner::Autoclaw => Ok(()),
+        Runner::Opencode => opencode(ws, agent),
     }
+}
+
+fn opencode(ws: &Path, agent: &str) -> Result<(), String> {
+    let mcp_path = opencode_mcp_path(ws, agent);
+    let injected_path = mcp_path.with_file_name(format!(".swarm-peers.{agent}.json"));
+    let settings_path = opencode_settings_path(ws, agent);
+    refresh_mcp_json(ws, agent, &mcp_path, &injected_path, &settings_path)
 }
 
 fn claude_injected_path(ws: &Path, agent: &str) -> std::path::PathBuf {
@@ -50,15 +61,26 @@ fn claude_injected_path(ws: &Path, agent: &str) -> std::path::PathBuf {
 fn claude(ws: &Path, agent: &str) -> Result<(), String> {
     let mcp_path = claude_mcp_path(ws, agent);
     let injected_path = claude_injected_path(ws, agent);
-    let prev_injected: HashSet<String> = read_json(&injected_path)
+    let settings_path = claude_settings_path(ws, agent);
+    refresh_mcp_json(ws, agent, &mcp_path, &injected_path, &settings_path)
+}
+
+fn refresh_mcp_json(
+    ws: &Path,
+    agent: &str,
+    mcp_path: &Path,
+    injected_path: &Path,
+    settings_path: &Path,
+) -> Result<(), String> {
+    let prev_injected: HashSet<String> = read_json(injected_path)
         .and_then(|doc| doc.as_array().cloned())
         .map(|names| names.iter().filter_map(Value::as_str).map(String::from).collect())
         .unwrap_or_default();
-    let existing_mcp: Map<String, Value> = read_json(&mcp_path)
+    let existing_mcp: Map<String, Value> = read_json(mcp_path)
         .and_then(|doc| doc.get("mcpServers").and_then(Value::as_object).cloned())
         .unwrap_or_default();
 
-    let settings = read_json(&claude_settings_path(ws, agent)).unwrap_or(Value::Null);
+    let settings = read_json(settings_path).unwrap_or(Value::Null);
     let global = global_mcp_servers(ws);
     let mut persistent: Map<String, Value> =
         match settings.get("enabledMcpjsonServers").and_then(Value::as_array) {
@@ -85,8 +107,8 @@ fn claude(ws: &Path, agent: &str) -> Result<(), String> {
             added.push(name);
         }
     }
-    write_json_atomic(&injected_path, &json!(added)).map_err(io)?;
-    write_json_atomic(&mcp_path, &json!({ "mcpServers": persistent })).map_err(io)
+    write_json_atomic(injected_path, &json!(added)).map_err(io)?;
+    write_json_atomic(mcp_path, &json!({ "mcpServers": persistent })).map_err(io)
 }
 
 fn hermes_expose_peers(yaml: &str) -> bool {

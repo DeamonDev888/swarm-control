@@ -1,6 +1,6 @@
 # Runners génériques décrits en JSON
 
-Au-delà des trois runners natifs (`claude`, `hermes`, `antigravity`, qui ont des profils d'agents),
+Au-delà des runners natifs (`claude`, `hermes`, `antigravity`, `autoclaw`, `opencode`, qui ont des profils d'agents),
 swarm-control lance **n'importe quel CLI d'IA** décrit par un petit fichier JSON, sans recompiler.
 Le nom du runner se passe dans le champ `runner` de `run_agent` (et de chaque tâche de
 `run_agent {tasks}`).
@@ -16,11 +16,12 @@ run_agent(runner:"gemini", agentName:"veille", prompt:"résume ce dépôt", mode
   résidence. C'est un exécuteur de tours, pas un agent persistant.
 - Un tour peut être mélangé à des tours natifs dans un même lot `run_agent {tasks}`.
 
-## Les 7 runners intégrés
+## Les 6 runners intégrés
 
-`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot` — définitions dans
+`kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot` — définitions dans
 `assets/runners/*.json`, embarquées dans le binaire. Chacun a une variable qui désigne l'exécutable
-s'il n'est pas dans le `PATH` (`OPENCODE_BIN`, `GEMINI_BIN`, `CLINE_BIN`…).
+s'il n'est pas dans le `PATH` (`GEMINI_BIN`, `CLINE_BIN`…). (`opencode` est désormais un runner
+natif complet avec profils `.opencode/`, MCP et pairs.)
 
 > **Non validés sur les vrais CLI.** Ces sept définitions ont été écrites d'après la documentation
 > publique de chaque outil et testées avec un faux CLI (reprise de session, erreurs, modèle requis,
@@ -31,7 +32,7 @@ s'il n'est pas dans le `PATH` (`OPENCODE_BIN`, `GEMINI_BIN`, `CLINE_BIN`…).
 ## Ajouter ou surcharger un runner
 
 Un fichier `<workspace>/runners/<nom>.json` ajoute un runner ou remplace un runner intégré du même
-nom. Le nom suit `[a-z0-9][a-z0-9_-]*` ; `claude`, `hermes` et `antigravity` sont réservés. Les champs
+nom. Le nom suit `[a-z0-9][a-z0-9_-]*` ; `claude`, `hermes`, `antigravity`, `autoclaw` et `opencode` sont réservés. Les champs
 inconnus sont **refusés** au chargement, avec un message qui nomme le fichier.
 
 ```json

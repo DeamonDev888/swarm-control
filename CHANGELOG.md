@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.8] - 2026-12-08
+
+### Ajouté
+
+- **Harnais natif OpenCode (`Runner::Opencode`, `"opencode"`)** : promotion d'OpenCode en harnais natif complet avec profils dédiés `<ws>/agents/<nom>/.opencode/` (`agents/<nom>.md`, `settings_<nom>.json`, `agents/<nom>_skill.md`, `.mcp.<nom>.json`), détection du binaire (`OPENCODE_BIN`, `~/.opencode/bin`, npm global, `PATH`), conversion automatique des serveurs MCP et pairs vers `OPENCODE_CONFIG_CONTENT`, parseur de flux JSONL (`step_start`, `text`, `tool_use`, `step_finish`, `error`) et reprise de session `ses_…`.
+- **Catalogue des modèles OpenCode CLI & MCP** : ajout de `swarm-control opencode models [provider] [--free] [--refresh] [--json]`, `swarm-control opencode doctor [--json]`, et support de `list_agents({ models: true, runner: "opencode", free: true })` pour lister les modèles gratuits (coût 0) avec contexte, sortie max et variantes.
+- **Détection d'exhaust / 429 & rotation `fallbackModels`** : détection explicite des erreurs de quota / rate limit (`Free usage limit`, `429`, `rate limit`, `quota exceeded`, `endpoint unavailable`, `overloaded`) et bascule automatique vers `fallbackModels` / `OPENCODE_FALLBACK_MODELS` sans perdre la session.
+- **Tests anti-régression (`tests/e2e/opencode.rs`, `tests/e2e/all_tools.rs`)** : couverture complète du cycle de vie OpenCode, sessions, MCP/secrets, retry sur session morte, bascule automatique sur exhaust 429 et filtrage des modèles gratuits CLI & MCP.
+
 ## [0.7.7] - 2026-12-07
 
 ### Corrigé

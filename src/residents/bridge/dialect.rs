@@ -34,6 +34,25 @@ impl Dialect {
         })
     }
 
+    /// Nom canonique du dialecte (`discord`, `whatsapp`, `raw`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Dialect::Discord => "discord",
+            Dialect::Whatsapp => "whatsapp",
+            Dialect::Raw => "raw",
+        }
+    }
+
+    /// Dialecte par défaut déduit de la classe de l'agent lorsque `--bridge-dialect` est omis :
+    /// `whatsapp` → `Whatsapp`, `custom` → `Raw`, toute autre classe (ou absente) → `Discord`.
+    pub fn for_class(class: Option<&str>) -> Dialect {
+        match class {
+            Some("whatsapp") => Dialect::Whatsapp,
+            Some("custom") => Dialect::Raw,
+            _ => Dialect::Discord,
+        }
+    }
+
     /// Prompt envoyé à l'agent : le message, habillé selon le dialecte avec les champs
     /// utiles du corps `/send`.
     pub fn prompt(&self, body: &Value, message: &str) -> String {

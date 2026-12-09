@@ -1,4 +1,4 @@
-swarm-control <version> — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw) en MCP
+swarm-control <version> — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw, OpenCode) en MCP
 
 USAGE (instance) : swarm-control [--port N] [--host H] [--workspace DIR] [--instance N] [--resident AGENT[,AGENT…]]
                    | swarm-control <commande>
@@ -38,6 +38,7 @@ Commandes d'instance :
   autoclaw <cmd>       harnais AutoClaw : profiles | inspect | launch | stop [--force] | adopt |
                        purge | models [<profil>] | doctor | login | status | logout
                        (profils isolés : un profil = un dossier = un compte ; AUTOCLAW_PROFILES_ROOT)
+  opencode <cmd>       harnais OpenCode : models [provider] [--free] [--refresh] | doctor
 
 --port N              port d'écoute (défaut: premier libre de 23080..=23099)
 --host H              adresse d'écoute (défaut 127.0.0.1)
@@ -50,7 +51,7 @@ Commandes d'instance :
                       (sans N, utilise le bridgePort de la définition de l'agent ;
                       POST /send, POST /reset, GET /status, GET /health)
 --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)
---runner R            claude | hermes | antigravity | autoclaw (si l'agent existe sous plusieurs)
+--runner R            claude | hermes | antigravity | autoclaw | opencode (si l'agent existe sous plusieurs)
 --model M             modèle imposé au tour (`ask`, `run`)
 --provider PROVIDER   provider Hermes (auth login, hermes login, ask, run)
 --timeout-ms MS       attente maximale d'un tour (défaut 3600000)
@@ -69,4 +70,6 @@ Commandes d'instance :
                       session reprise ou oubliée, retente, bail pris ou repris —
                       idem SWARM_DEBUG=1
 --headless            sans terminal (systemd) ; TUI par défaut dans un terminal
+--check               mode agent : valide la config et les prérequis, puis quitte
+--no-banner           n'affiche pas la bannière ASCII au démarrage
 --help, --version

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 const DESCRIPTION: &str = "Crée un agent persistant. Claude : profil agents/<nom>/.claude (prompt, \
     settings, MCP). Hermes : profil natif (hermes profile create) + SOUL.md. Antigravity : profil \
-    agents/<nom>/.antigravity (CLI agy). Autoclaw : profil AutoClaw \
+    agents/<nom>/.antigravity (CLI agy). OpenCode : profil agents/<nom>/.opencode (CLI opencode, MCP via OPENCODE_CONFIG_CONTENT). Autoclaw : profil AutoClaw \
     <nom> adopté ou créé, moteur zcode isolé (tours par run_agent {runner:\"autoclaw\"}, fenêtre par \
     autoclaw_profile). Le prompt définit sa persona ; avec template, la persona \
     du modèle est utilisée (prompt la remplace) et ses variables requises sont vérifiées — voir \

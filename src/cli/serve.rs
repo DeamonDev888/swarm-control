@@ -13,6 +13,12 @@ pub fn start(options: Options) -> ExitCode {
     if options.agent.is_some() {
         return super::agent::start(options);
     }
+    if options.check {
+        eprintln!(
+            "swarm-control: --check sert un seul agent : ajoute --agent NAME (ou lance le binaire compilé de l'agent)"
+        );
+        return ExitCode::from(2);
+    }
     if options.bridge.is_some() {
         eprintln!(
             "swarm-control: --bridge sert un seul agent : ajoute --agent NAME (ou renomme l'exécutable d'après l'agent)"
@@ -39,7 +45,13 @@ pub fn start(options: Options) -> ExitCode {
         eprintln!("swarm-control: {e}");
         return ExitCode::FAILURE;
     }
-    match server::serve(&instance::name(number), &options.host, options.port, &cfg.workspace) {
+    match server::serve(
+        &instance::name(number),
+        &options.host,
+        options.port,
+        &cfg.workspace,
+        options.no_banner,
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("swarm-control: {e}");

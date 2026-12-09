@@ -1,7 +1,7 @@
-//! Registre des runners génériques : 7 spécifications intégrées + surcharges workspace.
+//! Registre des runners génériques : 6 spécifications intégrées + surcharges workspace.
 //!
 //! - Intégrées (`assets/runners/*.json`, embarquées par `include_str!`) :
-//!   `opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`.
+//!   `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`.
 //! - Workspace (`<workspace>/runners/<nom>.json`) : ajout d'un nouveau runner ou surcharge
 //!   d'un runner intégré, sans recompiler `swarm-control`.
 
@@ -11,8 +11,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Spécifications intégrées, embarquées dans le binaire.
-const BUILT_INS: [(&str, &str); 7] = [
-    ("opencode", include_str!("../../../assets/runners/opencode.json")),
+const BUILT_INS: [(&str, &str); 6] = [
     ("kilo", include_str!("../../../assets/runners/kilo.json")),
     ("gemini", include_str!("../../../assets/runners/gemini.json")),
     ("qwen", include_str!("../../../assets/runners/qwen.json")),
@@ -119,11 +118,11 @@ mod tests {
     }
 
     #[test]
-    fn les_sept_runners_integres_se_chargent_et_sont_valides() {
+    fn les_six_runners_integres_se_chargent_et_sont_valides() {
         let all = builtins();
-        assert_eq!(all.len(), 7);
+        assert_eq!(all.len(), 6);
         let names: Vec<&str> = all.iter().map(|s| s.name.as_str()).collect();
-        for expected in ["opencode", "kilo", "gemini", "qwen", "cline", "openclaw", "grokbot"] {
+        for expected in ["kilo", "gemini", "qwen", "cline", "openclaw", "grokbot"] {
             assert!(names.contains(&expected), "runner manquant : {expected}");
             let spec = resolve(Path::new("."), expected).unwrap().expect("trouvé");
             assert_eq!(spec.name, expected);
@@ -162,7 +161,7 @@ mod tests {
         assert_eq!(custom.command, "bot-cli");
         let gem = resolve(&ws.0, "gemini").unwrap().expect("gemini surchargé");
         assert_eq!(gem.command, "gemini-custom");
-        assert_eq!(list(&ws.0).len(), 8);
+        assert_eq!(list(&ws.0).len(), 7);
     }
 
     #[test]

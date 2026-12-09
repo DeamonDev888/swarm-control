@@ -9,12 +9,16 @@ pub enum Runner {
     /// ses tours tournent sur le moteur `zcode` embarqué, en mode headless et isolé
     /// (voir `agents::autoclaw` et `docs/AUTOCLAW.md`).
     Autoclaw,
+    /// OpenCode CLI (`opencode run --format json`) avec profil dédié `.opencode/` et
+    /// configuration MCP / permissions injectée via `OPENCODE_CONFIG_CONTENT`.
+    Opencode,
 }
 
 impl Runner {
-    pub const ALL: [Runner; 4] =
-        [Runner::Claude, Runner::Hermes, Runner::Antigravity, Runner::Autoclaw];
-    pub const ALL_NAMES: [&'static str; 4] = ["claude", "hermes", "antigravity", "autoclaw"];
+    pub const ALL: [Runner; 5] =
+        [Runner::Claude, Runner::Hermes, Runner::Antigravity, Runner::Autoclaw, Runner::Opencode];
+    pub const ALL_NAMES: [&'static str; 5] =
+        ["claude", "hermes", "antigravity", "autoclaw", "opencode"];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -22,6 +26,7 @@ impl Runner {
             Runner::Hermes => "hermes",
             Runner::Antigravity => "antigravity",
             Runner::Autoclaw => "autoclaw",
+            Runner::Opencode => "opencode",
         }
     }
 
@@ -31,6 +36,7 @@ impl Runner {
             "hermes" => Some(Runner::Hermes),
             "antigravity" => Some(Runner::Antigravity),
             "autoclaw" => Some(Runner::Autoclaw),
+            "opencode" => Some(Runner::Opencode),
             _ => None,
         }
     }

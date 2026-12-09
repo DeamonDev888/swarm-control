@@ -90,7 +90,7 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         .opt(
             "mode",
             zod::describe(
-                "AutoClaw (yolo, build, edit, plan, guarded) ou Antigravity (accept-edits, auto, plan)",
+                "AutoClaw (yolo, build, edit, plan, guarded), Antigravity (accept-edits, auto, plan) ou OpenCode (nom d'agent OpenCode, ex. build, plan)",
                 zod::enumeration(&["yolo", "build", "edit", "plan", "guarded", "accept-edits", "auto"]),
             ),
         )

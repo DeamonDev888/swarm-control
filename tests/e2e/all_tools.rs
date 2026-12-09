@@ -86,7 +86,7 @@ fn run_control_refuses_an_unknown_run() {
 /// résidence, suppression.
 #[test]
 fn a_template_agent_is_nominal_on_each_runner() {
-    for runner in ["claude", "hermes", "antigravity"] {
+    for runner in ["claude", "hermes", "antigravity", "opencode"] {
         let h = start(&[]);
         let nom = format!("lot_{runner}");
         let cree =

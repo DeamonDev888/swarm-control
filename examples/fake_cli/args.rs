@@ -34,4 +34,8 @@ impl Args {
     pub fn is_antigravity(&self) -> bool {
         std::env::var("SWARM_RUNNER").as_deref() == Ok("antigravity")
     }
+
+    pub fn is_opencode(&self) -> bool {
+        std::env::var("SWARM_RUNNER").as_deref() == Ok("opencode")
+    }
 }

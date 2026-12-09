@@ -66,6 +66,7 @@ fn init_from_existing_profile(
         agents::Runner::Claude => agents::claude_prompt_path(ws, agent),
         agents::Runner::Hermes => agents::hermes_profile_dir(agent).join("SOUL.md"),
         agents::Runner::Antigravity => agents::antigravity_prompt_path(ws, agent),
+        agents::Runner::Opencode => agents::opencode_prompt_path(ws, agent),
         agents::Runner::Autoclaw => {
             return Err(format!(
                 "compilation de '{agent}' impossible : le runner autoclaw ne supporte pas executable"

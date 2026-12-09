@@ -1,7 +1,7 @@
 //! Modification d'un agent : aiguillage vers le runner.
 
 use super::runner::Runner;
-use super::{antigravity, autoclaw, claude, hermes, lookup};
+use super::{antigravity, autoclaw, claude, hermes, lookup, opencode};
 use serde_json::{Map, Value};
 use std::path::Path;
 
@@ -52,6 +52,7 @@ pub fn update(
         Runner::Hermes => hermes::update::apply(ws, name, up, &mut changes)?,
         Runner::Antigravity => antigravity::update::apply(ws, name, up, &mut changes)?,
         Runner::Autoclaw => autoclaw::update::apply(ws, name, up, &mut changes)?,
+        Runner::Opencode => opencode::update::apply(ws, name, up, &mut changes)?,
     }
     if let Some(target_cls) = validated_class {
         super::templates::set_class(ws, name, runner, target_cls)?;

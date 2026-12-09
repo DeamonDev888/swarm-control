@@ -26,6 +26,7 @@ mod hermes_profiles;
 mod history;
 mod instances;
 mod multi_instance;
+mod opencode;
 mod parallel;
 mod peers;
 mod publish_guard;

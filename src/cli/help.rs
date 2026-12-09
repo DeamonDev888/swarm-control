@@ -2,7 +2,7 @@
 
 pub fn text() -> String {
     format!(
-        "swarm-control {} — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw) en MCP\n\n\
+        "swarm-control {} — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw, OpenCode) en MCP\n\n\
          USAGE (instance) : swarm-control [--port N] [--host H] [--workspace DIR] [--instance N] [--resident AGENT[,AGENT…]]\n\
          \x20                  | swarm-control <commande>\n\
          USAGE (agent)    : swarm-control --agent AGENT [--port N] [--bridge [N]] [--host H] [--workspace DIR]\n\
@@ -38,7 +38,8 @@ pub fn text() -> String {
          \x20                      profile, skills, mcp, sessions, config, gateway, portal, doctor…)\n\
          \x20 autoclaw <cmd>       harnais AutoClaw : profiles | inspect | launch | stop [--force] | adopt |\n\
          \x20                      purge | models [<profil>] | doctor | login | status | logout\n\
-         \x20                      (profils isolés : un profil = un dossier = un compte ; AUTOCLAW_PROFILES_ROOT)\n\n\
+         \x20                      (profils isolés : un profil = un dossier = un compte ; AUTOCLAW_PROFILES_ROOT)\n\
+         \x20 opencode <cmd>       harnais OpenCode : models [provider] [--free] [--refresh] | doctor\n\n\
          --port N              port d'écoute (défaut: premier libre de 23080..=23099)\n\
          --host H              adresse d'écoute (défaut 127.0.0.1)\n\
          --workspace DIR       racine du workspace (.claude/, .mcp.json, bridge/)\n\
@@ -50,7 +51,7 @@ pub fn text() -> String {
          \x20                     (sans N, utilise le bridgePort de la définition de l'agent ;\n\
          \x20                     POST /send, POST /reset, GET /status, GET /health)\n\
          --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)\n\
-         --runner R            claude | hermes | antigravity | autoclaw (si l'agent existe sous plusieurs)\n\
+         --runner R            claude | hermes | antigravity | autoclaw | opencode (si l'agent existe sous plusieurs)\n\
          --model M             modèle imposé au tour (`ask`, `run`)\n\
          --provider PROVIDER   provider Hermes (auth login, hermes login, ask, run)\n\
          --timeout-ms MS       attente maximale d'un tour (défaut 3600000)\n\
@@ -69,7 +70,82 @@ pub fn text() -> String {
          \x20                     session reprise ou oubliée, retente, bail pris ou repris —\n\
          \x20                     idem SWARM_DEBUG=1\n\
          --headless            sans terminal (systemd) ; TUI par défaut dans un terminal\n\
+         --check               mode agent : valide la config et les prérequis, puis quitte\n\
+         --no-banner           n'affiche pas la bannière ASCII au démarrage\n\
          --help, --version",
         env!("CARGO_PKG_VERSION")
     )
+}
+
+/// Aide dédiée à un **binaire compilé** d'agent (`serve_compiled`), avec bannière ASCII
+/// `SWARM-CONTROL`, identité gravée (`agent`, `class`), commandes d'agent uniquement et
+/// options pertinentes (sans `--agent`, qui est refusé par un binaire compilé).
+pub fn compiled_text(agent: &str, class: &str, color: bool) -> String {
+    let (c, b, d, r) =
+        if color { ("\x1b[36m", "\x1b[1m", "\x1b[90m", "\x1b[0m") } else { ("", "", "", "") };
+    format!(
+        "{c}{}{r}\n\
+         {b}{agent} v{}{r} {d}(classe {class}){r} — Agent persistant {c}swarm-control{r}\n\n\
+         {b}USAGE :{r}\n\
+         \x20\x20{agent} [OPTIONS]\n\
+         \x20\x20{agent} <commande> [OPTIONS]\n\n\
+         {b}COMMANDES :{r}\n\
+         \x20\x20serve                sert l'agent résident {d}(comportement par défaut){r}\n\
+         \x20\x20ask \"<prompt>\"       envoie un tour unique (via son serveur ou en local)\n\
+         \x20\x20status               état de l'agent (hébergé ici, pair vivant ou disque)\n\
+         \x20\x20history [-n N]       derniers tours du journal {d}(défaut 20, --before MS){r}\n\
+         \x20\x20reset                oublie la session en cours (le prochain tour repart à neuf)\n\
+         \x20\x20config [--file NOM]  fichiers de configuration de l'agent (secrets masqués)\n\
+         \x20\x20schema <outil>       schéma d'entrée d'un outil MCP servi par l'agent\n\
+         \x20\x20memory <action>      mémoire native : search [-n N] [--swarm] · add [--tags a,b] · forget <id>\n\
+         \x20\x20reload               relit à chaud les fichiers .env du workspace\n\n\
+         {b}OPTIONS :{r}\n\
+         \x20\x20-p, --port N              port d'écoute MCP {d}(défaut: premier libre 23080..=23099){r}\n\
+         \x20\x20    --host H              adresse d'écoute {d}(défaut: 127.0.0.1){r}\n\
+         \x20\x20-w, --workspace DIR       racine du workspace (.claude/, .mcp.json, bridge/)\n\
+         \x20\x20    --bridge [N]          ouvre le pont HTTP (sans N : utilise bridgePort de la définition)\n\
+         \x20\x20    --bridge-dialect D    dialecte du pont : discord | whatsapp | raw {d}(défaut: discord){r}\n\
+         \x20\x20    --every DURÉE \"…\"     tâche planifiée (ex. 5m, 1h30) + prompt positionnel\n\
+         \x20\x20    --window HH:MM-HH:MM  fenêtre horaire locale de la tâche planifiée\n\
+         \x20\x20    --model M             modèle imposé pour `ask`\n\
+         \x20\x20    --provider PROVIDER   provider Hermes explicite pour `ask`\n\
+         \x20\x20    --timeout-ms MS       attente maximale d'un tour {d}(défaut: 3600000){r}\n\
+         \x20\x20    --headless            sans interface TUI (service / systemd)\n\
+         \x20\x20    --check               valide la config, le runner et les prérequis, puis quitte\n\
+         \x20\x20    --no-banner           n'affiche pas la bannière ASCII au démarrage\n\
+         \x20\x20    --debug               journal de diagnostic sur stderr {d}(idem SWARM_DEBUG=1){r}\n\
+         \x20\x20    --json                sortie JSON brute pour les commandes\n\
+         \x20\x20-V, --version             affiche la version et l'identité gravée, puis quitte\n\
+         \x20\x20-h, --help                affiche cette aide et quitte\n\n\
+         {b}EXEMPLES :{r}\n\
+         \x20\x20{agent}                               lance la TUI interactive de l'agent\n\
+         \x20\x20{agent} --headless --bridge           lance en mode service avec pont HTTP\n\
+         \x20\x20{agent} --check                       valide les prérequis avant lancement\n\
+         \x20\x20{agent} ask \"état actuel ?\"           envoie un tour unique\n\
+         \x20\x20{agent} status --json                 affiche l'état en JSON\n",
+        crate::server::ASCII_BANNER,
+        env!("CARGO_PKG_VERSION"),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compiled_text;
+
+    #[test]
+    fn compiled_help_shows_agent_identity_ascii_banner_and_omits_agent_flag() {
+        let plain = compiled_text("sniper", "discord", false);
+        assert!(plain.contains("███████╗"));
+        assert!(plain.contains("sniper v"));
+        assert!(plain.contains("(classe discord)"));
+        assert!(plain.contains("--no-banner"));
+        assert!(plain.contains("--check"));
+        assert!(plain.contains("--headless"));
+        assert!(plain.contains("--bridge"));
+        assert!(!plain.contains("--agent "), "un binaire compilé refuse --agent :\n{plain}");
+        assert!(!plain.contains("\x1b["));
+
+        let colored = compiled_text("sniper", "discord", true);
+        assert!(colored.contains("\x1b[36m"));
+    }
 }

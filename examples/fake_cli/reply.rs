@@ -5,10 +5,14 @@ use crate::mcp;
 use std::io::Write;
 
 pub fn answer(args: &Args, prompt: &str) {
-    let resume = args.after("--resume").or_else(|| args.after("--conversation"));
+    let resume = args
+        .after("--resume")
+        .or_else(|| args.after("--conversation"))
+        .or_else(|| args.after("--session"));
     let token = std::env::var("ANTHROPIC_AUTH_TOKEN").unwrap_or_default();
     let is_hermes = args.is_hermes();
     let is_antigravity = args.is_antigravity();
+    let is_opencode = args.is_opencode();
 
     if prompt.contains("SLEEP") {
         std::thread::sleep(std::time::Duration::from_secs(60));
@@ -20,6 +24,8 @@ pub fn answer(args: &Args, prompt: &str) {
     if let (true, Some(sid)) = (prompt.contains("DEADSESSION"), resume.as_ref()) {
         if is_antigravity {
             eprintln!("Conversation not found: {sid}");
+        } else if is_opencode {
+            eprintln!("Session not found: {sid}");
         } else {
             eprintln!("No conversation found with session ID: {sid}");
         }
@@ -27,6 +33,21 @@ pub fn answer(args: &Args, prompt: &str) {
     }
     if is_antigravity && prompt.contains("AGYFAIL") {
         println!("{{\"is_error\":true,\"error\":{{\"message\":\"Unknown model\"}}}}");
+        std::process::exit(1);
+    }
+    if is_opencode && prompt.contains("OCFAIL") {
+        println!(
+            "{{\"type\":\"error\",\"sessionID\":\"ses_fail\",\"error\":{{\"name\":\"ProviderModelNotFoundError\",\"data\":{{\"message\":\"Model not found: bad/model\"}}}}}}"
+        );
+        std::process::exit(1);
+    }
+    if is_opencode
+        && prompt.contains("OCEXHAUST")
+        && args.after("--model").as_deref() == Some("opencode/primary-free")
+    {
+        println!(
+            "{{\"type\":\"error\",\"sessionID\":\"ses_429\",\"error\":{{\"name\":\"RateLimitError\",\"data\":{{\"message\":\"Free usage limit reached (HTTP 429)\"}}}}}}"
+        );
         std::process::exit(1);
     }
     // Hermes réel : une erreur de fournisseur sort le message sur stdout ET code 1.
@@ -77,6 +98,20 @@ pub fn answer(args: &Args, prompt: &str) {
             "result": text, "conversation_id": session,
         });
         println!("{envelope}");
+    } else if is_opencode {
+        let sid = if session.starts_with("ses_") { session } else { format!("ses_{session}") };
+        println!(
+            "{}",
+            serde_json::json!({"type": "step_start", "timestamp": 1, "sessionID": sid, "part": {"type": "step-start"}})
+        );
+        println!(
+            "{}",
+            serde_json::json!({"type": "text", "timestamp": 2, "sessionID": sid, "part": {"type": "text", "text": text}})
+        );
+        println!(
+            "{}",
+            serde_json::json!({"type": "step_finish", "timestamp": 3, "sessionID": sid, "part": {"type": "step-finish"}})
+        );
     } else {
         let envelope = serde_json::json!({
             "type": "result", "subtype": "success", "is_error": false,

@@ -31,8 +31,16 @@ fn main() {
     {
         return;
     }
+    if args.is_opencode() && args.list.first().map(String::as_str) == Some("models") {
+        println!(
+            "opencode/big-pickle\n{{\"id\":\"big-pickle\",\"providerID\":\"opencode\",\"name\":\"Big Pickle\",\"cost\":{{\"input\":0,\"output\":0}},\"limit\":{{\"context\":200000,\"output\":32000}},\"capabilities\":{{\"reasoning\":true,\"toolcall\":true}},\"variants\":{{\"high\":{{}},\"low\":{{}}}}}}\nanthropic/claude-sonnet-4-5\n{{\"id\":\"claude-sonnet-4-5\",\"providerID\":\"anthropic\",\"name\":\"Claude Sonnet 4.5\",\"cost\":{{\"input\":3,\"output\":15}},\"limit\":{{\"context\":200000,\"output\":64000}},\"capabilities\":{{\"reasoning\":true,\"toolcall\":true}},\"variants\":{{}}}}"
+        );
+        return;
+    }
     let prompt = if args.is_antigravity() {
         args.after("-p").unwrap_or_default()
+    } else if args.is_opencode() {
+        args.list.last().cloned().unwrap_or_default()
     } else {
         let mut buf = String::new();
         let _ = std::io::stdin().read_to_string(&mut buf);

@@ -1,10 +1,11 @@
-//! Inventaire des agents (Claude, Hermes et Antigravity).
+//! Inventaire des agents (Claude, Hermes, Antigravity, AutoClaw et OpenCode).
 
 mod antigravity;
 mod autoclaw;
 mod claude;
 mod hermes;
 mod info;
+mod opencode;
 
 pub use info::AgentInfo;
 use std::path::Path;
@@ -15,6 +16,7 @@ pub fn list(ws: &Path) -> Vec<AgentInfo> {
     out.extend(hermes::scan());
     out.extend(antigravity::scan(ws));
     out.extend(autoclaw::scan(ws));
+    out.extend(opencode::scan(ws));
     out.sort_by(|a, b| (a.runner.as_str(), &a.name).cmp(&(b.runner.as_str(), &b.name)));
     out
 }

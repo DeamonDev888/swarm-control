@@ -186,6 +186,58 @@ pub fn autoclaw_secret_path(ws: &Path, name: &str) -> PathBuf {
     autoclaw_profile_dir(ws, name).join("credential-secret")
 }
 
+// --- OpenCode ---------------------------------------------------------------
+
+pub fn opencode_dir(ws: &Path) -> PathBuf {
+    ws.join(".opencode")
+}
+
+pub fn opencode_agents_dir(ws: &Path) -> PathBuf {
+    opencode_dir(ws).join("agents")
+}
+
+/// `.opencode` du profil dédié : `<ws>/agents/<nom>/.opencode`.
+pub fn opencode_profile_dir(ws: &Path, name: &str) -> PathBuf {
+    profile_dir(ws, name).join(".opencode")
+}
+
+/// Prompt d'un agent OpenCode (profil dédié, sinon emplacement partagé `.opencode/agents/`).
+pub fn opencode_prompt_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        opencode_profile_prompt_path(ws, name),
+        opencode_agents_dir(ws).join(format!("{name}.md")),
+    )
+}
+
+/// Prompt dédié d'un agent OpenCode, sans repli partagé (scan d'inventaire).
+pub fn opencode_profile_prompt_path(ws: &Path, name: &str) -> PathBuf {
+    opencode_profile_dir(ws, name).join("agents").join(format!("{name}.md"))
+}
+
+/// Settings d'un agent OpenCode (profil dédié, sinon emplacement partagé).
+pub fn opencode_settings_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        opencode_profile_dir(ws, name).join(format!("settings_{name}.json")),
+        opencode_dir(ws).join(format!("settings_{name}.json")),
+    )
+}
+
+/// Skill d'un agent OpenCode (profil dédié, sinon emplacement partagé).
+pub fn opencode_skill_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        opencode_profile_dir(ws, name).join("agents").join(format!("{name}_skill.md")),
+        opencode_agents_dir(ws).join(format!("{name}_skill.md")),
+    )
+}
+
+/// Fichier MCP propre à un agent OpenCode (profil dédié, sinon emplacement partagé).
+pub fn opencode_mcp_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        opencode_profile_dir(ws, name).join(format!(".mcp.{name}.json")),
+        opencode_dir(ws).join(format!(".mcp.{name}.json")),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

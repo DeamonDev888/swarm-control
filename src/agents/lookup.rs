@@ -3,7 +3,7 @@
 use super::name::validate_name;
 use super::paths::{
     antigravity_prompt_path, antigravity_settings_path, autoclaw_settings_path, claude_prompt_path,
-    claude_settings_path, hermes_profile_dir,
+    claude_settings_path, hermes_profile_dir, opencode_prompt_path, opencode_settings_path,
 };
 use super::runner::Runner;
 use std::path::Path;
@@ -20,6 +20,7 @@ pub fn exists_for(ws: &Path, name: &str, runner: Runner) -> bool {
         Runner::Claude => claude_settings_path(ws, name).is_file(),
         Runner::Antigravity => antigravity_settings_path(ws, name).is_file(),
         Runner::Autoclaw => autoclaw_settings_path(ws, name).is_file(),
+        Runner::Opencode => opencode_settings_path(ws, name).is_file(),
     }
 }
 
@@ -39,6 +40,9 @@ pub fn peek_runner(ws: &Path, name: &str) -> Option<Runner> {
     if antigravity_files_exist(ws, name) {
         return Some(Runner::Antigravity);
     }
+    if opencode_files_exist(ws, name) {
+        return Some(Runner::Opencode);
+    }
     autoclaw_settings_path(ws, name).is_file().then_some(Runner::Autoclaw)
 }
 
@@ -48,6 +52,10 @@ fn claude_files_exist(ws: &Path, name: &str) -> bool {
 
 fn antigravity_files_exist(ws: &Path, name: &str) -> bool {
     antigravity_settings_path(ws, name).is_file() || antigravity_prompt_path(ws, name).is_file()
+}
+
+fn opencode_files_exist(ws: &Path, name: &str) -> bool {
+    opencode_settings_path(ws, name).is_file() || opencode_prompt_path(ws, name).is_file()
 }
 
 /// Runner visé : celui demandé (s'il existe pour cet agent), sinon l'unique
@@ -70,6 +78,9 @@ pub fn resolve(ws: &Path, name: &str, wanted: Option<Runner>) -> Result<Runner, 
             }
             if autoclaw_settings_path(ws, name).is_file() {
                 found.push(Runner::Autoclaw);
+            }
+            if opencode_files_exist(ws, name) {
+                found.push(Runner::Opencode);
             }
             match found.as_slice() {
                 [only] => Ok(*only),

@@ -14,6 +14,7 @@ mod execute;
 pub mod generic;
 mod guard;
 mod hermes;
+mod opencode;
 mod prepare;
 mod request;
 mod result;

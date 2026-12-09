@@ -22,6 +22,9 @@ pub fn run(
             Err("auth: Antigravity gère son authentification via le CLI `agy`.".into())
         }
         Some(Runner::Autoclaw) => run_autoclaw(options, agent, action, options.provider.as_deref()),
+        Some(Runner::Opencode) => {
+            Err("auth: OpenCode gère ses identifiants via `opencode auth login` ou `.env`.".into())
+        }
     }
 }
 

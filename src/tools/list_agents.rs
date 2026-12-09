@@ -1,8 +1,8 @@
 //! Outil `list_agents` : liste les agents et leur état.
 
 use super::errors::invalid;
-use super::schema::config_opt;
-use crate::agents::{self, AgentInfo, templates};
+use super::schema::{config_opt, runner_opt};
+use crate::agents::{self, AgentInfo, opencode_models, templates};
 use crate::registry::{self, Status};
 use crate::{config, owners, sessions};
 use litemcp::prelude::*;
@@ -11,8 +11,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
 
-const DESCRIPTION: &str = "Liste les agents (Claude, Hermes, Antigravity et AutoClaw) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, \
-    taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie.";
+const DESCRIPTION: &str = "Liste les agents (Claude, Hermes, Antigravity, AutoClaw et OpenCode) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, \
+    taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie. \
+    models:true liste le catalogue des modèles LLM d'un harnais (ex. runner:\"opencode\", free:true pour les modèles gratuits).";
 
 #[derive(Deserialize)]
 struct Args {
@@ -20,6 +21,14 @@ struct Args {
     details: bool,
     #[serde(default)]
     templates: bool,
+    #[serde(default)]
+    models: bool,
+    runner: Option<String>,
+    provider: Option<String>,
+    #[serde(default)]
+    free: bool,
+    #[serde(default)]
+    refresh: bool,
     config: Option<String>,
 }
 
@@ -30,6 +39,29 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
             "templates",
             zod::describe("Lister les modèles d'agents au lieu des agents", zod::boolean()),
         )
+        .opt(
+            "models",
+            zod::describe(
+                "Lister les modèles LLM disponibles (ex. runner:\"opencode\")",
+                zod::boolean(),
+            ),
+        )
+        .opt("runner", runner_opt())
+        .opt(
+            "provider",
+            zod::describe("Filtre provider pour models:true (ex. opencode)", zod::string().min(1)),
+        )
+        .opt(
+            "free",
+            zod::describe(
+                "Avec models:true : ne garder que les modèles gratuits (coût 0)",
+                zod::boolean(),
+            ),
+        )
+        .opt(
+            "refresh",
+            zod::describe("Avec models:true : rafraîchir le cache des modèles", zod::boolean()),
+        )
         .opt("config", config_opt())
         .strict();
     builder
@@ -39,6 +71,26 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
 
 fn handle(a: Args) -> ToolResult {
     let ws = config::workspace_for(a.config.as_deref());
+    if a.models {
+        if a.templates || a.details {
+            return Err(invalid("models ne se combine pas avec templates ni details"));
+        }
+        let target = a.runner.as_deref().unwrap_or("opencode");
+        return match target {
+            "opencode" => {
+                let query = opencode_models::ModelsQuery {
+                    provider: a.provider.as_deref(),
+                    free_only: a.free,
+                    refresh: a.refresh,
+                };
+                opencode_models::list_json(&query).map_err(invalid)
+            }
+            "autoclaw" => crate::agents::autoclaw::harness::models(None).map_err(invalid),
+            other => Err(invalid(format!(
+                "models:true n'est supporté que pour runner:\"opencode\" ou \"autoclaw\" (reçu '{other}')"
+            ))),
+        };
+    }
     if a.templates {
         if a.details {
             return Err(invalid("templates et details s'excluent : details décrit des agents"));
@@ -98,7 +150,16 @@ mod tests {
     }
 
     fn args(details: bool, templates: bool, ws: &std::path::Path) -> Args {
-        Args { details, templates, config: Some(ws.display().to_string()) }
+        Args {
+            details,
+            templates,
+            models: false,
+            runner: None,
+            provider: None,
+            free: false,
+            refresh: false,
+            config: Some(ws.display().to_string()),
+        }
     }
 
     #[test]

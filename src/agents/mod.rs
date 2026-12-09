@@ -23,6 +23,7 @@ pub mod logo;
 mod lookup;
 mod mcp;
 mod name;
+mod opencode;
 mod paths;
 pub(crate) mod peers;
 mod runner;
@@ -40,10 +41,14 @@ pub(crate) use hermes::yaml_model as hermes_yaml_model;
 pub use list::{AgentInfo, list};
 pub use lookup::{exists_for, peek_runner, resolve};
 pub use name::{validate_hermes_name, validate_name};
+pub use opencode::mcp::to_opencode_mcp_map as opencode_to_mcp_map;
+pub use opencode::models as opencode_models;
 pub use paths::{
     antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path, autoclaw_data_dir,
     autoclaw_prompt_path, autoclaw_secret_path, autoclaw_settings_path, claude_mcp_path,
-    claude_prompt_path, claude_settings_path, global_mcp_path, hermes_profile_dir, profile_dir,
+    claude_prompt_path, claude_settings_path, global_mcp_path, hermes_profile_dir,
+    opencode_mcp_path, opencode_prompt_path, opencode_settings_path, opencode_skill_path,
+    profile_dir,
 };
 pub use runner::Runner;
 pub use templates::class_of;

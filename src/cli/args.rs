@@ -60,6 +60,10 @@ pub struct Options {
     pub prompt: Option<String>,
     /// Mode agent : pas de TUI, bannière puis attente.
     pub headless: bool,
+    /// Mode agent : valide la config et les prérequis de l'agent sans démarrer, puis quitte.
+    pub check: bool,
+    /// Supprime la bannière ASCII et la fiche de démarrage sur stderr.
+    pub no_banner: bool,
     /// Journal de diagnostic sur stderr (`SWARM_DEBUG=1` fait de même).
     pub debug: bool,
     /// Sortie JSON brute au lieu du résumé lisible.
@@ -89,6 +93,8 @@ impl Default for Options {
             window: None,
             prompt: None,
             headless: false,
+            check: false,
+            no_banner: false,
             debug: false,
             json: false,
             runner: None,
@@ -137,6 +143,8 @@ pub enum Command {
     Hermes { args: Vec<String> },
     /// `autoclaw <cmd> [args…]` : harnais AutoClaw — profils, fenêtres, modèles, connexion.
     Autoclaw { args: Vec<String> },
+    /// `opencode <cmd> [args…]` : harnais OpenCode — `models [--free] [--refresh] [provider]`, `doctor`.
+    Opencode { args: Vec<String> },
 }
 
 impl Command {
@@ -160,6 +168,7 @@ impl Command {
             Command::Auth { .. } => "auth",
             Command::Hermes { .. } => "hermes",
             Command::Autoclaw { .. } => "autoclaw",
+            Command::Opencode { .. } => "opencode",
         }
     }
 
@@ -208,6 +217,7 @@ enum Kind {
     Auth,
     Hermes,
     Autoclaw,
+    Opencode,
 }
 
 impl Kind {
@@ -231,6 +241,7 @@ impl Kind {
             "auth" => Kind::Auth,
             "hermes" => Kind::Hermes,
             "autoclaw" => Kind::Autoclaw,
+            "opencode" => Kind::Opencode,
             other => return Err(format!("commande inconnue: {other} (voir --help)")),
         })
     }
@@ -269,7 +280,9 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
     let mut positional: Vec<String> = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
-        if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) && !positional.is_empty() {
+        if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode))
+            && !positional.is_empty()
+        {
             positional.push(arg);
             continue;
         }
@@ -318,6 +331,8 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
             "--every" => options.every = Some(value(&mut args, "--every")?),
             "--window" => options.window = Some(value(&mut args, "--window")?),
             "--headless" => options.headless = true,
+            "--check" => options.check = true,
+            "--no-banner" => options.no_banner = true,
             "--debug" => options.debug = true,
             "--json" => options.json = true,
             "--offline" => command_options.offline = true,
@@ -346,21 +361,21 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
             }
             "--file" | "-f" => command_options.file = Some(value(&mut args, "--file")?),
             "--help" | "-h" => {
-                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) {
+                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode)) {
                     positional.push(arg);
                 } else {
                     return Ok(Parsed::Help);
                 }
             }
             "--version" | "-V" => {
-                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) {
+                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode)) {
                     positional.push(arg);
                 } else {
                     return Ok(Parsed::Version);
                 }
             }
             other if other.starts_with('-') && other.len() > 1 => {
-                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw)) {
+                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode)) {
                     positional.push(other.to_string());
                 } else {
                     return Err(format!("option inconnue: {other} (voir --help)"));
@@ -526,6 +541,15 @@ fn build(
             }
             Command::Autoclaw { args: positional.to_vec() }
         }
+        Kind::Opencode => {
+            if positional.is_empty() {
+                return Err(
+                    "opencode attend une sous-commande : opencode models [provider] [--free] [--refresh] | doctor"
+                        .into(),
+                );
+            }
+            Command::Opencode { args: positional.to_vec() }
+        }
     })
 }
 
@@ -546,7 +570,9 @@ fn parse_instance(raw: &str) -> Result<u32, String> {
 
 fn parse_runner(raw: &str) -> Result<Runner, String> {
     Runner::parse(raw).ok_or_else(|| {
-        format!("runner: claude, hermes, antigravity ou autoclaw attendu (reçu « {raw} »)")
+        format!(
+            "runner: claude, hermes, antigravity, autoclaw ou opencode attendu (reçu « {raw} »)"
+        )
     })
 }
 
@@ -680,10 +706,10 @@ mod tests {
 
     #[test]
     fn reads_headless_and_debug() {
-        let o = serve(&["--headless", "--debug"]);
-        assert!(o.headless && o.debug);
+        let o = serve(&["--headless", "--debug", "--no-banner", "--check"]);
+        assert!(o.headless && o.debug && o.no_banner && o.check);
         let o = serve(&["--debug", "--headless"]);
-        assert!(o.headless && o.debug);
+        assert!(o.headless && o.debug && !o.no_banner && !o.check);
         // Une commande les porte aussi (le mode est global).
         match run(&["--debug", "doctor"]) {
             Ok(Parsed::Command(o, Command::Doctor)) => assert!(o.debug),
@@ -1058,6 +1084,7 @@ mod tests {
             "before",
             "bridge",
             "bridge-dialect",
+            "check",
             "claudeai",
             "console",
             "debug",
@@ -1071,6 +1098,7 @@ mod tests {
             "instance",
             "json",
             "model",
+            "no-banner",
             "offline",
             "path",
             "port",

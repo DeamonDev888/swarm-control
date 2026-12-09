@@ -26,6 +26,7 @@ mod help;
 mod hermes;
 mod history;
 mod memory;
+mod opencode;
 mod output;
 mod reload;
 mod reset;
@@ -37,6 +38,7 @@ mod target;
 
 use args::{Command, Options, Parsed};
 use serde_json::Value;
+use std::io::IsTerminal;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -80,11 +82,30 @@ pub fn serve_compiled(agent: &str, class: &str, definition: &str) -> ExitCode {
         println!("swarm-control {} (agent {agent}, classe {class})", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
+    if wants_compiled_help(&args) {
+        let color = std::env::var_os("NO_COLOR").is_none() && std::io::stdout().is_terminal();
+        print!("{}", help::compiled_text(agent, class, color));
+        return ExitCode::SUCCESS;
+    }
     if let Err(message) = compiled::prepare(agent, class, definition, &args) {
         eprintln!("swarm-control: {message}");
         return ExitCode::from(2);
     }
     serve_agent(agent)
+}
+
+/// Vrai si la ligne de commande demande l'aide du binaire compilé (`-h` / `--help`),
+/// sans être une sous-commande pass-through (`hermes` / `autoclaw`).
+fn wants_compiled_help(args: &[String]) -> bool {
+    let mut is_passthrough = false;
+    for arg in args {
+        match arg.as_str() {
+            "hermes" | "autoclaw" | "opencode" => is_passthrough = true,
+            "-h" | "--help" if !is_passthrough => return true,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Exécute la CLI en mode agent pour `agent` : **développement et tests** (un binaire
@@ -157,6 +178,7 @@ fn run_with(default_agent: Option<String>, args: impl IntoIterator<Item = String
         }
         Command::Hermes { args } => hermes::run(&options, agent, args),
         Command::Autoclaw { args } => autoclaw::run(&options, agent, args),
+        Command::Opencode { args } => opencode::run(&options, args),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -289,5 +311,16 @@ mod tests {
             format!("swarm-control {} (agent {agent}, classe {class})", env!("CARGO_PKG_VERSION"));
         assert!(line.starts_with("swarm-control "), "{line}");
         assert!(line.contains("(agent discord, classe discord)"), "{line}");
+    }
+
+    #[test]
+    fn wants_compiled_help_intercepts_help_except_passthrough_commands() {
+        let s = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        assert!(super::wants_compiled_help(&s(&["--help"])));
+        assert!(super::wants_compiled_help(&s(&["-h"])));
+        assert!(super::wants_compiled_help(&s(&["--headless", "--help"])));
+        assert!(!super::wants_compiled_help(&s(&["hermes", "--help"])));
+        assert!(!super::wants_compiled_help(&s(&["autoclaw", "-h"])));
+        assert!(!super::wants_compiled_help(&s(&["status"])));
     }
 }
