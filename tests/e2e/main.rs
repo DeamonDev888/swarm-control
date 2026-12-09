@@ -18,6 +18,7 @@ mod contracts;
 mod control;
 mod generic_runner;
 mod golden;
+mod grokbot;
 mod harness;
 mod hermes_auth;
 mod hermes_errors;

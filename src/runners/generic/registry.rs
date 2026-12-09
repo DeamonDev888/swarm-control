@@ -11,13 +11,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Spécifications intégrées, embarquées dans le binaire.
-const BUILT_INS: [(&str, &str); 6] = [
+const BUILT_INS: [(&str, &str); 5] = [
     ("kilo", include_str!("../../../assets/runners/kilo.json")),
     ("gemini", include_str!("../../../assets/runners/gemini.json")),
     ("qwen", include_str!("../../../assets/runners/qwen.json")),
     ("cline", include_str!("../../../assets/runners/cline.json")),
     ("openclaw", include_str!("../../../assets/runners/openclaw.json")),
-    ("grokbot", include_str!("../../../assets/runners/grokbot.json")),
 ];
 
 /// Dossier des spécifications utilisateur dans le workspace.
@@ -118,11 +117,11 @@ mod tests {
     }
 
     #[test]
-    fn les_six_runners_integres_se_chargent_et_sont_valides() {
+    fn les_cinq_runners_integres_se_chargent_et_sont_valides() {
         let all = builtins();
-        assert_eq!(all.len(), 6);
+        assert_eq!(all.len(), 5);
         let names: Vec<&str> = all.iter().map(|s| s.name.as_str()).collect();
-        for expected in ["kilo", "gemini", "qwen", "cline", "openclaw", "grokbot"] {
+        for expected in ["kilo", "gemini", "qwen", "cline", "openclaw"] {
             assert!(names.contains(&expected), "runner manquant : {expected}");
             let spec = resolve(Path::new("."), expected).unwrap().expect("trouvé");
             assert_eq!(spec.name, expected);
@@ -161,7 +160,7 @@ mod tests {
         assert_eq!(custom.command, "bot-cli");
         let gem = resolve(&ws.0, "gemini").unwrap().expect("gemini surchargé");
         assert_eq!(gem.command, "gemini-custom");
-        assert_eq!(list(&ws.0).len(), 7);
+        assert_eq!(list(&ws.0).len(), 6);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 pub fn text() -> String {
     format!(
-        "swarm-control {} — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw, OpenCode) en MCP\n\n\
+        "swarm-control {} — agents persistants (Claude Code, Hermes, Antigravity, AutoClaw, OpenCode, Grokbot) en MCP\n\n\
          USAGE (instance) : swarm-control [--port N] [--host H] [--workspace DIR] [--instance N] [--resident AGENT[,AGENT…]]\n\
          \x20                  | swarm-control <commande>\n\
          USAGE (agent)    : swarm-control --agent AGENT [--port N] [--bridge [N]] [--host H] [--workspace DIR]\n\
@@ -51,7 +51,7 @@ pub fn text() -> String {
          \x20                     (sans N, utilise le bridgePort de la définition de l'agent ;\n\
          \x20                     POST /send, POST /reset, GET /status, GET /health)\n\
          --bridge-dialect D    dialecte du pont : discord | whatsapp | raw (défaut discord ; mode agent)\n\
-         --runner R            claude | hermes | antigravity | autoclaw | opencode (si l'agent existe sous plusieurs)\n\
+         --runner R            claude | hermes | antigravity | autoclaw | opencode | grokbot (si l'agent existe sous plusieurs)\n\
          --model M             modèle imposé au tour (`ask`, `run`)\n\
          --provider PROVIDER   provider Hermes (auth login, hermes login, ask, run)\n\
          --timeout-ms MS       attente maximale d'un tour (défaut 3600000)\n\

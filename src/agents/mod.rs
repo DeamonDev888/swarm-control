@@ -17,6 +17,7 @@ mod create;
 mod delete;
 pub mod executable;
 mod files;
+mod grokbot;
 mod hermes;
 mod list;
 pub mod logo;
@@ -46,9 +47,9 @@ pub use opencode::models as opencode_models;
 pub use paths::{
     antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path, autoclaw_data_dir,
     autoclaw_prompt_path, autoclaw_secret_path, autoclaw_settings_path, claude_mcp_path,
-    claude_prompt_path, claude_settings_path, global_mcp_path, hermes_profile_dir,
-    opencode_mcp_path, opencode_prompt_path, opencode_settings_path, opencode_skill_path,
-    profile_dir,
+    claude_prompt_path, claude_settings_path, global_mcp_path, grokbot_prompt_path,
+    grokbot_settings_path, grokbot_skill_path, hermes_profile_dir, opencode_mcp_path,
+    opencode_prompt_path, opencode_settings_path, opencode_skill_path, profile_dir,
 };
 pub use runner::Runner;
 pub use templates::class_of;

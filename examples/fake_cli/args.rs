@@ -38,4 +38,8 @@ impl Args {
     pub fn is_opencode(&self) -> bool {
         std::env::var("SWARM_RUNNER").as_deref() == Ok("opencode")
     }
+
+    pub fn is_grokbot(&self) -> bool {
+        std::env::var("SWARM_RUNNER").as_deref() == Ok("grokbot")
+    }
 }

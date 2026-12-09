@@ -89,8 +89,8 @@ fn resolve_runner(
         return Ok((Runner::Claude, Some(spec)));
     }
     Err(invalid(format!(
-        "runner inconnu '{name}' (natifs: claude, hermes, antigravity, autoclaw, opencode ; \
-         génériques: kilo, gemini, qwen, cline, openclaw, grokbot, \
+        "runner inconnu '{name}' (natifs: claude, hermes, antigravity, autoclaw, opencode, grokbot ; \
+         génériques: kilo, gemini, qwen, cline, openclaw, \
          ou <workspace>/runners/{name}.json)"
     )))
 }

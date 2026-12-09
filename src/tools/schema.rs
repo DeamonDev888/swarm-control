@@ -25,8 +25,8 @@ pub fn str_array(desc: &str) -> impl Schema + 'static {
 /// où `tasks` les remplace).
 pub fn run_object(required: bool) -> Obj {
     let runner = zod::describe(
-        "Runner : claude | hermes | antigravity | autoclaw | opencode (natifs), kilo | gemini | qwen | cline | \
-         openclaw | grokbot (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
+        "Runner : claude | hermes | antigravity | autoclaw | opencode | grokbot (natifs), kilo | gemini | qwen | cline | \
+         openclaw (génériques intégrés), ou nom défini dans <workspace>/runners/<nom>.json",
         zod::string().min(1),
     );
     let prompt = zod::describe("Instruction envoyée à l'agent", zod::string().min(1));
@@ -95,8 +95,8 @@ mod tests {
     }
 
     #[test]
-    fn runners_contient_les_cinq_runners_attendus() {
-        assert_eq!(RUNNERS, ["claude", "hermes", "antigravity", "autoclaw", "opencode"]);
+    fn runners_contient_les_six_runners_attendus() {
+        assert_eq!(RUNNERS, ["claude", "hermes", "antigravity", "autoclaw", "opencode", "grokbot"]);
     }
 
     #[test]
@@ -127,7 +127,7 @@ mod tests {
         assert_eq!(props["name"]["maxLength"], 128);
         assert_eq!(
             props["runner"]["enum"],
-            json!(["claude", "hermes", "antigravity", "autoclaw", "opencode"])
+            json!(["claude", "hermes", "antigravity", "autoclaw", "opencode", "grokbot"])
         );
         assert_eq!(props["config"]["minLength"], 1);
         assert_eq!(props["items"]["type"], json!(["array", "null"]));

@@ -122,6 +122,7 @@ fn command_for(exe: &Path, root: &Path, ws: &Path, hermes_home: &Path) -> Comman
         .env("HERMES_BIN", &cli)
         .env("AGY_BIN", &cli)
         .env("OPENCODE_BIN", &cli)
+        .env("GROKBOT_BIN", &cli)
         .env("AUTOCLAW_BIN", &cli)
         .env("AUTOCLAW_ENGINE", &cli)
         .env("ANTHROPIC_AUTH_TOKEN", "primary-token")

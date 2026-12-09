@@ -37,7 +37,7 @@ fn main() {
         );
         return;
     }
-    let prompt = if args.is_antigravity() {
+    let prompt = if args.is_antigravity() || args.is_grokbot() {
         args.after("-p").unwrap_or_default()
     } else if args.is_opencode() {
         args.list.last().cloned().unwrap_or_default()

@@ -238,6 +238,58 @@ pub fn opencode_mcp_path(ws: &Path, name: &str) -> PathBuf {
     )
 }
 
+// --- Grokbot ----------------------------------------------------------------
+
+pub fn grokbot_dir(ws: &Path) -> PathBuf {
+    ws.join(".grokbot")
+}
+
+pub fn grokbot_agents_dir(ws: &Path) -> PathBuf {
+    grokbot_dir(ws).join("agents")
+}
+
+/// `.grokbot` du profil dédié : `<ws>/agents/<nom>/.grokbot`.
+pub fn grokbot_profile_dir(ws: &Path, name: &str) -> PathBuf {
+    profile_dir(ws, name).join(".grokbot")
+}
+
+/// Prompt d'un agent Grokbot (profil dédié, sinon emplacement partagé `.grokbot/agents/`).
+pub fn grokbot_prompt_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        grokbot_profile_prompt_path(ws, name),
+        grokbot_agents_dir(ws).join(format!("{name}.md")),
+    )
+}
+
+/// Prompt dédié d'un agent Grokbot, sans repli partagé (scan d'inventaire).
+pub fn grokbot_profile_prompt_path(ws: &Path, name: &str) -> PathBuf {
+    grokbot_profile_dir(ws, name).join("agents").join(format!("{name}.md"))
+}
+
+/// Settings d'un agent Grokbot (profil dédié, sinon emplacement partagé).
+pub fn grokbot_settings_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        grokbot_profile_dir(ws, name).join(format!("settings_{name}.json")),
+        grokbot_dir(ws).join(format!("settings_{name}.json")),
+    )
+}
+
+/// Skill d'un agent Grokbot (profil dédié, sinon emplacement partagé).
+pub fn grokbot_skill_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        grokbot_profile_dir(ws, name).join("agents").join(format!("{name}_skill.md")),
+        grokbot_agents_dir(ws).join(format!("{name}_skill.md")),
+    )
+}
+
+/// Fichier MCP propre à un agent Grokbot (profil dédié, sinon emplacement partagé).
+pub fn grokbot_mcp_path(ws: &Path, name: &str) -> PathBuf {
+    dedicated_or_legacy(
+        grokbot_profile_dir(ws, name).join(format!(".mcp.{name}.json")),
+        grokbot_dir(ws).join(format!(".mcp.{name}.json")),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

@@ -12,13 +12,22 @@ pub enum Runner {
     /// OpenCode CLI (`opencode run --format json`) avec profil dédié `.opencode/` et
     /// configuration MCP / permissions injectée via `OPENCODE_CONFIG_CONTENT`.
     Opencode,
+    /// Grokbot CLI (`grokbot -p <prompt> --output-format json`) avec profil dédié `.grokbot/`,
+    /// reprise `--resume`, MCP/pairs et rotation `fallbackModels`.
+    Grokbot,
 }
 
 impl Runner {
-    pub const ALL: [Runner; 5] =
-        [Runner::Claude, Runner::Hermes, Runner::Antigravity, Runner::Autoclaw, Runner::Opencode];
-    pub const ALL_NAMES: [&'static str; 5] =
-        ["claude", "hermes", "antigravity", "autoclaw", "opencode"];
+    pub const ALL: [Runner; 6] = [
+        Runner::Claude,
+        Runner::Hermes,
+        Runner::Antigravity,
+        Runner::Autoclaw,
+        Runner::Opencode,
+        Runner::Grokbot,
+    ];
+    pub const ALL_NAMES: [&'static str; 6] =
+        ["claude", "hermes", "antigravity", "autoclaw", "opencode", "grokbot"];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -27,6 +36,7 @@ impl Runner {
             Runner::Antigravity => "antigravity",
             Runner::Autoclaw => "autoclaw",
             Runner::Opencode => "opencode",
+            Runner::Grokbot => "grokbot",
         }
     }
 
@@ -37,6 +47,7 @@ impl Runner {
             "antigravity" => Some(Runner::Antigravity),
             "autoclaw" => Some(Runner::Autoclaw),
             "opencode" => Some(Runner::Opencode),
+            "grokbot" => Some(Runner::Grokbot),
             _ => None,
         }
     }

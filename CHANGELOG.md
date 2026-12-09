@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.9] - 2026-12-08
+
+### Ajouté
+
+- **Harnais natif Grokbot (`Runner::Grokbot`, `"grokbot"`)** : promotion de Grokbot en harnais natif complet avec profils dédiés `<ws>/agents/<nom>/.grokbot/` (`agents/<nom>.md`, `settings_<nom>.json`, `agents/<nom>_skill.md`, `.mcp.<nom>.json`), détection du binaire (`GROKBOT_BIN`, `~/.grokbot/bin`, npm global, `PATH` `grokbot`/`grok`), reprise `--resume`, MCP/pairs et rotation automatique `fallbackModels` / `GROKBOT_FALLBACK_MODELS` sur erreurs 429/rate-limit.
+- **Tests anti-régression (`tests/e2e/grokbot.rs`, `tests/e2e/all_tools.rs`)** : couverture du cycle de vie Grokbot, sessions, MCP/secrets, bascule automatique sur exhaust 429 et enveloppe d'erreur.
+
 ## [0.7.8] - 2026-12-08
 
 ### Ajouté

@@ -12,6 +12,7 @@ mod claude;
 mod end;
 mod execute;
 pub mod generic;
+mod grokbot;
 mod guard;
 mod hermes;
 mod opencode;

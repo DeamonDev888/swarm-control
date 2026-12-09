@@ -25,6 +25,10 @@ pub fn run(
         Some(Runner::Opencode) => {
             Err("auth: OpenCode gère ses identifiants via `opencode auth login` ou `.env`.".into())
         }
+        Some(Runner::Grokbot) => {
+            Err("auth: Grokbot utilise `XAI_API_KEY` dans `.env` ou la config du CLI `grokbot`."
+                .into())
+        }
     }
 }
 

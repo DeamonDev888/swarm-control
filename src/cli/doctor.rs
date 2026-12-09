@@ -108,6 +108,7 @@ fn template_checks(checks: &mut Checks, options: &Options, ws: &Path, agent: &st
         Runner::Antigravity => binaries::antigravity_binary(),
         Runner::Autoclaw => binaries::autoclaw_binary(),
         Runner::Opencode => binaries::opencode_binary(),
+        Runner::Grokbot => binaries::grokbot_binary(),
     };
     if binary.is_file() {
         checks.ok("binaire du runner", format!("{agent} : {}", binary.display()));
@@ -158,6 +159,7 @@ fn binaires(checks: &mut Checks) {
         ("binaire antigravity", binaries::antigravity_binary()),
         ("binaire autoclaw", binaries::autoclaw_binary()),
         ("binaire opencode", binaries::opencode_binary()),
+        ("binaire grokbot", binaries::grokbot_binary()),
     ];
     for (label, path) in found {
         if path.is_file() {

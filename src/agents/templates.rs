@@ -404,6 +404,7 @@ fn definition_path(ws: &Path, name: &str, runner: Runner) -> PathBuf {
         Runner::Antigravity => antigravity_settings_path(ws, name),
         Runner::Autoclaw => crate::agents::paths::autoclaw_settings_path(ws, name),
         Runner::Opencode => crate::agents::paths::opencode_settings_path(ws, name),
+        Runner::Grokbot => crate::agents::paths::grokbot_settings_path(ws, name),
     }
 }
 
@@ -421,10 +422,12 @@ fn update_definition(
             std::fs::create_dir_all(hermes_profile_dir(name)).map_err(io)?;
             read_json(&path).unwrap_or_else(|| json!({}))
         }
-        Runner::Claude | Runner::Antigravity | Runner::Autoclaw | Runner::Opencode => {
-            read_json(&path)
-                .ok_or_else(|| format!("définition de '{name}' introuvable ({})", path.display()))?
-        }
+        Runner::Claude
+        | Runner::Antigravity
+        | Runner::Autoclaw
+        | Runner::Opencode
+        | Runner::Grokbot => read_json(&path)
+            .ok_or_else(|| format!("définition de '{name}' introuvable ({})", path.display()))?,
     };
     let obj = doc
         .as_object_mut()

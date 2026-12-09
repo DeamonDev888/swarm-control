@@ -13,6 +13,7 @@ pub fn answer(args: &Args, prompt: &str) {
     let is_hermes = args.is_hermes();
     let is_antigravity = args.is_antigravity();
     let is_opencode = args.is_opencode();
+    let is_grokbot = args.is_grokbot();
 
     if prompt.contains("SLEEP") {
         std::thread::sleep(std::time::Duration::from_secs(60));
@@ -47,6 +48,19 @@ pub fn answer(args: &Args, prompt: &str) {
     {
         println!(
             "{{\"type\":\"error\",\"sessionID\":\"ses_429\",\"error\":{{\"name\":\"RateLimitError\",\"data\":{{\"message\":\"Free usage limit reached (HTTP 429)\"}}}}}}"
+        );
+        std::process::exit(1);
+    }
+    if is_grokbot && prompt.contains("GBFAIL") {
+        println!("{{\"is_error\":true,\"error\":{{\"message\":\"Invalid XAI_API_KEY\"}}}}");
+        std::process::exit(1);
+    }
+    if is_grokbot
+        && prompt.contains("GBEXHAUST")
+        && args.after("--model").as_deref() == Some("grok-primary")
+    {
+        println!(
+            "{{\"is_error\":true,\"error\":{{\"message\":\"HTTP 429 rate limit exceeded\"}}}}"
         );
         std::process::exit(1);
     }

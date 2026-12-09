@@ -19,8 +19,8 @@ use super::hermes::mcp::{render_body, write_blocks};
 use super::hermes::yaml::mcp_blocks;
 use super::mcp::global_mcp_servers;
 use super::paths::{
-    claude_mcp_path, claude_settings_path, hermes_profile_dir, opencode_mcp_path,
-    opencode_settings_path,
+    claude_mcp_path, claude_settings_path, grokbot_mcp_path, grokbot_settings_path,
+    hermes_profile_dir, opencode_mcp_path, opencode_settings_path,
 };
 use crate::peers::pairs;
 use crate::store::{read_json, write_json_atomic};
@@ -44,7 +44,15 @@ pub fn refresh(ws: &Path, runner: Runner, agent: &str) -> Result<(), String> {
         // Les serveurs MCP d'un agent autoclaw se règlent dans son dossier de données zcode.
         Runner::Autoclaw => Ok(()),
         Runner::Opencode => opencode(ws, agent),
+        Runner::Grokbot => grokbot(ws, agent),
     }
+}
+
+fn grokbot(ws: &Path, agent: &str) -> Result<(), String> {
+    let mcp_path = grokbot_mcp_path(ws, agent);
+    let injected_path = mcp_path.with_file_name(format!(".swarm-peers.{agent}.json"));
+    let settings_path = grokbot_settings_path(ws, agent);
+    refresh_mcp_json(ws, agent, &mcp_path, &injected_path, &settings_path)
 }
 
 fn opencode(ws: &Path, agent: &str) -> Result<(), String> {

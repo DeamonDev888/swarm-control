@@ -1,7 +1,7 @@
 //! Lecture des fichiers de configuration d'un agent.
 
 use super::runner::Runner;
-use super::{antigravity, autoclaw, claude, hermes, lookup, opencode};
+use super::{antigravity, autoclaw, claude, grokbot, hermes, lookup, opencode};
 use std::path::Path;
 
 /// Fichiers de l'agent sous forme `(nom, contenu)` ; secrets masqués.
@@ -16,5 +16,6 @@ pub fn get_configs(
         Runner::Antigravity => antigravity::configs::read(ws, name),
         Runner::Autoclaw => autoclaw::configs::read(ws, name),
         Runner::Opencode => opencode::configs::read(ws, name),
+        Runner::Grokbot => grokbot::configs::read(ws, name),
     })
 }

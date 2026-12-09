@@ -1,7 +1,7 @@
 //! Suppression d'un agent : aiguillage vers le runner, puis oubli de la session et de l'état.
 
 use super::runner::Runner;
-use super::{antigravity, autoclaw, claude, executable, hermes, lookup, opencode};
+use super::{antigravity, autoclaw, claude, executable, grokbot, hermes, lookup, opencode};
 use crate::{owners, registry, sessions, state};
 use std::io::ErrorKind;
 use std::path::Path;
@@ -20,6 +20,7 @@ pub fn delete(ws: &Path, name: &str, wanted: Option<Runner>) -> Result<Deleted, 
         Runner::Antigravity => antigravity::delete::delete(ws, name),
         Runner::Autoclaw => autoclaw::delete::delete(ws, name),
         Runner::Opencode => opencode::delete::delete(ws, name),
+        Runner::Grokbot => grokbot::delete::delete(ws, name),
     };
     if !Runner::ALL.iter().any(|&r| r != runner && super::exists_for(ws, name, r)) {
         remove_local(ws, name, &mut deleted);

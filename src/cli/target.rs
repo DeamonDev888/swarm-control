@@ -7,8 +7,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// Les runners connus, dans l'ordre de résolution (profil Hermes d'abord, comme `lookup`).
-pub const RUNNERS: [Runner; 5] =
-    [Runner::Hermes, Runner::Claude, Runner::Antigravity, Runner::Opencode, Runner::Autoclaw];
+pub const RUNNERS: [Runner; 6] = [
+    Runner::Hermes,
+    Runner::Claude,
+    Runner::Antigravity,
+    Runner::Opencode,
+    Runner::Grokbot,
+    Runner::Autoclaw,
+];
 
 /// Valide le nom d'agent (`[a-zA-Z0-9_-]`, anti-traversée).
 pub fn validate(agent: &str) -> Result<(), String> {
@@ -61,7 +67,7 @@ mod tests {
     #[test]
     fn every_runner_is_known_once() {
         let names: Vec<&str> = RUNNERS.iter().map(|r| r.as_str()).collect();
-        assert_eq!(names, ["hermes", "claude", "antigravity", "opencode", "autoclaw"]);
+        assert_eq!(names, ["hermes", "claude", "antigravity", "opencode", "grokbot", "autoclaw"]);
         for name in names {
             assert_eq!(Runner::parse(name).map(Runner::as_str), Some(name));
         }
