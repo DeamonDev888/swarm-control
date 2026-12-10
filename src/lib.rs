@@ -67,4 +67,5 @@ mod temoins;
 #[cfg(feature = "tui")]
 mod tui;
 
+pub use agents::auth_session;
 pub use cli::{run, serve_agent, serve_compiled};

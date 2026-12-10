@@ -25,6 +25,7 @@ pub fn run(options: &Options, ws: &Path) -> Result<(), String> {
     binaires(&mut checks);
     claude_auth(&mut checks);
     hermes_auth(&mut checks);
+    antigravity_auth(&mut checks);
     registry(&mut checks);
     instances(&mut checks);
     advertised_agents(&mut checks);
@@ -217,6 +218,28 @@ fn hermes_auth(checks: &mut Checks) {
         checks.ok(
             "auth hermes",
             "aucun profil Hermes (lance `swarm-control hermes login` pour l'activer)",
+        );
+    }
+}
+
+fn antigravity_auth(checks: &mut Checks) {
+    let status = crate::agents::antigravity_auth::account_status();
+    if status.logged_in {
+        let detail = status.email.as_deref().unwrap_or("Google OAuth");
+        checks.ok("auth antigravity", format!("compte Antigravity connecté ({detail})"));
+    } else if status.has_adc {
+        checks.ok("auth antigravity", "Vertex AI / ADC (GOOGLE_APPLICATION_CREDENTIALS)");
+    } else if status.has_api_key {
+        checks.ok("auth antigravity", "clé API (GEMINI_API_KEY)");
+    } else if status.installed {
+        checks.warn(
+            "auth antigravity",
+            "non authentifié — lance `swarm-control auth login --runner antigravity` ou définis GEMINI_API_KEY",
+        );
+    } else {
+        checks.ok(
+            "auth antigravity",
+            "CLI `agy` absent (installer via https://antigravity.google/cli/install.sh)",
         );
     }
 }

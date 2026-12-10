@@ -3,7 +3,7 @@
 use super::args::Options;
 use super::{hermes, output};
 use crate::agents::claude_auth::{self, AuthSource, LoginOptions};
-use crate::agents::{Runner, hermes_auth};
+use crate::agents::{Runner, antigravity_auth, auth_session, hermes_auth};
 use serde_json::json;
 
 pub fn run(
@@ -18,9 +18,7 @@ pub fn run(
     match options.runner {
         None | Some(Runner::Claude) => run_claude(options, action, claudeai, console, sso, email),
         Some(Runner::Hermes) => run_hermes(options, agent, action),
-        Some(Runner::Antigravity) => {
-            Err("auth: Antigravity gère son authentification via le CLI `agy`.".into())
-        }
+        Some(Runner::Antigravity) => run_antigravity(options, action),
         Some(Runner::Autoclaw) => run_autoclaw(options, agent, action, options.provider.as_deref()),
         Some(Runner::Opencode) => {
             Err("auth: OpenCode gère ses identifiants via `opencode auth login` ou `.env`.".into())
@@ -96,8 +94,16 @@ fn run_autoclaw(
             }
             Ok(())
         }
+        "login-url" => run_login_url(
+            options,
+            auth_session::LoginTarget::Autoclaw {
+                workspace: ws,
+                agent: agent.to_string(),
+                provider: provider.unwrap_or("zai").to_string(),
+            },
+        ),
         other => {
-            Err(format!("auth: action inconnue '{other}' (attendu : login | status | logout)"))
+            Err(format!("auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"))
         }
     }
 }
@@ -148,8 +154,17 @@ fn run_claude(
             }
             Ok(())
         }
+        "login-url" => run_login_url(
+            options,
+            auth_session::LoginTarget::Claude {
+                claudeai: claudeai || (!console && !sso),
+                console,
+                sso,
+                email: email.map(String::from),
+            },
+        ),
         other => {
-            Err(format!("auth: action inconnue '{other}' (attendu : login | status | logout)"))
+            Err(format!("auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"))
         }
     }
 }
@@ -236,4 +251,123 @@ fn print_status(status: &claude_auth::AccountStatus) {
     };
     println!("source active : {active}");
     println!("binaire       : {}", status.binary.display());
+}
+
+fn run_antigravity(options: &Options, action: &str) -> Result<(), String> {
+    match action {
+        "login" => {
+            let account = std::env::var("AGY_ACCOUNT").ok();
+            antigravity_auth::login(account.as_deref())?;
+            let status = antigravity_auth::account_status();
+            if options.json {
+                output::json(&json!({ "ok": true, "status": status.to_json() }));
+            } else if let Some(email) = &status.email {
+                println!("Compte Antigravity connecté ({email}).");
+            } else if status.authenticated() {
+                println!("Antigravity authentifié.");
+            } else {
+                println!(
+                    "Session `agy` terminée ; vérifie : swarm-control auth status --runner antigravity."
+                );
+            }
+            Ok(())
+        }
+        "status" => {
+            let status = antigravity_auth::account_status();
+            if options.json {
+                output::json(&status.to_json());
+            } else {
+                print_antigravity_status(&status);
+            }
+            if status.authenticated() {
+                Ok(())
+            } else {
+                Err(
+                    "aucune authentification Antigravity active — lance `swarm-control auth login --runner antigravity` ou définis GEMINI_API_KEY."
+                        .into(),
+                )
+            }
+        }
+        "logout" => {
+            let removed = antigravity_auth::logout()?;
+            if options.json {
+                output::json(&json!({
+                    "ok": true,
+                    "removedFiles": removed.iter().map(|p| p.display().to_string()).collect::<Vec<_>>(),
+                    "note": "Si tu utilises le trousseau système (Windows/macOS), lance aussi `/logout` dans `agy`.",
+                }));
+            } else if removed.is_empty() {
+                println!(
+                    "Aucun fichier de jeton local supprimé. Pour déconnecter le trousseau système, lance `/logout` dans `agy`."
+                );
+            } else {
+                println!(
+                    "Jetons locaux Antigravity supprimés ({} fichier(s)).",
+                    removed.len()
+                );
+            }
+            Ok(())
+        }
+        "login-url" => run_login_url(
+            options,
+            auth_session::LoginTarget::Antigravity {
+                account: std::env::var("AGY_ACCOUNT").ok(),
+            },
+        ),
+        other => {
+            Err(format!("auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"))
+        }
+    }
+}
+
+fn run_login_url(options: &Options, target: auth_session::LoginTarget) -> Result<(), String> {
+    let snap = auth_session::start_login(target, 6_000)?;
+    if options.json {
+        output::json(&snap.to_json());
+        return Ok(());
+    }
+    if let Some(url) = &snap.login_url {
+        println!("URL de connexion ({}) :", snap.runner);
+        println!("{url}");
+    } else {
+        println!("Aucune URL détectée automatiquement pour '{}'.", snap.runner);
+        println!("Commande interactive : {}", snap.command);
+        if !snap.output.trim().is_empty() {
+            println!("{}", snap.output.trim());
+        }
+    }
+    let _ = auth_session::cancel_login(&snap.session_id);
+    Ok(())
+}
+
+fn print_antigravity_status(status: &antigravity_auth::AccountStatus) {
+    let account_line = if status.logged_in {
+        match &status.email {
+            Some(email) => format!("connecté ({email})"),
+            None => "connecté (Google OAuth)".into(),
+        }
+    } else {
+        "déconnecté".into()
+    };
+    println!("compte agy    : {account_line}");
+    if let Some(acc) = &status.account {
+        println!("AGY_ACCOUNT   : {acc}");
+    }
+    println!("GEMINI_API_KEY: {}", if status.has_api_key { "définie (***)" } else { "absente" });
+    println!("ADC Vertex AI : {}", if status.has_adc { "défini" } else { "absent" });
+    let active = match status.source {
+        antigravity_auth::AuthSource::Adc => "Vertex AI / ADC",
+        antigravity_auth::AuthSource::ApiKey => "clé API (GEMINI_API_KEY)",
+        antigravity_auth::AuthSource::GoogleAccount => "compte Google (agy)",
+        antigravity_auth::AuthSource::None => "aucune",
+    };
+    println!("source active : {active}");
+    println!("binaire       : {}", status.binary.display());
+    if !status.usage.is_empty() {
+        println!("quotas        :");
+        for u in &status.usage {
+            let reset = u.reset_at.as_deref().map(|r| format!(" (reset {r})")).unwrap_or_default();
+            println!("  - {} · {} : {}{reset}", u.group, u.metric, u.remaining);
+        }
+    }
 }

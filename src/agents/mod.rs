@@ -9,6 +9,7 @@
 //! (`create`, `update`, `delete`, `configs`) y aiguillent vers le bon runner.
 
 mod antigravity;
+pub mod auth_session;
 pub(crate) mod autoclaw;
 mod claude;
 pub mod compile;
@@ -32,6 +33,7 @@ mod secrets;
 pub mod templates;
 mod update;
 
+pub use antigravity::auth as antigravity_auth;
 pub use antigravity::skill::sync_native_skill as sync_antigravity_native_skill;
 pub use claude::auth as claude_auth;
 pub use configs::get_configs;
@@ -47,9 +49,10 @@ pub use opencode::models as opencode_models;
 pub use paths::{
     antigravity_prompt_path, antigravity_settings_path, antigravity_skill_path, autoclaw_data_dir,
     autoclaw_prompt_path, autoclaw_secret_path, autoclaw_settings_path, claude_mcp_path,
-    claude_prompt_path, claude_settings_path, global_mcp_path, grokbot_prompt_path,
-    grokbot_settings_path, grokbot_skill_path, hermes_profile_dir, opencode_mcp_path,
-    opencode_prompt_path, opencode_settings_path, opencode_skill_path, profile_dir,
+    claude_prompt_path, claude_settings_path, global_mcp_path, grokbot_mcp_path,
+    grokbot_prompt_path, grokbot_settings_path, grokbot_skill_path, hermes_profile_dir,
+    opencode_mcp_path, opencode_prompt_path, opencode_settings_path, opencode_skill_path,
+    profile_dir,
 };
 pub use runner::Runner;
 pub use templates::class_of;
