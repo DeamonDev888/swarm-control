@@ -142,8 +142,7 @@ pub fn probe_usage(binary: &Path) -> Result<Vec<UsageEntry>, String> {
     let mut cmd = crate::process::command(binary);
     cmd.arg("usage").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
-    let mut child =
-        cmd.spawn().map_err(|e| format!("impossible de lancer `agy usage` ({e})"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("impossible de lancer `agy usage` ({e})"))?;
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
 

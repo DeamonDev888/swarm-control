@@ -1047,6 +1047,7 @@ mod tests {
             "auth",
             "hermes",
             "autoclaw",
+            "opencode",
         ];
         let mut triees = documentees.clone();
         triees.sort();

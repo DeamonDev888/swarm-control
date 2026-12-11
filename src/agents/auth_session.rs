@@ -21,20 +21,9 @@ static SESSION_SEQ: AtomicU64 = AtomicU64::new(1);
 /// Cible d'une session de connexion OAuth.
 #[derive(Clone, Debug)]
 pub enum LoginTarget {
-    Claude {
-        claudeai: bool,
-        console: bool,
-        sso: bool,
-        email: Option<String>,
-    },
-    Autoclaw {
-        workspace: PathBuf,
-        agent: String,
-        provider: String,
-    },
-    Antigravity {
-        account: Option<String>,
-    },
+    Claude { claudeai: bool, console: bool, sso: bool, email: Option<String> },
+    Autoclaw { workspace: PathBuf, agent: String, provider: String },
+    Antigravity { account: Option<String> },
 }
 
 impl LoginTarget {
@@ -213,7 +202,8 @@ fn build_command(target: &LoginTarget) -> Result<(std::process::Command, String)
             let prov = if prov.is_empty() { "zai".to_string() } else { prov };
             let files = autoclaw_settings::files(workspace, agent);
             eng.prepare_storage(&files.data_dir, &files.secret)?;
-            let cmd = eng.command(&["login", &prov, "--no-browser"], &files.data_dir, &files.secret);
+            let cmd =
+                eng.command(&["login", &prov, "--no-browser"], &files.data_dir, &files.secret);
             let display = format!(
                 "{} {} login {prov} --no-browser",
                 eng.binary.display(),
@@ -267,9 +257,7 @@ pub fn start_login(target: LoginTarget, wait_url_ms: u64) -> Result<LoginSnapsho
     let (mut cmd, display) = build_command(&target)?;
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("impossible de lancer `{display}` : {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("impossible de lancer `{display}` : {e}"))?;
     let stdin = child.stdin.take();
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
@@ -277,7 +265,8 @@ pub fn start_login(target: LoginTarget, wait_url_ms: u64) -> Result<LoginSnapsho
     spawn_pipe_reader(stdout, Arc::clone(&buffer));
     spawn_pipe_reader(stderr, Arc::clone(&buffer));
 
-    let id = format!("login-{}-{}", target.runner_name(), SESSION_SEQ.fetch_add(1, Ordering::Relaxed));
+    let id =
+        format!("login-{}-{}", target.runner_name(), SESSION_SEQ.fetch_add(1, Ordering::Relaxed));
     let live = LiveLogin {
         runner: target.runner_name().to_string(),
         command: display,

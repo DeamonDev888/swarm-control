@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.10] - 2026-12-10
+
+### Ajouté
+
+- **Authentification OAuth interactive (`auth_session`)** : gestion des sessions de connexion/déconnexion (URL OAuth + saisie de code) pour Antigravity, Claude et AutoClaw.
+
+### Corrigé
+
+- **Tests CLI (`src/cli/args.rs`)** : ajout de la commande `opencode` dans le test de cohérence aide ↔ parseur.
+- **Sécurité (`Cargo.lock`)** : mise à jour de `serde`, `serde_core` et `serde_derive` `1.0.229` → `1.0.230` (remplacement des versions yanked).
+
 ## [0.7.9] - 2026-12-08
 
 ### Ajouté

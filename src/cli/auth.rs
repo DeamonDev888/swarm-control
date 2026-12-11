@@ -102,9 +102,9 @@ fn run_autoclaw(
                 provider: provider.unwrap_or("zai").to_string(),
             },
         ),
-        other => {
-            Err(format!("auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"))
-        }
+        other => Err(format!(
+            "auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"
+        )),
     }
 }
 
@@ -163,9 +163,9 @@ fn run_claude(
                 email: email.map(String::from),
             },
         ),
-        other => {
-            Err(format!("auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"))
-        }
+        other => Err(format!(
+            "auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"
+        )),
     }
 }
 
@@ -301,22 +301,17 @@ fn run_antigravity(options: &Options, action: &str) -> Result<(), String> {
                     "Aucun fichier de jeton local supprimé. Pour déconnecter le trousseau système, lance `/logout` dans `agy`."
                 );
             } else {
-                println!(
-                    "Jetons locaux Antigravity supprimés ({} fichier(s)).",
-                    removed.len()
-                );
+                println!("Jetons locaux Antigravity supprimés ({} fichier(s)).", removed.len());
             }
             Ok(())
         }
         "login-url" => run_login_url(
             options,
-            auth_session::LoginTarget::Antigravity {
-                account: std::env::var("AGY_ACCOUNT").ok(),
-            },
+            auth_session::LoginTarget::Antigravity { account: std::env::var("AGY_ACCOUNT").ok() },
         ),
-        other => {
-            Err(format!("auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"))
-        }
+        other => Err(format!(
+            "auth: action inconnue '{other}' (attendu : login | login-url | status | logout)"
+        )),
     }
 }
 
