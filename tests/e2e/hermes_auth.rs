@@ -136,10 +136,11 @@ fn hermes_auth_et_cli_complet() {
     assert_eq!(code, 0, "{out}\n{err}");
     assert!(out.contains("✗ auth hermes"), "{out}");
 
-    // 10. Antigravity reste explicite sur `auth`.
-    let (code, _, err) = cli(&h, &["auth", "status", "--runner", "antigravity"]);
-    assert_eq!(code, 1);
-    assert!(err.contains("agy"), "{err}");
+    // 10. Antigravity gère `auth status` (depuis 0.7.10) : l'état vient de `agy usage`,
+    //     ici le faux `agy` du harnais, qui répond → compte connecté.
+    let (code, out, err) = cli(&h, &["auth", "status", "--runner", "antigravity"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("compte agy"), "{out}");
 
     let (err_flag, _) = call(&h, "list_agents", json!({}));
     assert!(!err_flag);

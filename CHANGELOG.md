@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.11] - 2026-12-12
+
+### Corrigé
+
+- **Release (`src/cli/args.rs`)** : le test de cohérence aide ↔ parseur traite `--free` et `--refresh` comme des options relayées à `opencode models` (vérifiées via cette sous-commande) au lieu de les attendre au premier niveau. Ce test bloquait la publication des binaires depuis la v0.7.8 : cette version publie enfin les changements des v0.7.8 à v0.7.10 (harnais OpenCode et Grokbot, OAuth interactif).
+- **Tests E2E (`tests/e2e/agent_cli.rs`)** : le faux CLI est aussi fourni pour OpenCode et Grokbot (`OPENCODE_BIN`, `GROKBOT_BIN`), sans quoi `doctor` signalait `✗ binaire grokbot` sur toute machine sans Grokbot.
+- **Tests E2E (`tests/e2e/hermes_auth.rs`)** : `auth status --runner antigravity` est attendu en succès (statut lu via `agy usage`, ajouté en 0.7.10) au lieu de l'ancienne erreur « gère son authentification via `agy` ».
+
 ## [0.7.10] - 2026-12-10
 
 ### Ajouté

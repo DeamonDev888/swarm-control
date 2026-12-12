@@ -1079,6 +1079,18 @@ mod tests {
             reste = &apres[nom.len().max(1)..];
         }
         options.sort();
+        // Options des sous-commandes de harnais (`opencode models [--free] [--refresh]`) :
+        // relayées telles quelles au parseur du harnais, donc absentes du premier niveau.
+        let relayees = ["free", "refresh"];
+        for nom in relayees {
+            assert!(options.iter().any(|o| o == nom), "--{nom} n'est plus documentée");
+            let long = format!("--{nom}");
+            match command(&["opencode", "models", long.as_str()]) {
+                Command::Opencode { args } => assert!(args.contains(&long), "{long} non relayée"),
+                autre => panic!("opencode models {long} : {autre:?}"),
+            }
+        }
+        options.retain(|o| !relayees.contains(&o.as_str()));
         // Options longues lues par `parse` (les formes courtes `-p`, `-w`… sont leurs alias).
         let mut attendues: Vec<&str> = vec![
             "agent",
