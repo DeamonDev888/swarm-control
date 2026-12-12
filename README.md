@@ -25,7 +25,7 @@ Un seul exécutable d'environ 3 Mio, rien d'autre à installer — propulsé par
 
 ---
 
-Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`), plus sept CLI décrits en JSON (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
+Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`), **OpenCode** (`opencode`), **Grokbot** (`grokbot`), plus cinq CLI décrits en JSON (`kilo`, `gemini`, `qwen`, `cline`, `openclaw`) et les vôtres, sans recompiler : voir [docs/RUNNERS.md](docs/RUNNERS.md).
 
 ---
 
@@ -33,12 +33,15 @@ Runners pris en charge : **Claude Code** (`claude`), **Hermes** (`hermes`), **An
 
 Si vous préférez piloter votre essaim visuellement, [**MCP Control**](https://github.com/DeamonDev888/mcp-control) détecte automatiquement vos instances `swarm-control` (`23080–23099`) et vos agents résidents, et offre un tableau de bord dédié **Essaim Swarm** :
 
-![MCP Control — vue Essaim Swarm : topologie en direct, indicateurs KPI, orchestrateurs et agents résidents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
+![MCP Control — vue Essaim Swarm : indicateurs KPI, orchestrateurs, agents résidents et Moteurs IA & Comptes](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
 
-- **Topologie en direct (`LIVE`)** : orchestrateurs, agents résidents MCP, compteurs KPI et logos animés par classe d'agent.
-- **Studio de création d'agent** : choix guidé de l'archétype/modèle métier, du runner natif (`claude`, `hermes`, `antigravity`, `autoclaw`), de la classe SVG animée et du modèle IA :
+- **Topologie en direct (`LIVE`)** : orchestrateurs, agents résidents MCP, compteurs KPI et logos animés par classe d'agent :
 
-![MCP Control — Studio de création d'agent Swarm : archétypes, runners natifs et emblèmes SVG animés](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
+![MCP Control — Topologie de l'essaim : orchestrateurs en ligne et agents résidents actifs](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-topology.png)
+
+- **Studio de création d'agent** : choix guidé de l'archétype/modèle métier, du runner natif (`claude`, `hermes`, `antigravity`, `autoclaw`, `opencode`, `grokbot`), de la classe SVG animée et du modèle IA :
+
+![MCP Control — Studio de création d'agent Swarm : archétypes, modèles métiers et moteurs d'exécution natifs](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
 
 - **Pilotage complet** : démarrage/arrêt des résidents (`agent_resident`), runs parallèles natifs et génériques (`run_agent {tasks}`), streaming en direct (`run_control`), édition des configurations avec câblage MCP 1-clic, mémoire sémantique et tiroir Bridge HTTP.
 - **Installation 1-clic** : `swarm-control` est également disponible directement dans la Boutique de MCP Control.
@@ -86,7 +89,7 @@ swarm-control doctor
 ```
 
 `doctor` passe tout en revue et affiche `✓` ou `✗` pour chaque point : le workspace, les droits d'écriture,
-**quels runners sont installés** (`claude`, `hermes`, `agy`, `autoclaw`) et l'état d'authentification Claude, Hermes et AutoClaw. Il vous en faut **au moins un**.
+**quels runners sont installés** (`claude`, `hermes`, `agy`, `autoclaw`, `opencode`, `grokbot`) et l'état d'authentification Claude, Hermes, Antigravity et AutoClaw. Il vous en faut **au moins un**.
 
 > **Compte Claude (Pro / Max / Team)** : connectez votre compte Claude une fois avec `swarm-control auth login` (lance l'OAuth officiel `claude auth login`) ; vous n'avez pas besoin de clé `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`. Vérifiez à tout moment avec `swarm-control auth status`.
 >
@@ -359,7 +362,7 @@ Tout est optionnel. Les variables peuvent aussi être mises dans un fichier `.en
 | `SWARM_TOKEN` | jeton exigé par les serveurs MCP (`Authorization: Bearer …`) — **obligatoire** pour écouter ailleurs qu'en local |
 | `SWARM_DEBUG=1` | journal détaillé, comme `--debug` |
 | `SWARM_CLAUDE_PERMISSIONS` | permissions passées à Claude (défaut `--dangerously-skip-permissions`) |
-| `CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN` | chemin des runners s'ils ne sont pas dans le `PATH` (AutoClaw : défaut `%LOCALAPPDATA%\\Programs\\AutoClaw2\\AutoClaw2.exe`) |
+| `CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN`, `OPENCODE_BIN`, `GROKBOT_BIN` | chemin des runners s'ils ne sont pas dans le `PATH` (AutoClaw : défaut `%LOCALAPPDATA%\\Programs\\AutoClaw2\\AutoClaw2.exe`) |
 | `HERMES_HOME` | dossier des profils Hermes |
 | `SWARM_EXTERNAL_ENV_PATH` | fichier `.env` externe lu en plus de ceux du workspace |
 | `SWARM_HISTORY_MAX` | taille du journal d'un agent avant rotation, en octets (sinon défaut interne, 5 Mio) |
@@ -412,10 +415,10 @@ Si vous l'avez téléchargé avec un navigateur : `xattr -d com.apple.quarantine
 </details>
 
 <details>
-<summary><b>doctor dit que <code>claude</code> / <code>hermes</code> / <code>agy</code> / <code>autoclaw</code> est introuvable</b></summary>
+<summary><b>doctor dit que <code>claude</code> / <code>hermes</code> / <code>agy</code> / <code>autoclaw</code> / <code>opencode</code> / <code>grokbot</code> est introuvable</b></summary>
 
 Le runner n'est pas installé, ou pas dans le `PATH`. Installez-le, ou indiquez son chemin :
-`CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN`.
+`CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN`, `OPENCODE_BIN`, `GROKBOT_BIN`.
 </details>
 
 <details>

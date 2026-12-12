@@ -1,7 +1,9 @@
 //! Plan de lancement d'un run Grokbot : arguments, environnement, fallbackModels, délai.
 
 use super::args::{self, ExtraArgs};
-use crate::agents::{grokbot_prompt_path, grokbot_settings_path, grokbot_skill_path};
+use crate::agents::{
+    grokbot_mcp_path, grokbot_prompt_path, grokbot_settings_path, grokbot_skill_path,
+};
 use crate::config;
 use crate::runners::claude::aliases;
 use crate::runners::{RunRequest, RunResult};
@@ -56,9 +58,21 @@ pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> 
     let fallback_models =
         pick_fallback_models(&req.workspace, settings.as_ref(), &env, model.as_deref());
     let timeout = pick_timeout(&env).unwrap_or_else(config::default_timeout);
+    let mode = pick_str(settings.as_ref(), &env, "mode", "GROKBOT_MODE");
     let json_schema = pick_str(settings.as_ref(), &env, "jsonSchema", "GROKBOT_JSON_SCHEMA");
+    let mcp_config = req
+        .agent
+        .as_deref()
+        .map(|name| grokbot_mcp_path(&req.workspace, name))
+        .filter(|path| path.is_file())
+        .map(|path| path.display().to_string());
 
-    let extra = ExtraArgs { skill: skill.as_deref(), json_schema: json_schema.as_deref() };
+    let extra = ExtraArgs {
+        skill: skill.as_deref(),
+        mode: mode.as_deref(),
+        mcp_config: mcp_config.as_deref(),
+        json_schema: json_schema.as_deref(),
+    };
     let args = args::build(req, persona.as_deref(), model.as_deref(), resume, &extra);
     Ok(Plan { args, env, timeout, model, fallback_models, cwd: req.working_dir() })
 }
@@ -156,4 +170,124 @@ fn pick_timeout(env: &Map<String, Value>) -> Option<Duration> {
         .and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
         .filter(|&ms| ms > 0)
         .map(Duration::from_millis)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::build;
+    use crate::agents::{
+        Runner, grokbot_mcp_path, grokbot_prompt_path, grokbot_settings_path, grokbot_skill_path,
+    };
+    use crate::runners::RunRequest;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+
+    struct TempWs(PathBuf);
+
+    impl TempWs {
+        fn new(tag: &str) -> Self {
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            let dir = std::env::temp_dir()
+                .join(format!("swarm-grokbot-plan-{tag}-{}-{n}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            TempWs(dir)
+        }
+    }
+
+    impl Drop for TempWs {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn req(ws: PathBuf, agent: Option<&str>, model: Option<&str>) -> RunRequest {
+        RunRequest {
+            runner: Runner::Grokbot,
+            generic: None,
+            prompt: "salut".into(),
+            agent: agent.map(String::from),
+            session_id: None,
+            auto_resume: true,
+            model: model.map(String::from),
+            provider: None,
+            cwd: None,
+            workspace: ws,
+        }
+    }
+
+    #[test]
+    fn build_loads_settings_mode_mcp_skill_fallbacks_and_timeout() {
+        let ws = TempWs::new("full");
+        let name = "gbtest";
+        let prompt_path = grokbot_prompt_path(&ws.0, name);
+        std::fs::create_dir_all(prompt_path.parent().unwrap()).unwrap();
+        std::fs::write(&prompt_path, "Tu es GBTest.").unwrap();
+        std::fs::write(grokbot_skill_path(&ws.0, name), "Utilise MCP.").unwrap();
+        let mcp_path = grokbot_mcp_path(&ws.0, name);
+        std::fs::write(&mcp_path, r#"{"mcpServers":{"db":{}}}"#).unwrap();
+        std::fs::write(
+            grokbot_settings_path(&ws.0, name),
+            r#"{
+                "model": "grok-4",
+                "mode": "plan",
+                "jsonSchema": "{\"type\":\"object\"}",
+                "fallbackModels": ["grok-4", "grok-4-fast"],
+                "env": {
+                    "GROKBOT_FALLBACK_MODELS": "grok-4-fast, grok-3-mini",
+                    "AGENT_TIMEOUT_MS": "45000"
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let plan = build(&req(ws.0.clone(), Some(name), None), None).expect("plan valide");
+        assert_eq!(plan.model.as_deref(), Some("grok-4"));
+        assert_eq!(plan.fallback_models, vec!["grok-4-fast", "grok-3-mini"]);
+        assert_eq!(plan.timeout, Duration::from_millis(45_000));
+        assert!(plan.args[1].contains("Tu es GBTest."));
+        assert!(plan.args[1].contains("## Skill\n\nUtilise MCP."));
+        assert!(plan.args.windows(2).any(|w| w == ["--model", "grok-4"]));
+        assert!(plan.args.windows(2).any(|w| w == ["--mode", "plan"]));
+        assert!(
+            plan.args.windows(2).any(|w| w == ["--mcp-config", &mcp_path.display().to_string()])
+        );
+        assert!(plan.args.windows(2).any(|w| w == ["--json-schema", "{\"type\":\"object\"}"]));
+
+        // with_model remplace --model en place.
+        let fb = plan.with_model("grok-4-fast");
+        assert_eq!(fb.model.as_deref(), Some("grok-4-fast"));
+        assert!(fb.args.windows(2).any(|w| w == ["--model", "grok-4-fast"]));
+        assert!(!fb.args.windows(2).any(|w| w == ["--model", "grok-4"]));
+    }
+
+    #[test]
+    fn build_anonymous_and_with_model_appends_flag_when_missing() {
+        let ws = TempWs::new("anon");
+        let plan = build(&req(ws.0.clone(), None, None), None).expect("plan anonyme");
+        assert!(plan.model.is_none());
+        assert!(!plan.args.iter().any(|a| a == "--model"));
+
+        let fb = plan.with_model("grok-4-fast");
+        assert_eq!(fb.model.as_deref(), Some("grok-4-fast"));
+        assert!(fb.args.windows(2).any(|w| w == ["--model", "grok-4-fast"]));
+    }
+
+    #[test]
+    fn build_rejects_missing_or_invalid_settings() {
+        let ws = TempWs::new("err");
+        let missing =
+            build(&req(ws.0.clone(), Some("absent"), None), None).err().expect("agent absent");
+        assert!(missing.error.unwrap().contains("introuvable"));
+
+        let bad_path = grokbot_settings_path(&ws.0, "broken");
+        std::fs::create_dir_all(bad_path.parent().unwrap()).unwrap();
+        std::fs::write(&bad_path, "{pas du json").unwrap();
+        let invalid =
+            build(&req(ws.0.clone(), Some("broken"), None), None).err().expect("settings invalide");
+        assert!(invalid.error.unwrap().contains("invalide"));
+    }
 }

@@ -25,7 +25,7 @@ A single ~3 MiB executable, nothing else to install — powered by [LiteMCP](htt
 
 ---
 
-Supported runners: **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`), plus seven JSON-described CLIs (`opencode`, `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`) and your own, without recompiling: see [docs/RUNNERS.md](docs/RUNNERS.md).
+Supported runners: **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigravity** (`agy`), **AutoClaw** (`autoclaw`), **OpenCode** (`opencode`), **Grokbot** (`grokbot`), plus five JSON-described CLIs (`kilo`, `gemini`, `qwen`, `cline`, `openclaw`) and your own, without recompiling: see [docs/RUNNERS.md](docs/RUNNERS.md).
 
 ---
 
@@ -33,12 +33,15 @@ Supported runners: **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigrav
 
 If you prefer controlling your swarm visually, [**MCP Control**](https://github.com/DeamonDev888/mcp-control) automatically detects your `swarm-control` instances (`23080–23099`) and resident agents, and provides a dedicated **Swarm** dashboard:
 
-![MCP Control — Swarm view: live topology, KPI indicators, orchestrators, and resident agents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
+![MCP Control — Swarm view: KPI indicators, orchestrators, resident agents, and AI Engines & Accounts](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
 
-- **Live topology (`LIVE`)**: orchestrators, resident MCP agents, KPI counters, and animated logos by agent class.
-- **Agent creation studio**: guided selection of the archetype/business template, native runner (`claude`, `hermes`, `antigravity`, `autoclaw`), animated SVG class, and AI model:
+- **Live topology (`LIVE`)**: orchestrators, resident MCP agents, KPI counters, and animated logos by agent class:
 
-![MCP Control — Swarm Agent Creation Studio: archetypes, native runners, and animated SVG emblems](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
+![MCP Control — Swarm topology: online orchestrators and active resident agents](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-topology.png)
+
+- **Agent creation studio**: guided selection of the archetype/business template, native runner (`claude`, `hermes`, `antigravity`, `autoclaw`, `opencode`, `grokbot`), animated SVG class, and AI model:
+
+![MCP Control — Swarm Agent Creation Studio: archetypes, templates, and native execution engines](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control-create.png)
 
 - **Full control**: start/stop residents (`agent_resident`), native and generic parallel runs (`run_agent {tasks}`), live streaming (`run_control`), config editor with 1-click MCP wiring, semantic memory, and HTTP Bridge drawer.
 - **1-click install**: `swarm-control` is also available directly in the MCP Control Store.
@@ -86,7 +89,7 @@ swarm-control doctor
 ```
 
 `doctor` checks everything and prints `✓` or `✗` for each item: the workspace, write permissions,
-**which runners are installed** (`claude`, `hermes`, `agy`, `autoclaw`), and authentication status for Claude, Hermes, and AutoClaw. You need **at least one**.
+**which runners are installed** (`claude`, `hermes`, `agy`, `autoclaw`, `opencode`, `grokbot`), and authentication status for Claude, Hermes, Antigravity, and AutoClaw. You need **at least one**.
 
 > **Claude Account (Pro / Max / Team)**: connect your Claude account once with `swarm-control auth login` (runs the official `claude auth login` OAuth flow); no `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` key is required. Check status anytime with `swarm-control auth status`.
 >
@@ -359,7 +362,7 @@ Everything is optional. Variables can also be placed in a `.env` file in the wor
 | `SWARM_TOKEN` | token required by MCP servers (`Authorization: Bearer …`) — **mandatory** when listening on non-local interfaces |
 | `SWARM_DEBUG=1` | verbose logging, same as `--debug` |
 | `SWARM_CLAUDE_PERMISSIONS` | permissions passed to Claude (default `--dangerously-skip-permissions`) |
-| `CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN` | runner paths if not in `PATH` (AutoClaw default: `%LOCALAPPDATA%\\Programs\\AutoClaw2\\AutoClaw2.exe`) |
+| `CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN`, `OPENCODE_BIN`, `GROKBOT_BIN` | runner paths if not in `PATH` (AutoClaw default: `%LOCALAPPDATA%\\Programs\\AutoClaw2\\AutoClaw2.exe`) |
 | `HERMES_HOME` | Hermes profiles directory |
 | `SWARM_EXTERNAL_ENV_PATH` | external `.env` file loaded in addition to workspace `.env` files |
 | `SWARM_HISTORY_MAX` | agent log size before rotation, in bytes (otherwise internal default, 5 MiB) |
@@ -412,10 +415,10 @@ If you downloaded it via a browser: `xattr -d com.apple.quarantine ./swarm-contr
 </details>
 
 <details>
-<summary><b>doctor says <code>claude</code> / <code>hermes</code> / <code>agy</code> / <code>autoclaw</code> is not found</b></summary>
+<summary><b>doctor says <code>claude</code> / <code>hermes</code> / <code>agy</code> / <code>autoclaw</code> / <code>opencode</code> / <code>grokbot</code> is not found</b></summary>
 
 The runner is not installed, or not in `PATH`. Install it, or set its path via:
-`CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN`.
+`CLAUDE_BIN`, `HERMES_BIN`, `AGY_BIN`, `AUTOCLAW_BIN`, `OPENCODE_BIN`, `GROKBOT_BIN`.
 </details>
 
 <details>

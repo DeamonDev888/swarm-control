@@ -5,6 +5,22 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.12] - 2026-12-12
+
+### Ajouté
+
+- **Grokbot (`src/runners/grokbot/`)** : le harnais transmet `--mode` (`mode` / `GROKBOT_MODE`) et `--mcp-config` (`.mcp.<nom>.json` du profil, s'il existe) ; l'enveloppe lit aussi les champs `response` / `reply` et `conversation_id` / `sessionID`, et la sortie texte brute.
+- **Logos animés des agents (`assets/classes/`, `assets/pixel/`)** : chaque frelon a ses animations propres : clignement d'yeux, reflet et lueur de l'œil, voyant d'antenne, bulle d'émote avec l'icône de la classe, mouvement signature toutes les ~9 s, abdomen qui respire avec le dard, balayage holographique, énergie qui coule vers le dard, antennes, mandibules et bras articulés, respiration de tout le corps.
+- **Tests (`tests/e2e/grokbot.rs`, `src/runners/grokbot/`)** : cycle de vie et sessions, reprise après session morte, rotation sur plusieurs `fallbackModels`, enveloppe d'erreur, tâches anonymes et parallèles, champs alternatifs, délai dépassé et indice `XAI_API_KEY`.
+
+### Corrigé
+
+- **Ailes des frelons animés** : le pivot est placé à la racine réelle de chaque aile (elle ne se décolle plus de l'épaule) et le battement devient un battement d'insecte rapide avec flou de mouvement.
+
+### Documentation
+
+- **README** : OpenCode et Grokbot listés comme runners natifs (`OPENCODE_BIN`, `GROKBOT_BIN`, `doctor`), nouvelle capture de la topologie MCP Control.
+
 ## [0.7.11] - 2026-12-12
 
 ### Corrigé

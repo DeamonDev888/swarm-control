@@ -57,7 +57,7 @@ pub fn answer(args: &Args, prompt: &str) {
     }
     if is_grokbot
         && prompt.contains("GBEXHAUST")
-        && args.after("--model").as_deref() == Some("grok-primary")
+        && matches!(args.after("--model").as_deref(), Some("grok-primary" | "grok-secondary"))
     {
         println!(
             "{{\"is_error\":true,\"error\":{{\"message\":\"HTTP 429 rate limit exceeded\"}}}}"

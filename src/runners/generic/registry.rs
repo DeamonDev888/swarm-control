@@ -1,7 +1,7 @@
-//! Registre des runners génériques : 6 spécifications intégrées + surcharges workspace.
+//! Registre des runners génériques : 5 spécifications intégrées + surcharges workspace.
 //!
 //! - Intégrées (`assets/runners/*.json`, embarquées par `include_str!`) :
-//!   `kilo`, `gemini`, `qwen`, `cline`, `openclaw`, `grokbot`.
+//!   `kilo`, `gemini`, `qwen`, `cline`, `openclaw`.
 //! - Workspace (`<workspace>/runners/<nom>.json`) : ajout d'un nouveau runner ou surcharge
 //!   d'un runner intégré, sans recompiler `swarm-control`.
 

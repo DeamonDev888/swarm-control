@@ -198,4 +198,54 @@ mod tests {
         assert!(is_exhausted(&r429));
         assert!(r429.error.unwrap().contains("fallbackModels"));
     }
+
+    #[test]
+    fn parses_alternative_text_and_session_fields() {
+        let r = parse(
+            &out(r#"{"response":"ok","conversation_id":"conv-7"}"#, "", 0),
+            Duration::from_secs(5),
+            None,
+        );
+        assert_eq!(r.result, "ok");
+        assert_eq!(r.session_id.as_deref(), Some("conv-7"));
+        assert!(r.error.is_none());
+
+        let r2 = parse(
+            &out(r#"{"reply":"yo","sessionID":"sid-9"}"#, "", 0),
+            Duration::from_secs(5),
+            None,
+        );
+        assert_eq!(r2.result, "yo");
+        assert_eq!(r2.session_id.as_deref(), Some("sid-9"));
+    }
+
+    #[test]
+    fn handles_plain_stdout_and_api_key_error_hint() {
+        let ok_plain = parse(&out("réponse brute\n", "", 0), Duration::from_secs(5), None);
+        assert_eq!(ok_plain.result, "réponse brute");
+        assert!(ok_plain.error.is_none());
+
+        let err_plain = parse(
+            &out("", "401 Unauthorized: invalid XAI_API_KEY", 1),
+            Duration::from_secs(5),
+            None,
+        );
+        let msg = err_plain.error.as_deref().unwrap();
+        assert!(msg.contains("EXIT_CODE_1"), "{msg}");
+        assert!(msg.contains("XAI_API_KEY"), "{msg}");
+        assert!(!is_exhausted(&err_plain));
+    }
+
+    #[test]
+    fn handles_timeout_without_marking_exhausted() {
+        let timed_out = ProcOutput {
+            stdout: String::new(),
+            stderr: String::new(),
+            code: None,
+            end: End::TimedOut,
+        };
+        let r = parse(&timed_out, Duration::from_secs(30), Some("grok-4".into()));
+        assert!(r.error.as_deref().is_some_and(|e| e.contains("TIMEOUT")));
+        assert!(!is_exhausted(&r));
+    }
 }
