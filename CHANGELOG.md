@@ -7,6 +7,14 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 
 ## [Non publié]
 
+### Modifié
+
+- **Logos animés des agents (`assets/classes/`, `assets/pixel/`)** :
+  - Battement des ailes ralenti et fluidifié (`0.16s` → `0.55s` avec courbe asymétrique, traînée fantôme en léger retrait et phases décalées dans les bandeaux multi-agents).
+  - Chorégraphies propres par classe (13 variantes distinctes) pour les antennes, mandibules/crocs et bras/mains de chaque agent.
+  - Flux lumineux d'abdomen et scan holographique adoucis (opacité et épaisseur réduites, rythme plus calme).
+  - Optimisation SVG sans perte : contours orthogonaux fusionnés, fond nid d'abeille en `<pattern>` vectoriel, nettoyage CSS/`<defs>` inutilisés (**11,02 Mo → 6,73 Mo**, `-38,9 %`).
+
 ### Corrigé
 
 - **File des résidents (`src/residents/inbox.rs`)** : `Inbox::pop` n'abandonne plus l'attente sur un réveil intempestif de la `Condvar` (fréquent sous Windows) ; seuls un tour, `wake_all` (arrêt) ou la fin du délai y mettent fin. Corrige l'échec intermittent de `spawn_depose_un_tour_puis_s_arrete_avec_l_agent` sur Windows.
