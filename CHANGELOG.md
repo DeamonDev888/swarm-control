@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [Non publié]
+
+### Corrigé
+
+- **File des résidents (`src/residents/inbox.rs`)** : `Inbox::pop` n'abandonne plus l'attente sur un réveil intempestif de la `Condvar` (fréquent sous Windows) ; seuls un tour, `wake_all` (arrêt) ou la fin du délai y mettent fin. Corrige l'échec intermittent de `spawn_depose_un_tour_puis_s_arrete_avec_l_agent` sur Windows.
+- **Test E2E multi-instance (`tests/e2e/multi_instance.rs`)** : `kill` par `agentName` attend que le run distant soit inscrit sur disque avant de tuer (échec intermittent du Nightly).
+- **CI, garde-fou d'attribution (`.github/workflows/ci.yml`)** : seuls les nouveaux commits sont inspectés (`git log --no-walk`) ; auparavant tout l'historique était relu et un ancien trailer faisait échouer chaque push et chaque PR.
+
 ## [0.7.12] - 2026-12-12
 
 ### Ajouté

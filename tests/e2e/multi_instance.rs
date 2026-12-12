@@ -173,6 +173,15 @@ fn kill_by_agent_name_reaches_remote_run_even_with_a_recent_finished_local_run()
         json!({"runner": "claude", "agentName": "alice", "prompt": "SLEEP", "background": true}),
     );
     wait_for_pid(&a, "alice");
+    // B ne voit le run de A que par le disque : attendre qu'il y soit inscrit « running »
+    // (le pid vivant côté A peut précéder de peu l'écriture sur disque).
+    assert!(
+        eventually(5, || {
+            let run = last_run(&a.ws, "claude", "alice");
+            run["status"] == "running" && run["pid"].is_number()
+        }),
+        "le run de A n'est jamais inscrit sur disque"
+    );
 
     // B demande kill par agentName seul : ne s'arrête pas à son ancien run terminé en mémoire.
     let killed = ok(&b, "run_control", json!({"action": "kill", "agentName": "alice"}));

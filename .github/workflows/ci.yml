@@ -130,7 +130,7 @@ jobs:
             echo "aucun commit nouveau à vérifier"
             exit 0
           fi
-          if git log --format=%B $commits | grep -Eai '^[[:space:]]*co-authored-by:.*(claude|anthropic)|^[[:space:]]*claude-session:'; then
+          if git log --no-walk --format=%B $commits | grep -Eai '^[[:space:]]*co-authored-by:.*(claude|anthropic)|^[[:space:]]*claude-session:'; then
             echo "::error::attribution IA détectée dans un message de commit (voir ci-dessus)"
             exit 1
           fi
