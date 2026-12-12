@@ -220,7 +220,7 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Signer swarm-control.exe (Azure Trusted Signing, si signature activée)
         if: runner.os == 'Windows' && vars.WINDOWS_CODE_SIGNING == 'azure-trusted-signing'
-        uses: Azure/trusted-signing-action@c05aa1d21e6896e4c9b576edebc2481166a086a8 # v0.5.11
+        uses: Azure/trusted-signing-action@1d365fec12862c4aa68fcac418143d73f0cea293 # v0.5.11
         with:
           endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
           trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
