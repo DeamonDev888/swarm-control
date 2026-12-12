@@ -5,7 +5,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
-## [Non publié]
+## [0.7.13] - 2026-12-12
 
 ### Modifié
 
