@@ -39,6 +39,9 @@ Commandes d'instance :
                        purge | models [<profil>] | doctor | login | status | logout
                        (profils isolés : un profil = un dossier = un compte ; AUTOCLAW_PROFILES_ROOT)
   opencode <cmd>       harnais OpenCode : models [provider] [--free] [--refresh] | doctor
+  grokbot <cmd>        harnais Grokbot : models [--free] [--refresh] | doctor
+  harness <cmd>        cycle de vie des harnais : status [runner] | install <runner> [--dry-run] |
+                       update <runner> [--dry-run]
 
 --port N              port d'écoute (défaut: premier libre de 23080..=23099)
 --host H              adresse d'écoute (défaut 127.0.0.1)

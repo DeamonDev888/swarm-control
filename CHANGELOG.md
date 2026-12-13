@@ -5,6 +5,23 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.14] - 2026-12-13
+
+### Ajouté
+
+- **Grokbot — parité native complète (`src/agents/grokbot/{auth,models}.rs`, `src/cli/grokbot.rs`)** :
+  - Détection d'authentification (`XAI_API_KEY` / `GROK_API_KEY` et config CLI `~/.grokbot/`), support de `swarm-control auth status --runner grokbot [--json]` et contrôle `auth grokbot` dans `doctor`.
+  - Catalogue des modèles via `grokbot models --json` avec repli intégré xAI (`grok-4`, `grok-4-fast-*`, `grok-code-fast-1`, `grok-3*`), exposé par `swarm-control grokbot models [--free] [--refresh] [--json]`, `swarm-control grokbot doctor [--json]` et `list_agents { models: true, runner: "grokbot" }`.
+  - Logo vectoriel xAI Grok optimisé dans `assets/runners/grokbot.svg`.
+- **Cycle de vie des harnais (`src/binaries/harness.rs`, `src/cli/harness.rs`)** :
+  - Nouvelle commande `swarm-control harness status [runner] [--json]`, `install <runner> [--dry-run] [--json]` et `update <runner> [--dry-run] [--json]` pour les 6 harnais natifs (`claude`, `hermes`, `antigravity`, `autoclaw`, `opencode`, `grokbot`), avec plans d'installation/MAJ par OS et métadonnées prêtes pour l'UI (MCP Control).
+- **Tests E2E et unitaires (`tests/e2e/grokbot.rs`, `src/binaries/harness.rs`)** : couverture de `--mode` / `--mcp-config` / `--json-schema`, `grokbot models|doctor`, `auth status --runner grokbot`, `list_agents { models: true, runner: "grokbot" }` et `harness status|install|update --dry-run`.
+
+### Modifié
+
+- **Runner Grokbot (`src/runners/grokbot/envelope.rs`, `src/binaries/grokbot.rs`)** : `is_exhausted` sans allocation superflue, détection élargie des épuisements/503 (`insufficient credits`, `credits exhausted`, `service unavailable`, `503`), lecture des champs `output`/`content`/`message`, indice `GROK_API_KEY` et recherche de binaire étendue à `~/.cargo/bin` et `%LOCALAPPDATA%\Programs\grokbot`.
+- **Outils MCP (`src/tools/list_agents.rs`, `src/tools/agent_config.rs`)** : descriptions mises à jour pour mentionner Grokbot.
+
 ## [0.7.13] - 2026-12-12
 
 ### Modifié

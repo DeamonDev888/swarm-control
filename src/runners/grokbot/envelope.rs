@@ -19,6 +19,11 @@ const EXHAUST_PHRASES: &[&str] = &[
     "resource_exhausted",
     "quota exceeded",
     "quota_exceeded",
+    "insufficient credits",
+    "credits exhausted",
+    "service unavailable",
+    "http 503",
+    "status 503",
     "overloaded",
 ];
 
@@ -26,8 +31,15 @@ pub fn is_exhausted(result: &RunResult) -> bool {
     let Some(err) = result.error.as_deref() else {
         return false;
     };
-    let hay = format!("{err}\n{}", result.raw).to_ascii_lowercase();
-    EXHAUST_PHRASES.iter().any(|p| hay.contains(p))
+    contains_exhaust_phrase(err) || contains_exhaust_phrase(&result.raw)
+}
+
+fn contains_exhaust_phrase(text: &str) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    let low = text.to_ascii_lowercase();
+    EXHAUST_PHRASES.iter().any(|p| low.contains(p))
 }
 
 pub fn parse(out: &ProcOutput, timeout: Duration, model: Option<String>) -> RunResult {
@@ -57,12 +69,9 @@ fn from_envelope(
     session_id: Option<String>,
     model: Option<String>,
 ) -> RunResult {
-    let text = v
-        .get("result")
-        .or_else(|| v.get("response"))
-        .or_else(|| v.get("text"))
-        .or_else(|| v.get("reply"))
-        .and_then(Value::as_str)
+    let text = ["result", "response", "text", "reply", "output", "content", "message"]
+        .iter()
+        .find_map(|k| v.get(*k).and_then(Value::as_str))
         .unwrap_or("")
         .to_string();
     let is_error = v.get("is_error").and_then(Value::as_bool).unwrap_or(false)
@@ -146,6 +155,7 @@ fn with_actionable_hint(detail: String) -> String {
         || low.contains("unauthorized")
         || low.contains("unauthenticated")
         || low.contains("xai_api_key")
+        || low.contains("grok_api_key")
     {
         Some(
             "clé xAI manquante ou invalide — renseignez `XAI_API_KEY` dans `.env` ou l'environnement de l'agent.",

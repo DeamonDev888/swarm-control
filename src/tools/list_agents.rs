@@ -2,7 +2,7 @@
 
 use super::errors::invalid;
 use super::schema::{config_opt, runner_opt};
-use crate::agents::{self, AgentInfo, opencode_models, templates};
+use crate::agents::{self, AgentInfo, grokbot_models, opencode_models, templates};
 use crate::registry::{self, Status};
 use crate::{config, owners, sessions};
 use litemcp::prelude::*;
@@ -11,9 +11,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
 
-const DESCRIPTION: &str = "Liste les agents (Claude, Hermes, Antigravity, AutoClaw et OpenCode) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, \
+const DESCRIPTION: &str = "Liste les agents (Claude, Hermes, Antigravity, AutoClaw, OpenCode et Grokbot) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, \
     taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie. \
-    models:true liste le catalogue des modèles LLM d'un harnais (ex. runner:\"opencode\", free:true pour les modèles gratuits).";
+    models:true liste le catalogue des modèles LLM d'un harnais (ex. runner:\"opencode\" ou \"grokbot\", free:true pour les modèles gratuits).";
 
 #[derive(Deserialize)]
 struct Args {
@@ -42,7 +42,7 @@ pub fn register(builder: ServerBuilder) -> ServerBuilder {
         .opt(
             "models",
             zod::describe(
-                "Lister les modèles LLM disponibles (ex. runner:\"opencode\")",
+                "Lister les modèles LLM disponibles (ex. runner:\"opencode\" ou \"grokbot\")",
                 zod::boolean(),
             ),
         )
@@ -85,9 +85,13 @@ fn handle(a: Args) -> ToolResult {
                 };
                 opencode_models::list_json(&query).map_err(invalid)
             }
+            "grokbot" => {
+                let query = grokbot_models::ModelsQuery { free_only: a.free, refresh: a.refresh };
+                grokbot_models::list_json(&query).map_err(invalid)
+            }
             "autoclaw" => crate::agents::autoclaw::harness::models(None).map_err(invalid),
             other => Err(invalid(format!(
-                "models:true n'est supporté que pour runner:\"opencode\" ou \"autoclaw\" (reçu '{other}')"
+                "models:true n'est supporté que pour runner:\"opencode\", \"grokbot\" ou \"autoclaw\" (reçu '{other}')"
             ))),
         };
     }

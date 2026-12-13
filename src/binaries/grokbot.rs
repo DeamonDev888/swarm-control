@@ -28,7 +28,13 @@ pub fn grokbot_binary_in(env: &Lookup<'_>) -> PathBuf {
 
 fn default_install_exes(env: &Lookup<'_>) -> Vec<PathBuf> {
     if env.windows {
-        let mut out = vec![env.home.join(".grokbot").join("bin").join("grokbot.exe")];
+        let mut out = vec![
+            env.home.join(".grokbot").join("bin").join("grokbot.exe"),
+            env.home.join(".cargo").join("bin").join("grokbot.exe"),
+        ];
+        if let Some(local) = env.localappdata.as_deref() {
+            out.push(PathBuf::from(local).join("Programs").join("grokbot").join("grokbot.exe"));
+        }
         let roaming = env
             .appdata
             .as_deref()
@@ -40,6 +46,7 @@ fn default_install_exes(env: &Lookup<'_>) -> Vec<PathBuf> {
     } else {
         vec![
             env.home.join(".grokbot").join("bin").join("grokbot"),
+            env.home.join(".cargo").join("bin").join("grokbot"),
             env.home.join(".local").join("bin").join("grokbot"),
             env.home.join(".local").join("bin").join("grok"),
         ]

@@ -39,7 +39,10 @@ pub fn text() -> String {
          \x20 autoclaw <cmd>       harnais AutoClaw : profiles | inspect | launch | stop [--force] | adopt |\n\
          \x20                      purge | models [<profil>] | doctor | login | status | logout\n\
          \x20                      (profils isolés : un profil = un dossier = un compte ; AUTOCLAW_PROFILES_ROOT)\n\
-         \x20 opencode <cmd>       harnais OpenCode : models [provider] [--free] [--refresh] | doctor\n\n\
+         \x20 opencode <cmd>       harnais OpenCode : models [provider] [--free] [--refresh] | doctor\n\
+         \x20 grokbot <cmd>        harnais Grokbot : models [--free] [--refresh] | doctor\n\
+         \x20 harness <cmd>        cycle de vie des harnais : status [runner] | install <runner> [--dry-run] |\n\
+         \x20                      update <runner> [--dry-run]\n\n\
          --port N              port d'écoute (défaut: premier libre de 23080..=23099)\n\
          --host H              adresse d'écoute (défaut 127.0.0.1)\n\
          --workspace DIR       racine du workspace (.claude/, .mcp.json, bridge/)\n\

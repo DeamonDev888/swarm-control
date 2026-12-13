@@ -39,6 +39,8 @@ pub use claude::auth as claude_auth;
 pub use configs::get_configs;
 pub use create::{CreateArgs, Created, create};
 pub use delete::{Deleted, delete};
+pub use grokbot::auth as grokbot_auth;
+pub use grokbot::models as grokbot_models;
 pub use hermes::auth as hermes_auth;
 pub(crate) use hermes::yaml_model as hermes_yaml_model;
 pub use list::{AgentInfo, list};

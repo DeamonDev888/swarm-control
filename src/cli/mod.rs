@@ -22,6 +22,8 @@ mod compiled;
 mod config;
 mod doctor;
 mod exe;
+mod grokbot;
+mod harness;
 mod help;
 mod hermes;
 mod history;
@@ -100,7 +102,7 @@ fn wants_compiled_help(args: &[String]) -> bool {
     let mut is_passthrough = false;
     for arg in args {
         match arg.as_str() {
-            "hermes" | "autoclaw" | "opencode" => is_passthrough = true,
+            "hermes" | "autoclaw" | "opencode" | "grokbot" | "harness" => is_passthrough = true,
             "-h" | "--help" if !is_passthrough => return true,
             _ => {}
         }
@@ -179,6 +181,8 @@ fn run_with(default_agent: Option<String>, args: impl IntoIterator<Item = String
         Command::Hermes { args } => hermes::run(&options, agent, args),
         Command::Autoclaw { args } => autoclaw::run(&options, agent, args),
         Command::Opencode { args } => opencode::run(&options, args),
+        Command::Grokbot { args } => grokbot::run(&options, args),
+        Command::Harness { args } => harness::run(&options, args),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,

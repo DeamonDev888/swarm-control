@@ -4,6 +4,7 @@ mod antigravity;
 mod autoclaw;
 mod claude;
 mod grokbot;
+pub mod harness;
 mod hermes;
 mod opencode;
 mod path_lookup;

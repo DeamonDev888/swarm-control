@@ -80,7 +80,7 @@
           ]
         },
         "mode": {
-          "description": "AutoClaw (yolo, build, edit, plan, guarded), Antigravity (accept-edits, auto, plan) ou OpenCode (nom d'agent OpenCode, ex. build, plan)",
+          "description": "AutoClaw (yolo, build, edit, plan, guarded), Antigravity (accept-edits, auto, plan), OpenCode ou Grokbot (ex. build, plan, auto)",
           "enum": [
             "yolo",
             "build",
@@ -440,7 +440,7 @@
     "name": "delete_agent"
   },
   {
-    "description": "Liste les agents (Claude, Hermes, Antigravity, AutoClaw et OpenCode) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie. models:true liste le catalogue des modèles LLM d'un harnais (ex. runner:\"opencode\", free:true pour les modèles gratuits).",
+    "description": "Liste les agents (Claude, Hermes, Antigravity, AutoClaw, OpenCode et Grokbot) avec leur état de session, leur run en cours, leur classe (logo) et, s'ils sont résidents, l'instance et l'URL qui les héberge. details:true ajoute modèle, MCP, taille du prompt. templates:true liste à la place les modèles d'agents (intégrés et surcharges de <workspace>/templates/) : nom, description, classe, variables requises, serveurs MCP attendus et défauts ; create_agent {template} les instancie. models:true liste le catalogue des modèles LLM d'un harnais (ex. runner:\"opencode\" ou \"grokbot\", free:true pour les modèles gratuits).",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -466,7 +466,7 @@
           ]
         },
         "models": {
-          "description": "Lister les modèles LLM disponibles (ex. runner:\"opencode\")",
+          "description": "Lister les modèles LLM disponibles (ex. runner:\"opencode\" ou \"grokbot\")",
           "type": [
             "boolean",
             "null"

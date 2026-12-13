@@ -1,8 +1,8 @@
 //! Cycle de vie, sessions, MCP, fallback 429, `copyEnvFrom` et résilience d'un agent Grokbot.
 
-use crate::harness::start;
+use crate::harness::{cli, start};
 use crate::rpc::{call, lease_file, ok, session_of};
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[test]
 fn grokbot_agent_lifecycle_sessions_and_config() {
@@ -302,4 +302,115 @@ fn grokbot_anonymous_and_parallel_tasks() {
     );
     assert_eq!(batch["completed"], 2, "{batch}");
     assert_eq!(batch["failed"], 0, "{batch}");
+}
+
+#[test]
+fn grokbot_mode_mcp_config_and_json_schema_forwarded() {
+    let h = start(&[]);
+    ok(
+        &h,
+        "create_agent",
+        json!({
+            "name": "gbflags",
+            "runner": "grokbot",
+            "prompt": "Tu es GbFlags.",
+            "model": "grok-4"
+        }),
+    );
+    ok(
+        &h,
+        "agent_config",
+        json!({
+            "action": "set",
+            "name": "gbflags",
+            "mode": "plan",
+            "mcpServers": ["db"],
+            "env": {"GROKBOT_JSON_SCHEMA": "{\"type\":\"object\"}"}
+        }),
+    );
+
+    let res = ok(
+        &h,
+        "run_agent",
+        json!({"runner": "grokbot", "agentName": "gbflags", "prompt": "vérifie les drapeaux"}),
+    );
+    let text = res["result"].as_str().unwrap();
+    assert!(text.contains("|mode:plan"), "{text}");
+    assert!(text.contains("|mcp:") && text.contains(".mcp.gbflags.json"), "{text}");
+    assert!(text.contains("|schema:{\"type\":\"object\"}"), "{text}");
+}
+
+#[test]
+fn grokbot_models_doctor_and_auth_cli_and_mcp() {
+    let h = start(&[]);
+    std::fs::write(h.ws.join(".env"), "XAI_API_KEY=xai-test-key-999\n").unwrap();
+
+    // MCP : list_agents { models: true, runner: "grokbot" }
+    let mcp_all = ok(&h, "list_agents", json!({"models": true, "runner": "grokbot"}));
+    assert_eq!(mcp_all["runner"], "grokbot");
+    assert_eq!(mcp_all["source"], "cli");
+    assert_eq!(mcp_all["count"], 2, "{mcp_all}");
+
+    // MCP : list_agents { models: true, runner: "grokbot", free: true }
+    let mcp_free =
+        ok(&h, "list_agents", json!({"models": true, "runner": "grokbot", "free": true}));
+    assert_eq!(mcp_free["count"], 1, "{mcp_free}");
+    assert_eq!(mcp_free["models"][0]["id"], "grok-4-free");
+
+    // CLI : swarm-control grokbot models --free --json
+    let (code, stdout, stderr) = cli(&h, &["grokbot", "models", "--free", "--json"]);
+    assert_eq!(code, 0, "stderr={stderr}");
+    let doc: Value = serde_json::from_str(&stdout).expect("json valide");
+    assert_eq!(doc["runner"], "grokbot");
+    assert_eq!(doc["count"], 1, "{doc}");
+    assert_eq!(doc["models"][0]["id"], "grok-4-free");
+
+    // CLI : swarm-control grokbot doctor --json
+    let (dcode, dstdout, dstderr) = cli(&h, &["grokbot", "doctor", "--json"]);
+    assert_eq!(dcode, 0, "stderr={dstderr}");
+    let ddoc: Value = serde_json::from_str(&dstdout).expect("json valide");
+    assert_eq!(ddoc["runner"], "grokbot");
+    assert_eq!(ddoc["installed"], true);
+    assert_eq!(ddoc["authenticated"], true);
+    assert_eq!(ddoc["apiKeyVar"], "XAI_API_KEY");
+
+    // CLI : swarm-control auth status --runner grokbot --json
+    let (acode, astdout, astderr) = cli(&h, &["auth", "status", "--runner", "grokbot", "--json"]);
+    assert_eq!(acode, 0, "stderr={astderr}");
+    let adoc: Value = serde_json::from_str(&astdout).expect("json valide");
+    assert_eq!(adoc["runner"], "grokbot");
+    assert_eq!(adoc["authenticated"], true);
+    assert_eq!(adoc["source"], "api_key");
+
+    // CLI : swarm-control harness status / install --dry-run / update --dry-run
+    let (hcode, hstdout, hstderr) = cli(&h, &["harness", "status", "--json"]);
+    assert_eq!(hcode, 0, "stderr={hstderr}");
+    let hdoc: Value = serde_json::from_str(&hstdout).expect("json valide");
+    assert_eq!(hdoc["count"], 6, "{hdoc}");
+    assert!(
+        hdoc["harnesses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["runner"] == "grokbot" && x["autoInstallable"] == true),
+        "{hdoc}"
+    );
+
+    let (icode, istdout, istderr) =
+        cli(&h, &["harness", "install", "grokbot", "--dry-run", "--json"]);
+    assert_eq!(icode, 0, "stderr={istderr}");
+    let idoc: Value = serde_json::from_str(&istdout).expect("json valide");
+    assert_eq!(idoc["runner"], "grokbot");
+    assert_eq!(idoc["action"], "install");
+    assert_eq!(idoc["dryRun"], true);
+    assert_eq!(idoc["ok"], true);
+    assert!(idoc["command"].as_str().unwrap().contains("grokbot@latest"), "{idoc}");
+
+    let (ucode, ustdout, ustderr) =
+        cli(&h, &["harness", "update", "grokbot", "--dry-run", "--json"]);
+    assert_eq!(ucode, 0, "stderr={ustderr}");
+    let udoc: Value = serde_json::from_str(&ustdout).expect("json valide");
+    assert_eq!(udoc["action"], "update");
+    assert_eq!(udoc["dryRun"], true);
+    assert_eq!(udoc["ok"], true);
 }

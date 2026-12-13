@@ -145,6 +145,10 @@ pub enum Command {
     Autoclaw { args: Vec<String> },
     /// `opencode <cmd> [args…]` : harnais OpenCode — `models [--free] [--refresh] [provider]`, `doctor`.
     Opencode { args: Vec<String> },
+    /// `grokbot <cmd> [args…]` : harnais Grokbot — `models [--free] [--refresh]`, `doctor`.
+    Grokbot { args: Vec<String> },
+    /// `harness <cmd> [args…]` : cycle de vie des harnais — `status`, `install`, `update`.
+    Harness { args: Vec<String> },
 }
 
 impl Command {
@@ -169,6 +173,8 @@ impl Command {
             Command::Hermes { .. } => "hermes",
             Command::Autoclaw { .. } => "autoclaw",
             Command::Opencode { .. } => "opencode",
+            Command::Grokbot { .. } => "grokbot",
+            Command::Harness { .. } => "harness",
         }
     }
 
@@ -218,6 +224,8 @@ enum Kind {
     Hermes,
     Autoclaw,
     Opencode,
+    Grokbot,
+    Harness,
 }
 
 impl Kind {
@@ -242,6 +250,8 @@ impl Kind {
             "hermes" => Kind::Hermes,
             "autoclaw" => Kind::Autoclaw,
             "opencode" => Kind::Opencode,
+            "grokbot" => Kind::Grokbot,
+            "harness" => Kind::Harness,
             other => return Err(format!("commande inconnue: {other} (voir --help)")),
         })
     }
@@ -280,8 +290,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
     let mut positional: Vec<String> = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
-        if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode))
-            && !positional.is_empty()
+        if matches!(
+            kind,
+            Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode | Kind::Grokbot | Kind::Harness)
+        ) && !positional.is_empty()
         {
             positional.push(arg);
             continue;
@@ -361,21 +373,48 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
             }
             "--file" | "-f" => command_options.file = Some(value(&mut args, "--file")?),
             "--help" | "-h" => {
-                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode)) {
+                if matches!(
+                    kind,
+                    Some(
+                        Kind::Hermes
+                            | Kind::Autoclaw
+                            | Kind::Opencode
+                            | Kind::Grokbot
+                            | Kind::Harness
+                    )
+                ) {
                     positional.push(arg);
                 } else {
                     return Ok(Parsed::Help);
                 }
             }
             "--version" | "-V" => {
-                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode)) {
+                if matches!(
+                    kind,
+                    Some(
+                        Kind::Hermes
+                            | Kind::Autoclaw
+                            | Kind::Opencode
+                            | Kind::Grokbot
+                            | Kind::Harness
+                    )
+                ) {
                     positional.push(arg);
                 } else {
                     return Ok(Parsed::Version);
                 }
             }
             other if other.starts_with('-') && other.len() > 1 => {
-                if matches!(kind, Some(Kind::Hermes | Kind::Autoclaw | Kind::Opencode)) {
+                if matches!(
+                    kind,
+                    Some(
+                        Kind::Hermes
+                            | Kind::Autoclaw
+                            | Kind::Opencode
+                            | Kind::Grokbot
+                            | Kind::Harness
+                    )
+                ) {
                     positional.push(other.to_string());
                 } else {
                     return Err(format!("option inconnue: {other} (voir --help)"));
@@ -549,6 +588,24 @@ fn build(
                 );
             }
             Command::Opencode { args: positional.to_vec() }
+        }
+        Kind::Grokbot => {
+            if positional.is_empty() {
+                return Err(
+                    "grokbot attend une sous-commande : grokbot models [--free] [--refresh] | doctor"
+                        .into(),
+                );
+            }
+            Command::Grokbot { args: positional.to_vec() }
+        }
+        Kind::Harness => {
+            if positional.is_empty() {
+                return Err(
+                    "harness attend une sous-commande : harness status | install <runner> [--dry-run] | update <runner> [--dry-run]"
+                        .into(),
+                );
+            }
+            Command::Harness { args: positional.to_vec() }
         }
     })
 }
@@ -1048,6 +1105,8 @@ mod tests {
             "hermes",
             "autoclaw",
             "opencode",
+            "grokbot",
+            "harness",
         ];
         let mut triees = documentees.clone();
         triees.sort();
@@ -1079,15 +1138,26 @@ mod tests {
             reste = &apres[nom.len().max(1)..];
         }
         options.sort();
-        // Options des sous-commandes de harnais (`opencode models [--free] [--refresh]`) :
-        // relayées telles quelles au parseur du harnais, donc absentes du premier niveau.
-        let relayees = ["free", "refresh"];
+        // Options des sous-commandes de harnais (`opencode models [--free] [--refresh]`,
+        // `harness install|update [--dry-run]`) : relayées telles quelles au parseur du harnais.
+        let relayees = ["free", "refresh", "dry-run"];
         for nom in relayees {
             assert!(options.iter().any(|o| o == nom), "--{nom} n'est plus documentée");
             let long = format!("--{nom}");
-            match command(&["opencode", "models", long.as_str()]) {
-                Command::Opencode { args } => assert!(args.contains(&long), "{long} non relayée"),
-                autre => panic!("opencode models {long} : {autre:?}"),
+            if nom == "dry-run" {
+                match command(&["harness", "install", "grokbot", long.as_str()]) {
+                    Command::Harness { args } => {
+                        assert!(args.contains(&long), "{long} non relayée")
+                    }
+                    autre => panic!("harness install grokbot {long} : {autre:?}"),
+                }
+            } else {
+                match command(&["opencode", "models", long.as_str()]) {
+                    Command::Opencode { args } => {
+                        assert!(args.contains(&long), "{long} non relayée")
+                    }
+                    autre => panic!("opencode models {long} : {autre:?}"),
+                }
             }
         }
         options.retain(|o| !relayees.contains(&o.as_str()));

@@ -26,6 +26,7 @@ pub fn run(options: &Options, ws: &Path) -> Result<(), String> {
     claude_auth(&mut checks);
     hermes_auth(&mut checks);
     antigravity_auth(&mut checks);
+    grokbot_auth(&mut checks, ws);
     registry(&mut checks);
     instances(&mut checks);
     advertised_agents(&mut checks);
@@ -241,6 +242,27 @@ fn antigravity_auth(checks: &mut Checks) {
             "auth antigravity",
             "CLI `agy` absent (installer via https://antigravity.google/cli/install.sh)",
         );
+    }
+}
+
+fn grokbot_auth(checks: &mut Checks, ws: &Path) {
+    let status = crate::agents::grokbot_auth::account_status();
+    if let Some(var) = &status.api_key_var {
+        checks.ok("auth grokbot", format!("clé API ({var})"));
+    } else if let Some(cfg) = &status.config_path {
+        checks.ok("auth grokbot", format!("config CLI ({})", cfg.display()));
+    } else if agents::list(ws).iter().any(|a| a.runner == Runner::Grokbot) {
+        checks.warn(
+            "auth grokbot",
+            "non authentifié — définis `XAI_API_KEY` dans `.env` ou configure le CLI `grokbot`",
+        );
+    } else if status.installed {
+        checks.ok(
+            "auth grokbot",
+            "aucun agent Grokbot (définis `XAI_API_KEY` dans `.env` pour l'activer)",
+        );
+    } else {
+        checks.ok("auth grokbot", "CLI `grokbot` absent (définis GROKBOT_BIN et XAI_API_KEY)");
     }
 }
 

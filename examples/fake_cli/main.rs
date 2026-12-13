@@ -37,6 +37,12 @@ fn main() {
         );
         return;
     }
+    if args.is_grokbot() && args.list.first().map(String::as_str) == Some("models") {
+        println!(
+            "{{\"models\":[{{\"id\":\"grok-4\",\"name\":\"Grok 4\",\"provider\":\"xai\",\"contextLimit\":256000,\"outputLimit\":64000,\"reasoning\":true,\"vision\":true,\"toolcall\":true}},{{\"id\":\"grok-4-free\",\"name\":\"Grok 4 Free\",\"provider\":\"xai\",\"free\":true,\"contextLimit\":128000,\"outputLimit\":32000,\"reasoning\":true,\"vision\":false,\"toolcall\":true}}]}}"
+        );
+        return;
+    }
     let prompt = if args.is_antigravity() || args.is_grokbot() {
         args.after("-p").unwrap_or_default()
     } else if args.is_opencode() {

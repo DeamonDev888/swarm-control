@@ -3,7 +3,7 @@
 use super::args::Options;
 use super::{hermes, output};
 use crate::agents::claude_auth::{self, AuthSource, LoginOptions};
-use crate::agents::{Runner, antigravity_auth, auth_session, hermes_auth};
+use crate::agents::{Runner, antigravity_auth, auth_session, grokbot_auth, hermes_auth};
 use serde_json::json;
 
 pub fn run(
@@ -23,10 +23,7 @@ pub fn run(
         Some(Runner::Opencode) => {
             Err("auth: OpenCode gère ses identifiants via `opencode auth login` ou `.env`.".into())
         }
-        Some(Runner::Grokbot) => {
-            Err("auth: Grokbot utilise `XAI_API_KEY` dans `.env` ou la config du CLI `grokbot`."
-                .into())
-        }
+        Some(Runner::Grokbot) => run_grokbot(options, action),
     }
 }
 
@@ -363,6 +360,51 @@ fn print_antigravity_status(status: &antigravity_auth::AccountStatus) {
         for u in &status.usage {
             let reset = u.reset_at.as_deref().map(|r| format!(" (reset {r})")).unwrap_or_default();
             println!("  - {} · {} : {}{reset}", u.group, u.metric, u.remaining);
+        }
+    }
+}
+
+fn run_grokbot(options: &Options, action: &str) -> Result<(), String> {
+    match action {
+        "status" => {
+            let status = grokbot_auth::account_status();
+            if options.json {
+                output::json(&status.to_json());
+            } else {
+                println!(
+                    "binaire       : {} ({})",
+                    status.binary.display(),
+                    if status.installed { "OK" } else { "absent" }
+                );
+                println!(
+                    "clé API       : {}",
+                    status.api_key_var.as_deref().unwrap_or("absente")
+                );
+                println!(
+                    "config CLI    : {}",
+                    status
+                        .config_path
+                        .as_ref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| "absente".into())
+                );
+                println!("source active : {}", status.source.as_str());
+            }
+            if status.authenticated() {
+                Ok(())
+            } else {
+                Err(
+                    "aucune authentification Grokbot active — définis `XAI_API_KEY` (ou `GROK_API_KEY`) dans `.env` ou configure le CLI `grokbot`."
+                        .into(),
+                )
+            }
+        }
+        "login" | "logout" => Err(
+            "auth: Grokbot s'authentifie via `XAI_API_KEY` dans `.env` ou la config du CLI `grokbot` (`grokbot auth`)."
+                .into(),
+        ),
+        other => {
+            Err(format!("auth: action inconnue '{other}' (attendu : login | status | logout)"))
         }
     }
 }

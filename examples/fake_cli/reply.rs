@@ -138,12 +138,24 @@ pub fn answer(args: &Args, prompt: &str) {
 
 /// Réponse « écho » : permet aux tests de vérifier ce que le serveur a transmis.
 fn echo_text(args: &Args, prompt: &str, resume: Option<&str>, token: &str) -> String {
-    format!(
+    let mut base = format!(
         "echo:{}|resumed:{}|model:{}|agent:{}|token:{}",
         prompt.trim(),
         resume.unwrap_or("none"),
         args.after("--model").unwrap_or_else(|| "-".into()),
         std::env::var("SWARM_AGENT_NAME").unwrap_or_default(),
         token
-    )
+    );
+    if args.is_grokbot() {
+        if let Some(mode) = args.after("--mode") {
+            base.push_str(&format!("|mode:{mode}"));
+        }
+        if let Some(mcp) = args.after("--mcp-config") {
+            base.push_str(&format!("|mcp:{mcp}"));
+        }
+        if let Some(schema) = args.after("--json-schema") {
+            base.push_str(&format!("|schema:{schema}"));
+        }
+    }
+    base
 }
