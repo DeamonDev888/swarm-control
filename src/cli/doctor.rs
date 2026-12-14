@@ -140,7 +140,8 @@ fn mcp_config(checks: &mut Checks, ws: &Path) {
         },
         Err(_) => checks.warn(".mcp.json", "absent (les agents n'auront aucun serveur MCP)"),
     }
-    let global_gemini = crate::config::home_dir().join(".gemini").join("config").join("mcp_config.json");
+    let global_gemini =
+        crate::config::home_dir().join(".gemini").join("config").join("mcp_config.json");
     antigravity_shared_bearer_check(checks, ws, &global_gemini);
 }
 
@@ -194,20 +195,16 @@ fn hardcoded_bearer_servers(text: &str) -> Vec<String> {
     };
     let mut found = Vec::new();
     for (name, cfg) in servers {
-        let in_headers = cfg
-            .get("headers")
-            .and_then(Value::as_object)
-            .is_some_and(|headers| {
-                headers.iter().any(|(k, v)| {
-                    k.eq_ignore_ascii_case("authorization")
-                        && v.as_str().is_some_and(is_hardcoded_bearer_value)
-                })
-            });
+        let in_headers = cfg.get("headers").and_then(Value::as_object).is_some_and(|headers| {
+            headers.iter().any(|(k, v)| {
+                k.eq_ignore_ascii_case("authorization")
+                    && v.as_str().is_some_and(is_hardcoded_bearer_value)
+            })
+        });
         let in_args = cfg.get("args").and_then(Value::as_array).is_some_and(|args| {
             args.iter().filter_map(Value::as_str).any(|arg| {
                 arg.split_once(':').is_some_and(|(k, v)| {
-                    k.trim().eq_ignore_ascii_case("authorization")
-                        && is_hardcoded_bearer_value(v)
+                    k.trim().eq_ignore_ascii_case("authorization") && is_hardcoded_bearer_value(v)
                 })
             })
         });
@@ -239,16 +236,12 @@ fn contains_env_var(s: &str) -> bool {
         if bytes.get(i + 1) == Some(&b'{') {
             if let Some(end) = s[i + 2..].find('}') {
                 let name = &s[i + 2..i + 2 + end];
-                if !name.is_empty()
-                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                if !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
                 {
                     return true;
                 }
             }
-        } else if bytes
-            .get(i + 1)
-            .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
-        {
+        } else if bytes.get(i + 1).is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_') {
             return true;
         }
     }
@@ -643,7 +636,10 @@ mod tests {
 
         let mut checks = Checks::default();
         antigravity_shared_bearer_check(&mut checks, &ws, &global_gemini);
-        assert!(checks.lines.is_empty(), "un seul agent Antigravity ne doit pas déclencher d'alerte");
+        assert!(
+            checks.lines.is_empty(),
+            "un seul agent Antigravity ne doit pas déclencher d'alerte"
+        );
 
         // 2e agent Antigravity : déclenche un `✗` non bloquant.
         let p2 = crate::agents::antigravity_prompt_path(&ws, "agy2");

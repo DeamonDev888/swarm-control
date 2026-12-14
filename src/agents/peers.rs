@@ -388,8 +388,7 @@ mod tests {
 
     #[test]
     fn antigravity_generates_stdio_proxy_for_http_servers_with_env_headers() {
-        let ws =
-            std::env::temp_dir().join(format!("swarm-agy-proxy-{}", std::process::id()));
+        let ws = std::env::temp_dir().join(format!("swarm-agy-proxy-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&ws);
         let settings = crate::agents::paths::antigravity_settings_path(&ws, "alpha");
         std::fs::create_dir_all(settings.parent().unwrap()).unwrap();

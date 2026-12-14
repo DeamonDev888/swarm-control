@@ -42,6 +42,7 @@ Commandes d'instance :
   grokbot <cmd>        harnais Grokbot : models [--free] [--refresh] | doctor
   harness <cmd>        cycle de vie des harnais : status [runner] | install <runner> [--dry-run] |
                        update <runner> [--dry-run]
+  mcp-proxy <url>      pont stdio ↔ MCP HTTP avec expansion `${VAR}` (--header "K: V" répétable)
 
 --port N              port d'écoute (défaut: premier libre de 23080..=23099)
 --host H              adresse d'écoute (défaut 127.0.0.1)

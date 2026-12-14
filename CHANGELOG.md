@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.16] - 2026-12-14
+
+### Corrigé
+
+- **Gate CI / Release (`cargo fmt`, `tests/golden/help.txt`)** : formatage `rustfmt` des fichiers ajoutés/modifiés en `0.7.15` et mise à jour de la référence golden `--help` (`mcp-proxy`).
+
 ## [0.7.15] - 2026-12-14
 
 ### Ajouté

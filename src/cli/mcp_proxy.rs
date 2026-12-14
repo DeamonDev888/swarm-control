@@ -142,7 +142,8 @@ pub fn serve_stdio<R: BufRead, W: Write>(
     let mut line = String::new();
     loop {
         line.clear();
-        let n = reader.read_line(&mut line).map_err(|e| format!("mcp-proxy: lecture stdin: {e}"))?;
+        let n =
+            reader.read_line(&mut line).map_err(|e| format!("mcp-proxy: lecture stdin: {e}"))?;
         if n == 0 {
             break;
         }
@@ -305,8 +306,8 @@ fn post_plain_http(
             }
         }
     }
-    let mut stream = stream
-        .map_err(|e| format!("connexion {}:{}: {e}", endpoint.host, endpoint.port))?;
+    let mut stream =
+        stream.map_err(|e| format!("connexion {}:{}: {e}", endpoint.host, endpoint.port))?;
     stream.set_read_timeout(Some(timeout)).map_err(|e| e.to_string())?;
     stream.set_write_timeout(Some(timeout)).map_err(|e| e.to_string())?;
 
@@ -375,15 +376,19 @@ impl TempCurlConfig {
         timeout: Duration,
     ) -> Result<Self, String> {
         let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir()
-            .join(format!("swarm-mcp-proxy-{}-{seq}.cfg", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("swarm-mcp-proxy-{}-{seq}.cfg", std::process::id()));
         let mut content = String::new();
         content.push_str(&format!("url = \"{}\"\n", escape_curl_cfg(&endpoint.url)));
         content.push_str(&format!("max-time = {}\n", timeout.as_secs().max(1)));
         content.push_str("header = \"Content-Type: application/json\"\n");
         content.push_str("header = \"Accept: application/json, text/event-stream\"\n");
         for (name, value) in headers {
-            content.push_str(&format!("header = \"{}: {}\"\n", escape_curl_cfg(name), escape_curl_cfg(value)));
+            content.push_str(&format!(
+                "header = \"{}: {}\"\n",
+                escape_curl_cfg(name),
+                escape_curl_cfg(value)
+            ));
         }
         if let Some(sid) = session_id {
             content.push_str(&format!("header = \"Mcp-Session-Id: {}\"\n", escape_curl_cfg(sid)));
@@ -515,10 +520,7 @@ mod tests {
     #[test]
     fn expands_env_placeholders_in_headers() {
         let headers = parse_headers_with(
-            &[
-                "Authorization: Bearer ${ARENA_TOKEN}".into(),
-                "X-Tenant: static".into(),
-            ],
+            &["Authorization: Bearer ${ARENA_TOKEN}".into(), "X-Tenant: static".into()],
             |s| s.replace("${ARENA_TOKEN}", "secret-42"),
         )
         .unwrap();
@@ -538,7 +540,8 @@ mod tests {
 
     #[test]
     fn extracts_sse_and_json_responses() {
-        let sse = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"ok\":true}}\n\n";
+        let sse =
+            "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"ok\":true}}\n\n";
         assert_eq!(
             extract_response_messages("text/event-stream; charset=utf-8", sse),
             vec![r#"{"id":1,"jsonrpc":"2.0","result":{"ok":true}}"#]
