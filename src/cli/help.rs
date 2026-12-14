@@ -42,7 +42,8 @@ pub fn text() -> String {
          \x20 opencode <cmd>       harnais OpenCode : models [provider] [--free] [--refresh] | doctor\n\
          \x20 grokbot <cmd>        harnais Grokbot : models [--free] [--refresh] | doctor\n\
          \x20 harness <cmd>        cycle de vie des harnais : status [runner] | install <runner> [--dry-run] |\n\
-         \x20                      update <runner> [--dry-run]\n\n\
+         \x20                      update <runner> [--dry-run]\n\
+         \x20 mcp-proxy <url>      pont stdio ↔ MCP HTTP avec expansion `${{VAR}}` (--header \"K: V\" répétable)\n\n\
          --port N              port d'écoute (défaut: premier libre de 23080..=23099)\n\
          --host H              adresse d'écoute (défaut 127.0.0.1)\n\
          --workspace DIR       racine du workspace (.claude/, .mcp.json, bridge/)\n\

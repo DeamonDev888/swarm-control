@@ -19,8 +19,8 @@ pub fn token() -> Option<String> {
 /// Ajoute le contrôle `Authorization: Bearer <token>` au serveur MCP (si un jeton est posé).
 pub fn guard(builder: ServerBuilder, token: Option<&str>) -> ServerBuilder {
     let Some(expected) = token.map(str::to_string) else { return builder };
-    builder.on_request(move |ctx| {
-        let got = ctx.header("Authorization").and_then(|v| v.strip_prefix("Bearer "));
+    builder.allow_preflight_header("Authorization").on_request(move |ctx| {
+        let got = ctx.header("Authorization").and_then(strip_bearer_scheme);
         match got {
             Some(value) if constant_time_eq(value.as_bytes(), expected.as_bytes()) => Ok(()),
             _ => Err(RequestRejection::unauthorized("jeton requis (Authorization: Bearer)")
@@ -40,14 +40,24 @@ pub fn check_exposure(host: &str, token: Option<&str>) -> Result<(), String> {
     ))
 }
 
-/// Vérifie l'en-tête `Authorization` d'une requête du pont.
+/// Vérifie l'en-tête `Authorization` d'une requête du pont (schéma `Bearer` insensible à la casse, RFC 6750).
 pub fn authorized(header: Option<&str>, token: Option<&str>) -> bool {
     match token {
         None => true,
         Some(expected) => header
-            .and_then(|v| v.strip_prefix("Bearer "))
+            .and_then(strip_bearer_scheme)
             .is_some_and(|got| constant_time_eq(got.as_bytes(), expected.as_bytes())),
     }
+}
+
+/// Extrait le jeton après le schéma `Bearer ` (insensible à la casse, RFC 6750 §2.1).
+fn strip_bearer_scheme(header: &str) -> Option<&str> {
+    let trimmed = header.trim();
+    if trimmed.len() < 7 || !trimmed[..7].eq_ignore_ascii_case("bearer ") {
+        return None;
+    }
+    let token = trimmed[7..].trim();
+    (!token.is_empty()).then_some(token)
 }
 
 fn is_loopback(host: &str) -> bool {
@@ -92,6 +102,7 @@ mod tests {
         assert!(!constant_time_eq(b"abc", b"ab"));
         assert!(authorized(None, None));
         assert!(authorized(Some("Bearer x"), Some("x")));
+        assert!(authorized(Some("bearer x"), Some("x")));
         assert!(!authorized(Some("Bearer y"), Some("x")));
         assert!(!authorized(Some("x"), Some("x")));
     }

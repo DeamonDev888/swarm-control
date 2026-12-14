@@ -27,6 +27,7 @@ mod harness;
 mod help;
 mod hermes;
 mod history;
+mod mcp_proxy;
 mod memory;
 mod opencode;
 mod output;
@@ -183,6 +184,7 @@ fn run_with(default_agent: Option<String>, args: impl IntoIterator<Item = String
         Command::Opencode { args } => opencode::run(&options, args),
         Command::Grokbot { args } => grokbot::run(&options, args),
         Command::Harness { args } => harness::run(&options, args),
+        Command::McpProxy { url, headers } => mcp_proxy::run(url, headers, options.timeout_ms),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -269,6 +271,10 @@ mod tests {
         assert!(!Command::Runs.needs_agent());
         assert!(!Command::Build { agent: "a".into(), offline: false, path: None }.needs_agent());
         assert!(!Command::Doctor.needs_agent());
+        assert!(
+            !Command::McpProxy { url: "http://127.0.0.1:4000/mcp".into(), headers: Vec::new() }
+                .needs_agent()
+        );
         assert!(
             !Command::Auth {
                 action: "status".into(),

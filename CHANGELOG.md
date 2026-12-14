@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.15] - 2026-12-14
+
+### Ajouté
+
+- **Sous-commande native `swarm-control mcp-proxy <url> [--header "K: V"]…` (`src/cli/mcp_proxy.rs`)** : pont stdio ↔ MCP Streamable HTTP avec expansion dynamique des `${VAR}` / `$VAR` depuis l'environnement du process, propagation de `Mcp-Session-Id`, support `application/json`, `text/event-stream` (SSE), `Transfer-Encoding: chunked` et repli `https://` via `curl -K` (sans secret dans `argv`).
+- **Proxification automatique pour Antigravity (`src/agents/peers.rs`)** : `peers::antigravity()` génère automatiquement dans `.agents/mcp_config.json` l'entrée stdio `swarm-control mcp-proxy …` pour tout serveur HTTP du `.mcp.json` dont `headers` contient un `${VAR}`, sans écraser les entrées manuelles de l'utilisateur et en nettoyant les proxys obsolètes au rafraîchissement suivant.
+- **Contrôle `doctor` sur les Bearer partagés Antigravity (`src/cli/doctor.rs`)** : `mcp_config` remonte un `✗ mcp antigravity` si au moins 2 agents Antigravity coexistent dans le workspace et qu'un header `Authorization: Bearer …` codé en dur est détecté dans `.agents/mcp_config.json` ou `~/.gemini/config/mcp_config.json`.
+
+### Modifié
+
+- **Alignement `litemcp` `0.12.5` (`Cargo.toml`, `src/server/auth.rs`)** : mise à jour vers `litemcp = "0.12.5"` (Bearer RFC 6750), schéma `Bearer ` insensible à la casse dans `server::auth` et `.allow_preflight_header("Authorization")` dans `guard()`.
+
 ## [0.7.14] - 2026-12-13
 
 ### Ajouté

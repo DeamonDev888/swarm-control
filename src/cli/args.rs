@@ -149,6 +149,8 @@ pub enum Command {
     Grokbot { args: Vec<String> },
     /// `harness <cmd> [args…]` : cycle de vie des harnais — `status`, `install`, `update`.
     Harness { args: Vec<String> },
+    /// `mcp-proxy <url> [--header "K: V"]…` : pont stdio ↔ MCP HTTP avec expansion `${VAR}`.
+    McpProxy { url: String, headers: Vec<String> },
 }
 
 impl Command {
@@ -175,6 +177,7 @@ impl Command {
             Command::Opencode { .. } => "opencode",
             Command::Grokbot { .. } => "grokbot",
             Command::Harness { .. } => "harness",
+            Command::McpProxy { .. } => "mcp-proxy",
         }
     }
 
@@ -226,6 +229,7 @@ enum Kind {
     Opencode,
     Grokbot,
     Harness,
+    McpProxy,
 }
 
 impl Kind {
@@ -252,6 +256,7 @@ impl Kind {
             "opencode" => Kind::Opencode,
             "grokbot" => Kind::Grokbot,
             "harness" => Kind::Harness,
+            "mcp-proxy" => Kind::McpProxy,
             other => return Err(format!("commande inconnue: {other} (voir --help)")),
         })
     }
@@ -281,6 +286,8 @@ struct CommandOptions {
     email: Option<String>,
     /// `autoclaw stop <profil> --force` (aussi accepté avant la sous-commande).
     force: bool,
+    /// `mcp-proxy <url> --header "K: V"` (répétable).
+    headers: Vec<String>,
 }
 
 pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
@@ -372,6 +379,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
                 command_options.before = Some(parse_before(&value(&mut args, "--before")?)?)
             }
             "--file" | "-f" => command_options.file = Some(value(&mut args, "--file")?),
+            "--header" | "-H" => command_options.headers.push(value(&mut args, "--header")?),
             "--help" | "-h" => {
                 if matches!(
                     kind,
@@ -478,6 +486,7 @@ fn build(
         sso,
         email,
         force,
+        headers,
     } = command_options;
     Ok(match kind {
         Kind::Serve => unreachable!("serve est traité avant build"),
@@ -607,6 +616,14 @@ fn build(
             }
             Command::Harness { args: positional.to_vec() }
         }
+        Kind::McpProxy => Command::McpProxy {
+            url: one(
+                positional,
+                "mcp-proxy",
+                "une URL : mcp-proxy <url> [--header \"Authorization: Bearer ${VAR}\"]",
+            )?,
+            headers,
+        },
     })
 }
 
@@ -1107,6 +1124,7 @@ mod tests {
             "opencode",
             "grokbot",
             "harness",
+            "mcp-proxy",
         ];
         let mut triees = documentees.clone();
         triees.sort();
@@ -1175,6 +1193,7 @@ mod tests {
             "every",
             "file",
             "force",
+            "header",
             "headless",
             "help",
             "host",
@@ -1304,5 +1323,31 @@ mod tests {
         }
         let err = run(&["hermes"]).unwrap_err();
         assert!(err.contains("hermes attend une sous-commande"), "{err}");
+    }
+
+    #[test]
+    fn mcp_proxy_parses_url_and_repeatable_headers() {
+        match command(&[
+            "mcp-proxy",
+            "http://127.0.0.1:4000/mcp",
+            "--header",
+            "Authorization: Bearer ${ARENA_TOKEN}",
+            "-H",
+            "X-Tenant: ${TENANT}",
+        ]) {
+            Command::McpProxy { url, headers } => {
+                assert_eq!(url, "http://127.0.0.1:4000/mcp");
+                assert_eq!(
+                    headers,
+                    vec![
+                        "Authorization: Bearer ${ARENA_TOKEN}".to_string(),
+                        "X-Tenant: ${TENANT}".to_string(),
+                    ]
+                );
+            }
+            _ => panic!("mcp-proxy attendu"),
+        }
+        assert!(run(&["mcp-proxy"]).is_err());
+        assert!(run(&["mcp-proxy", "http://a", "http://b"]).is_err());
     }
 }

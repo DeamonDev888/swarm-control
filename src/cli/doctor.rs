@@ -140,6 +140,119 @@ fn mcp_config(checks: &mut Checks, ws: &Path) {
         },
         Err(_) => checks.warn(".mcp.json", "absent (les agents n'auront aucun serveur MCP)"),
     }
+    let global_gemini = crate::config::home_dir().join(".gemini").join("config").join("mcp_config.json");
+    antigravity_shared_bearer_check(checks, ws, &global_gemini);
+}
+
+/// Si au moins 2 agents Antigravity coexistent dans le workspace, vérifie que ni
+/// `<ws>/.agents/mcp_config.json` ni `~/.gemini/config/mcp_config.json` ne contient
+/// un header `Authorization: Bearer …` codé en dur (sans `${VAR}` / `$VAR`).
+fn antigravity_shared_bearer_check(checks: &mut Checks, ws: &Path, global_gemini_mcp: &Path) {
+    let agy_count =
+        agents::list(ws).iter().filter(|agent| agent.runner == Runner::Antigravity).count();
+    if agy_count < 2 {
+        return;
+    }
+    let candidates = [
+        (".agents/mcp_config.json", ws.join(".agents").join("mcp_config.json")),
+        ("~/.gemini/config/mcp_config.json", global_gemini_mcp.to_path_buf()),
+    ];
+    let mut findings: Vec<String> = Vec::new();
+    for (display_name, path) in candidates {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let servers = hardcoded_bearer_servers(&text);
+        if !servers.is_empty() {
+            findings.push(format!("{display_name} ({})", servers.join(", ")));
+        }
+    }
+    if findings.is_empty() {
+        checks.ok(
+            "mcp antigravity",
+            format!("{agy_count} agents Antigravity · aucun Bearer codé en dur"),
+        );
+    } else {
+        checks.warn(
+            "mcp antigravity",
+            format!(
+                "{agy_count} agents Antigravity coexistent avec un header `Authorization: Bearer` codé en dur dans {} — utilise `${{VAR}}` dans `.mcp.json` (proxifié via `swarm-control mcp-proxy`)",
+                findings.join(" et ")
+            ),
+        );
+    }
+}
+
+/// Retourne les noms de serveurs MCP dont la config contient un header
+/// `Authorization: Bearer <token-statique>` (sans variable `${VAR}` ou `$VAR`).
+fn hardcoded_bearer_servers(text: &str) -> Vec<String> {
+    let Ok(doc) = serde_json::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    let Some(servers) = doc.get("mcpServers").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for (name, cfg) in servers {
+        let in_headers = cfg
+            .get("headers")
+            .and_then(Value::as_object)
+            .is_some_and(|headers| {
+                headers.iter().any(|(k, v)| {
+                    k.eq_ignore_ascii_case("authorization")
+                        && v.as_str().is_some_and(is_hardcoded_bearer_value)
+                })
+            });
+        let in_args = cfg.get("args").and_then(Value::as_array).is_some_and(|args| {
+            args.iter().filter_map(Value::as_str).any(|arg| {
+                arg.split_once(':').is_some_and(|(k, v)| {
+                    k.trim().eq_ignore_ascii_case("authorization")
+                        && is_hardcoded_bearer_value(v)
+                })
+            })
+        });
+        if in_headers || in_args {
+            found.push(name.clone());
+        }
+    }
+    found
+}
+
+fn is_hardcoded_bearer_value(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.len() < 7 || !trimmed[..7].eq_ignore_ascii_case("bearer ") {
+        return false;
+    }
+    let token = trimmed[7..].trim();
+    if token.is_empty() {
+        return false;
+    }
+    !contains_env_var(token)
+}
+
+fn contains_env_var(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    for i in 0..bytes.len() {
+        if bytes[i] != b'$' {
+            continue;
+        }
+        if bytes.get(i + 1) == Some(&b'{') {
+            if let Some(end) = s[i + 2..].find('}') {
+                let name = &s[i + 2..i + 2 + end];
+                if !name.is_empty()
+                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                {
+                    return true;
+                }
+            }
+        } else if bytes
+            .get(i + 1)
+            .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn agent_inventory(checks: &mut Checks, ws: &Path) {
@@ -395,7 +508,10 @@ impl Checks {
 
 #[cfg(test)]
 mod tests {
-    use super::{Checks, compilation, compilation_detail, mcp_count, probe_writable};
+    use super::{
+        Checks, antigravity_shared_bearer_check, compilation, compilation_detail,
+        hardcoded_bearer_servers, mcp_count, probe_writable,
+    };
     use crate::agents::compile;
     use std::io;
     use std::path::Path;
@@ -476,5 +592,103 @@ mod tests {
         std::fs::write(dir.join("fichier"), b"x").unwrap();
         assert!(probe_writable(&dir.join("fichier")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn detects_hardcoded_bearer_but_allows_env_placeholders() {
+        let hardcoded = r#"{
+            "mcpServers": {
+                "arena": {
+                    "url": "https://arena.example.com/mcp",
+                    "headers": { "Authorization": "Bearer sk-static-token-123" }
+                },
+                "dynamic": {
+                    "url": "https://arena.example.com/mcp",
+                    "headers": { "Authorization": "Bearer ${ARENA_TOKEN}" }
+                },
+                "proxy_dynamic": {
+                    "command": "swarm-control",
+                    "args": ["mcp-proxy", "https://arena.example.com/mcp", "--header", "Authorization: Bearer ${ARENA_TOKEN}"]
+                },
+                "proxy_hardcoded": {
+                    "command": "swarm-control",
+                    "args": ["mcp-proxy", "https://arena.example.com/mcp", "--header", "Authorization: Bearer sk-leak"]
+                }
+            }
+        }"#;
+        assert_eq!(hardcoded_bearer_servers(hardcoded), vec!["arena", "proxy_hardcoded"]);
+    }
+
+    #[test]
+    fn doctor_warns_when_two_antigravity_agents_share_hardcoded_bearer() {
+        let ws = std::env::temp_dir().join(format!("swarm-doctor-agy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(&ws).unwrap();
+        let global_gemini = ws.join("fake-home-gemini-mcp.json");
+
+        // 1 seul agent Antigravity : pas d'avertissement même avec un Bearer en dur.
+        let p1 = crate::agents::antigravity_prompt_path(&ws, "agy1");
+        std::fs::create_dir_all(p1.parent().unwrap()).unwrap();
+        std::fs::write(&p1, "Tu es agy1.").unwrap();
+        let s1 = crate::agents::antigravity_settings_path(&ws, "agy1");
+        std::fs::create_dir_all(s1.parent().unwrap()).unwrap();
+        std::fs::write(&s1, r#"{"agent":"agy1","runner":"antigravity"}"#).unwrap();
+        let ws_mcp = ws.join(".agents").join("mcp_config.json");
+        std::fs::create_dir_all(ws_mcp.parent().unwrap()).unwrap();
+        std::fs::write(
+            &ws_mcp,
+            r#"{"mcpServers":{"arena":{"url":"http://127.0.0.1:4000/mcp","headers":{"Authorization":"Bearer tok-partage"}}}}"#,
+        )
+        .unwrap();
+
+        let mut checks = Checks::default();
+        antigravity_shared_bearer_check(&mut checks, &ws, &global_gemini);
+        assert!(checks.lines.is_empty(), "un seul agent Antigravity ne doit pas déclencher d'alerte");
+
+        // 2e agent Antigravity : déclenche un `✗` non bloquant.
+        let p2 = crate::agents::antigravity_prompt_path(&ws, "agy2");
+        std::fs::create_dir_all(p2.parent().unwrap()).unwrap();
+        std::fs::write(&p2, "Tu es agy2.").unwrap();
+        let s2 = crate::agents::antigravity_settings_path(&ws, "agy2");
+        std::fs::create_dir_all(s2.parent().unwrap()).unwrap();
+        std::fs::write(&s2, r#"{"agent":"agy2","runner":"antigravity"}"#).unwrap();
+
+        let mut checks = Checks::default();
+        antigravity_shared_bearer_check(&mut checks, &ws, &global_gemini);
+        assert_eq!(checks.failures, 1, "{:?}", checks.lines);
+        assert_eq!(checks.essential, 0);
+        assert!(checks.lines[0].starts_with("✗ mcp antigravity"), "{}", checks.lines[0]);
+        assert!(checks.lines[0].contains(".agents/mcp_config.json (arena)"), "{}", checks.lines[0]);
+        assert!(!checks.lines[0].contains("tok-partage"), "ne jamais afficher le secret");
+
+        // Remplacé par `mcp-proxy` avec `${VAR}` + un Bearer en dur dans ~/.gemini/config/mcp_config.json :
+        std::fs::write(
+            &ws_mcp,
+            r#"{"mcpServers":{"arena":{"command":"swarm-control","args":["mcp-proxy","http://127.0.0.1:4000/mcp","--header","Authorization: Bearer ${ARENA_TOKEN}"]}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            &global_gemini,
+            r#"{"mcpServers":{"global_arena":{"url":"https://arena.example.com/mcp","headers":{"authorization":"bearer secret-global"}}}}"#,
+        )
+        .unwrap();
+
+        let mut checks = Checks::default();
+        antigravity_shared_bearer_check(&mut checks, &ws, &global_gemini);
+        assert_eq!(checks.failures, 1, "{:?}", checks.lines);
+        assert!(
+            checks.lines[0].contains("~/.gemini/config/mcp_config.json (global_arena)"),
+            "{}",
+            checks.lines[0]
+        );
+
+        // Nettoyé partout : passe en `✓`.
+        let _ = std::fs::remove_file(&global_gemini);
+        let mut checks = Checks::default();
+        antigravity_shared_bearer_check(&mut checks, &ws, &global_gemini);
+        assert_eq!(checks.failures, 0, "{:?}", checks.lines);
+        assert!(checks.lines[0].starts_with("✓ mcp antigravity"), "{}", checks.lines[0]);
+
+        let _ = std::fs::remove_dir_all(&ws);
     }
 }

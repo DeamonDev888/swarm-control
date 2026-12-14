@@ -155,6 +155,18 @@ fn antigravity(ws: &Path, _agent: &str) -> Result<(), String> {
         .unwrap_or_default();
     servers.retain(|name, _| !injected.contains(name));
     let mut added = Vec::new();
+    // Serveurs HTTP du `.mcp.json` avec des `${VAR}` dans `headers` : on génère
+    // automatiquement l'entrée stdio vers `swarm-control mcp-proxy` afin que chaque
+    // agent Antigravity résolve ses propres variables d'environnement au runtime.
+    for (name, cfg) in global_mcp_servers(ws) {
+        if servers.contains_key(&name) {
+            continue;
+        }
+        if let Some(proxy_cfg) = antigravity_proxy_entry(&cfg) {
+            servers.insert(name.clone(), proxy_cfg);
+            added.push(name);
+        }
+    }
     // Fichier partagé par les agents du workspace : on n'exclut personne, sinon le
     // dernier rafraîchissement retirerait son propre serveur aux autres.
     for (name, cfg) in pairs::servers("") {
@@ -166,6 +178,64 @@ fn antigravity(ws: &Path, _agent: &str) -> Result<(), String> {
     }
     remember(&dir, &added)?;
     write_json_atomic(&path, &json!({ "mcpServers": servers })).map_err(io)
+}
+
+/// Si `cfg` déclare un serveur MCP HTTP (sans `command`) avec au moins un `${VAR}`
+/// dans `headers`, retourne l'entrée stdio correspondante pointant vers `mcp-proxy`.
+fn antigravity_proxy_entry(cfg: &Value) -> Option<Value> {
+    if cfg.get("command").is_some() {
+        return None;
+    }
+    let url = ["url", "serverUrl", "httpUrl"]
+        .into_iter()
+        .find_map(|k| cfg.get(k).and_then(Value::as_str))
+        .map(str::trim)
+        .filter(|u| u.starts_with("http://") || u.starts_with("https://"))?;
+    let headers = cfg.get("headers").and_then(Value::as_object)?;
+    let has_env_var = headers.values().filter_map(Value::as_str).any(contains_env_placeholder);
+    if !has_env_var {
+        return None;
+    }
+    let mut args = vec!["mcp-proxy".to_string(), url.to_string()];
+    for (key, val) in headers {
+        if let Some(s) = val.as_str() {
+            args.push("--header".to_string());
+            args.push(format!("{key}: {s}"));
+        }
+    }
+    Some(json!({
+        "command": proxy_command(),
+        "args": args,
+    }))
+}
+
+fn contains_env_placeholder(s: &str) -> bool {
+    let mut rest = s;
+    while let Some(pos) = rest.find("${") {
+        let after = &rest[pos + 2..];
+        let Some(end) = after.find('}') else {
+            return false;
+        };
+        let name = &after[..end];
+        if !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            return true;
+        }
+        rest = &after[end + 1..];
+    }
+    false
+}
+
+fn proxy_command() -> String {
+    if let Ok(exe) = std::env::current_exe() {
+        let is_swarm_control = exe
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|stem| stem.eq_ignore_ascii_case("swarm-control"));
+        if is_swarm_control {
+            return exe.display().to_string();
+        }
+    }
+    "swarm-control".to_string()
 }
 
 /// Noms injectés au passage précédent dans ce dossier.
@@ -313,6 +383,95 @@ mod tests {
 
         let _ = std::fs::remove_file(&peer_file);
         let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn antigravity_generates_stdio_proxy_for_http_servers_with_env_headers() {
+        let ws =
+            std::env::temp_dir().join(format!("swarm-agy-proxy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        let settings = crate::agents::paths::antigravity_settings_path(&ws, "alpha");
+        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        std::fs::write(&settings, r#"{"agent":"alpha","runner":"antigravity"}"#).unwrap();
+
+        std::fs::write(
+            ws.join(".mcp.json"),
+            r#"{
+              "mcpServers": {
+                "arena": {
+                  "type": "http",
+                  "url": "https://arena.example.com/mcp",
+                  "headers": {
+                    "Authorization": "Bearer ${ARENA_TOKEN}",
+                    "X-Client": "swarm"
+                  }
+                },
+                "public_http": {
+                  "type": "http",
+                  "url": "http://127.0.0.1:4000/mcp",
+                  "headers": {
+                    "X-Static": "value"
+                  }
+                },
+                "manual_override": {
+                  "type": "http",
+                  "url": "http://127.0.0.1:4001/mcp",
+                  "headers": {
+                    "Authorization": "Bearer ${OTHER_TOKEN}"
+                  }
+                }
+              }
+            }"#,
+        )
+        .unwrap();
+
+        // Entrée manuelle de l'utilisateur : ne doit jamais être écrasée.
+        let agy_mcp = ws.join(".agents").join("mcp_config.json");
+        std::fs::create_dir_all(agy_mcp.parent().unwrap()).unwrap();
+        std::fs::write(
+            &agy_mcp,
+            r#"{"mcpServers":{"manual_override":{"command":"custom-proxy","args":[]}}}"#,
+        )
+        .unwrap();
+
+        refresh(&ws, Runner::Antigravity, "alpha").unwrap();
+        let doc = read_json(&agy_mcp).unwrap();
+        let servers = doc["mcpServers"].as_object().unwrap();
+
+        assert_eq!(servers["arena"]["command"], json!("swarm-control"));
+        assert_eq!(
+            servers["arena"]["args"],
+            json!([
+                "mcp-proxy",
+                "https://arena.example.com/mcp",
+                "--header",
+                "Authorization: Bearer ${ARENA_TOKEN}",
+                "--header",
+                "X-Client: swarm"
+            ])
+        );
+        assert!(
+            !servers.contains_key("public_http"),
+            "un serveur HTTP sans ${{VAR}} n'est pas proxifié automatiquement"
+        );
+        assert_eq!(
+            servers["manual_override"]["command"],
+            json!("custom-proxy"),
+            "une entrée manuelle dans .agents/mcp_config.json n'est jamais écrasée"
+        );
+
+        // Si `arena` est retiré de `.mcp.json`, il est nettoyé au refresh suivant.
+        std::fs::write(ws.join(".mcp.json"), r#"{"mcpServers":{}}"#).unwrap();
+        refresh(&ws, Runner::Antigravity, "alpha").unwrap();
+        let doc = read_json(&agy_mcp).unwrap();
+        assert!(doc["mcpServers"].get("arena").is_none(), "proxy obsolète retiré");
+        assert_eq!(
+            doc["mcpServers"]["manual_override"]["command"],
+            json!("custom-proxy"),
+            "l'entrée manuelle survit au nettoyage"
+        );
+
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

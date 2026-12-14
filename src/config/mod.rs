@@ -17,7 +17,7 @@ mod workspace;
 
 pub use env::{app_var, var};
 pub use hermes_home::native_hermes_home;
-pub use interpolate::interpolate_json;
+pub use interpolate::{interpolate, interpolate_json};
 pub use paths::home_dir;
 pub use state::{dotenv_keys, get, init, reload_env, workspace_for};
 pub use timeouts::default_timeout;
