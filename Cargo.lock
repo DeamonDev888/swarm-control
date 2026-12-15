@@ -244,9 +244,9 @@ checksum = "d26c52dbd32dccf2d10cac7725f8eae5296885fb5703b261f7d0a0739ec807ab"
 
 [[package]]
 name = "litemcp"
-version = "0.12.5"
+version = "0.12.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54e08e9248c6bbeb8cc6a732df21a0d005892794c869e3fb36d0b91c07971643"
+checksum = "515464de9d6b0d2acebafb7186b0b309e824356dbf9e1ef1322aef5b39d135ad"
 dependencies = [
  "getrandom",
  "litemcp-macros",
@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "swarm-control"
-version = "0.7.16"
+version = "0.7.17"
 dependencies = [
  "getrandom",
  "litemcp",

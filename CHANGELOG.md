@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.17] - 2026-12-14
+
+### Modifié
+
+- **Alignement `litemcp` `0.12.7` (`Cargo.toml`, `Cargo.lock`)** : mise à jour vers `litemcp = "0.12.7"` (TLS 1.3 client/gateway optionnel en 0.12.6, correctifs rustdoc/fmt en 0.12.7).
+
 ## [0.7.16] - 2026-12-14
 
 ### Corrigé
