@@ -54,10 +54,10 @@ fn read_lock_version(root: &Path, pkg_name: &str) -> Result<String, String> {
             continue;
         }
         if found {
-            if let Some(rest) = trimmed.strip_prefix("version = \"") {
-                if let Some(v) = rest.strip_suffix('"') {
-                    return Ok(v.to_string());
-                }
+            if let Some(rest) = trimmed.strip_prefix("version = \"")
+                && let Some(v) = rest.strip_suffix('"')
+            {
+                return Ok(v.to_string());
             }
             if trimmed.starts_with("[[package]]") {
                 found = false;

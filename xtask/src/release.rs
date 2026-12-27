@@ -124,21 +124,22 @@ fn bump_package_version(cargo_toml: &str, new_version: &str) -> Result<String, S
             out.push_str(line);
             continue;
         }
-        if in_package && !replaced && trimmed.starts_with("version") {
-            if let Some(rest) = trimmed.strip_prefix("version") {
-                if rest.trim_start().starts_with('=') {
-                    let ending = if line.ends_with("\r\n") {
-                        "\r\n"
-                    } else if line.ends_with('\n') {
-                        "\n"
-                    } else {
-                        ""
-                    };
-                    out.push_str(&format!("version = \"{new_version}\"{ending}"));
-                    replaced = true;
-                    continue;
-                }
-            }
+        if in_package
+            && !replaced
+            && trimmed.starts_with("version")
+            && let Some(rest) = trimmed.strip_prefix("version")
+            && rest.trim_start().starts_with('=')
+        {
+            let ending = if line.ends_with("\r\n") {
+                "\r\n"
+            } else if line.ends_with('\n') {
+                "\n"
+            } else {
+                ""
+            };
+            out.push_str(&format!("version = \"{new_version}\"{ending}"));
+            replaced = true;
+            continue;
         }
         out.push_str(line);
     }

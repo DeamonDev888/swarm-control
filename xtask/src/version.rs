@@ -20,14 +20,12 @@ pub fn parse_package_version(cargo_toml: &str) -> Option<String> {
             in_package = trimmed == "[package]";
             continue;
         }
-        if in_package {
-            if let Some(rest) = trimmed.strip_prefix("version") {
-                let rest = rest.trim_start();
-                if let Some(rest) = rest.strip_prefix('=') {
-                    let val = rest.trim();
-                    if let Some(inner) = val.strip_prefix('"').and_then(|s| s.split('"').next()) {
-                        return Some(inner.to_string());
-                    }
+        if in_package && let Some(rest) = trimmed.strip_prefix("version") {
+            let rest = rest.trim_start();
+            if let Some(rest) = rest.strip_prefix('=') {
+                let val = rest.trim();
+                if let Some(inner) = val.strip_prefix('"').and_then(|s| s.split('"').next()) {
+                    return Some(inner.to_string());
                 }
             }
         }

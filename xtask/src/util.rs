@@ -36,10 +36,10 @@ pub fn is_valid_semver(v: &str) -> bool {
     if parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
         return false;
     }
-    if let Some(p) = pre {
-        if p.is_empty() || !p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-') {
-            return false;
-        }
+    if let Some(p) = pre
+        && (p.is_empty() || !p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-'))
+    {
+        return false;
     }
     true
 }
@@ -199,10 +199,10 @@ pub fn wait_banner(
 ) -> Result<String, String> {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
-        if let Ok(content) = fs::read_to_string(logfile) {
-            if content.contains(needle) {
-                return Ok(content);
-            }
+        if let Ok(content) = fs::read_to_string(logfile)
+            && content.contains(needle)
+        {
+            return Ok(content);
         }
         if let Ok(Some(status)) = child.try_wait() {
             let log = fs::read_to_string(logfile).unwrap_or_default();
