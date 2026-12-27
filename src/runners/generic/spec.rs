@@ -212,10 +212,10 @@ fn validate_env_name(name: &str, field: &str) -> Result<(), String> {
 }
 
 fn validate_prompt(prompt: &PromptSpec) -> Result<(), String> {
-    if let PromptSpec::Flag { flag } = prompt {
-        if flag.trim().is_empty() {
-            return Err("`prompt.flag` ne peut pas être vide".into());
-        }
+    if let PromptSpec::Flag { flag } = prompt
+        && flag.trim().is_empty()
+    {
+        return Err("`prompt.flag` ne peut pas être vide".into());
     }
     Ok(())
 }
@@ -243,10 +243,10 @@ fn validate_model(model: &ModelSpec) -> Result<(), String> {
     if model.flag.trim().is_empty() {
         return Err("`model.flag` ne peut pas être vide".into());
     }
-    if let Some(def) = &model.default {
-        if def.trim().is_empty() {
-            return Err("`model.default` ne peut pas être vide".into());
-        }
+    if let Some(def) = &model.default
+        && def.trim().is_empty()
+    {
+        return Err("`model.default` ne peut pas être vide".into());
     }
     Ok(())
 }
@@ -254,10 +254,10 @@ fn validate_model(model: &ModelSpec) -> Result<(), String> {
 fn validate_response(response: &ResponseSpec) -> Result<(), String> {
     match response {
         ResponseSpec::Text { session_prefix, .. } => {
-            if let Some(prefix) = session_prefix {
-                if prefix.trim().is_empty() {
-                    return Err("`response.sessionPrefix` ne peut pas être vide".into());
-                }
+            if let Some(prefix) = session_prefix
+                && prefix.trim().is_empty()
+            {
+                return Err("`response.sessionPrefix` ne peut pas être vide".into());
             }
         }
         ResponseSpec::Json { result_path, session_path, error_path } => {

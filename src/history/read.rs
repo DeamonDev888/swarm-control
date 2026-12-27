@@ -22,10 +22,10 @@ pub fn read(
     for file in [rotated, current] {
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
-            if let Ok(entry) = serde_json::from_str::<Entry>(line) {
-                if before.is_none_or(|b| entry.ts < b) {
-                    entries.push(entry);
-                }
+            if let Ok(entry) = serde_json::from_str::<Entry>(line)
+                && before.is_none_or(|b| entry.ts < b)
+            {
+                entries.push(entry);
             }
         }
     }

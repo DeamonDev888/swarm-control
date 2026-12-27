@@ -39,10 +39,10 @@ fn call_memory_tool(args: &Args, tool: &str, arguments: Value) -> Result<String,
     // l'initialisation pour compatibilité avec les serveurs avec session, puis on enchaîne.
     let session_id = match post_rpc(&target, "initialize", None, None, 1, init_params) {
         Ok((init_resp, sid)) => {
-            if let Some(err) = init_resp.get("error") {
-                if err.get("code").and_then(Value::as_i64) != Some(-32601) {
-                    return Err(format!("échec initialize MCP : {err}"));
-                }
+            if let Some(err) = init_resp.get("error")
+                && err.get("code").and_then(Value::as_i64) != Some(-32601)
+            {
+                return Err(format!("échec initialize MCP : {err}"));
             }
             sid
         }
@@ -172,10 +172,10 @@ fn parse_http_response(text: &str) -> Result<(Value, Option<String>), String> {
 fn header_value(headers: &str, name: &str) -> Option<String> {
     let needle = name.to_ascii_lowercase();
     for line in headers.lines().skip(1) {
-        if let Some((k, v)) = line.split_once(':') {
-            if k.trim().to_ascii_lowercase() == needle {
-                return Some(v.trim().to_string());
-            }
+        if let Some((k, v)) = line.split_once(':')
+            && k.trim().to_ascii_lowercase() == needle
+        {
+            return Some(v.trim().to_string());
         }
     }
     None

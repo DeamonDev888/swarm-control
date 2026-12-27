@@ -9,12 +9,12 @@ pub fn interpolate(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'$' {
-            if let Some((name, consumed)) = variable_at(input, i) {
-                out.push_str(&env::var(name).unwrap_or_default());
-                i += consumed;
-                continue;
-            }
+        if bytes[i] == b'$'
+            && let Some((name, consumed)) = variable_at(input, i)
+        {
+            out.push_str(&env::var(name).unwrap_or_default());
+            i += consumed;
+            continue;
         }
         let ch = input[i..].chars().next().expect("frontière de caractère");
         out.push(ch);

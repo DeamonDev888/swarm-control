@@ -26,10 +26,10 @@ pub fn file_name(runner: &str, agent: &str) -> String {
 pub fn parse(file: &str) -> Option<(String, String)> {
     let stem = file.strip_suffix(".jsonl")?;
     for runner in Runner::ALL {
-        if let Some(agent) = stem.strip_prefix(&format!("{}-", runner.as_str())) {
-            if !agent.is_empty() {
-                return Some((runner.as_str().to_string(), agent.to_string()));
-            }
+        if let Some(agent) = stem.strip_prefix(&format!("{}-", runner.as_str()))
+            && !agent.is_empty()
+        {
+            return Some((runner.as_str().to_string(), agent.to_string()));
         }
     }
     None

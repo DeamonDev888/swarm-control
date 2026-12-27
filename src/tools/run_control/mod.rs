@@ -65,10 +65,9 @@ fn handle(args: ControlArgs) -> ToolResult {
     if args.action == "kill"
         && args.run_id.is_none()
         && run.snapshot().status != crate::registry::Status::Running
+        && let Some(killed) = disk::kill_if_active(&args, &workspace)?
     {
-        if let Some(killed) = disk::kill_if_active(&args, &workspace)? {
-            return Ok(killed);
-        }
+        return Ok(killed);
     }
     match args.action.as_str() {
         "status" => Ok(snapshot::to_json(&run.snapshot())),

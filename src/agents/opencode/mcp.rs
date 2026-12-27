@@ -32,10 +32,10 @@ fn convert_server(cfg: &Value) -> Option<Value> {
     let obj = cfg.as_object()?;
 
     // Déjà au format natif OpenCode (`type: "local"` ou `type: "remote"`).
-    if let Some(kind) = obj.get("type").and_then(Value::as_str) {
-        if kind == "local" || kind == "remote" {
-            return Some(cfg.clone());
-        }
+    if let Some(kind) = obj.get("type").and_then(Value::as_str)
+        && (kind == "local" || kind == "remote")
+    {
+        return Some(cfg.clone());
     }
 
     // Serveur distant (HTTP / SSE) : `{ url, headers? }`.
@@ -44,10 +44,10 @@ fn convert_server(cfg: &Value) -> Option<Value> {
         remote.insert("type".into(), json!("remote"));
         remote.insert("url".into(), json!(url));
         remote.insert("enabled".into(), json!(true));
-        if let Some(headers) = obj.get("headers").and_then(Value::as_object) {
-            if !headers.is_empty() {
-                remote.insert("headers".into(), Value::Object(headers.clone()));
-            }
+        if let Some(headers) = obj.get("headers").and_then(Value::as_object)
+            && !headers.is_empty()
+        {
+            remote.insert("headers".into(), Value::Object(headers.clone()));
         }
         return Some(Value::Object(remote));
     }

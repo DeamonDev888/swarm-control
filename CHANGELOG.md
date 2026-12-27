@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.18] - 2026-12-26
+
+### Sécurité
+
+- **`mcp-proxy` en HTTPS (`src/cli/mcp_proxy.rs`)** : le fichier temporaire `curl -K`, qui porte les en-têtes dont `Authorization`, est créé neuf (`create_new`), sous un nom moins prévisible et en `0600` sous Unix.
+- **`ratatui` 0.30** : retire les avis RustSec sur `lru` et `paste`.
+
+### Modifié
+
+- **Version minimale de Rust : 1.88** (au lieu de 1.85), exigée par `ratatui` 0.30.
+
+### Corrigé
+
+- **Pont résident au plafond de connexions** : le `503` est suivi d'une fermeture propre ; test stabilisé sous macOS.
+
 ## [0.7.17] - 2026-12-14
 
 ### Modifié

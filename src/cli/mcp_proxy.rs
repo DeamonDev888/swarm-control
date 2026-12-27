@@ -13,12 +13,13 @@
 
 use crate::config;
 use serde_json::{Value, json};
+use std::fs::OpenOptions;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -376,8 +377,9 @@ impl TempCurlConfig {
         timeout: Duration,
     ) -> Result<Self, String> {
         let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("swarm-mcp-proxy-{}-{seq}.cfg", std::process::id()));
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
+        let path = std::env::temp_dir()
+            .join(format!("swarm-mcp-proxy-{}-{seq}-{nanos}.cfg", std::process::id()));
         let mut content = String::new();
         content.push_str(&format!("url = \"{}\"\n", escape_curl_cfg(&endpoint.url)));
         content.push_str(&format!("max-time = {}\n", timeout.as_secs().max(1)));
@@ -393,9 +395,19 @@ impl TempCurlConfig {
         if let Some(sid) = session_id {
             content.push_str(&format!("header = \"Mcp-Session-Id: {}\"\n", escape_curl_cfg(sid)));
         }
-        std::fs::write(&path, content)
-            .map_err(|e| format!("création config temporaire curl: {e}"))?;
-        Ok(Self { path })
+        // Le fichier porte le jeton : créé neuf (jamais à travers un lien ou un
+        // fichier préexistant) et lisible par son seul propriétaire.
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file =
+            options.open(&path).map_err(|e| format!("création config temporaire curl: {e}"))?;
+        // Construit avant l'écriture : `Drop` efface aussi un fichier partiel.
+        let cfg = Self { path };
+        file.write_all(content.as_bytes())
+            .map_err(|e| format!("écriture config temporaire curl: {e}"))?;
+        Ok(cfg)
     }
 }
 
@@ -488,13 +500,32 @@ fn dechunk_bytes(mut s: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Endpoint, extract_response_messages, parse_headers_with, parse_http_response, serve_stdio,
+        Endpoint, TempCurlConfig, extract_response_messages, parse_headers_with,
+        parse_http_response, serve_stdio,
     };
     use serde_json::{Value, json};
     use std::io::{BufReader, Cursor, Read, Write};
     use std::net::TcpListener;
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
+
+    #[test]
+    fn config_curl_neuve_privee_et_effacee() {
+        let endpoint = Endpoint::parse("https://exemple.invalid/mcp").unwrap();
+        let headers = [("Authorization".to_string(), "Bearer secret".to_string())];
+        let cfg =
+            TempCurlConfig::create(&endpoint, &headers, None, Duration::from_secs(1)).unwrap();
+        let path = cfg.path.clone();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("Bearer secret"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        drop(cfg);
+        assert!(!path.exists());
+    }
 
     #[test]
     fn parses_http_and_https_endpoints() {

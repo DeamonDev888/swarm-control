@@ -115,10 +115,10 @@ pub fn parse_verbose_output(raw: &str) -> Vec<OpencodeModel> {
                 buf.push('\n');
                 depth = brace_delta(line);
                 if depth <= 0 {
-                    if let Ok(val) = serde_json::from_str::<Value>(&buf) {
-                        if let Some(m) = from_json(current_header.as_deref(), &val) {
-                            out.push(m);
-                        }
+                    if let Ok(val) = serde_json::from_str::<Value>(&buf)
+                        && let Some(m) = from_json(current_header.as_deref(), &val)
+                    {
+                        out.push(m);
                     }
                     current_header = None;
                     buf.clear();
@@ -134,10 +134,10 @@ pub fn parse_verbose_output(raw: &str) -> Vec<OpencodeModel> {
             depth += brace_delta(line);
             if depth <= 0 {
                 in_json = false;
-                if let Ok(val) = serde_json::from_str::<Value>(&buf) {
-                    if let Some(m) = from_json(current_header.as_deref(), &val) {
-                        out.push(m);
-                    }
+                if let Ok(val) = serde_json::from_str::<Value>(&buf)
+                    && let Some(m) = from_json(current_header.as_deref(), &val)
+                {
+                    out.push(m);
                 }
                 current_header = None;
                 buf.clear();

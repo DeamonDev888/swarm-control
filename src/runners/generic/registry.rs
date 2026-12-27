@@ -76,14 +76,13 @@ pub fn list(workspace: &Path) -> Vec<RunnerSpec> {
     if let Ok(entries) = std::fs::read_dir(&dir) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().is_some_and(|e| e == "json") && path.is_file() {
-                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                    if let Ok(loaded) = spec::load(&path) {
-                        if loaded.name == stem {
-                            by_name.insert(loaded.name.clone(), loaded);
-                        }
-                    }
-                }
+            if path.extension().is_some_and(|e| e == "json")
+                && path.is_file()
+                && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+                && let Ok(loaded) = spec::load(&path)
+                && loaded.name == stem
+            {
+                by_name.insert(loaded.name.clone(), loaded);
             }
         }
     }

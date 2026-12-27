@@ -74,12 +74,12 @@ pub fn autoclaw_engine_in(env: &Lookup<'_>, bin: &std::path::Path) -> PathBuf {
         return PathBuf::from(engine);
     }
     let bundled = |resources: PathBuf| resources.join("vendor").join("zcode").join("zcode.cjs");
-    if cfg!(target_os = "macos") {
-        if let Some(contents) = bin.ancestors().nth(3) {
-            let candidate = bundled(contents.join("Resources").join("app"));
-            if candidate.is_file() {
-                return candidate;
-            }
+    if cfg!(target_os = "macos")
+        && let Some(contents) = bin.ancestors().nth(3)
+    {
+        let candidate = bundled(contents.join("Resources").join("app"));
+        if candidate.is_file() {
+            return candidate;
         }
     }
     let Some(dir) = bin.parent() else {

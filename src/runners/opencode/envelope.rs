@@ -113,27 +113,26 @@ fn extract_session_id(v: &Value) -> Option<String> {
 
 fn extract_text(v: &Value) -> Option<String> {
     let event_type = v.get("type").and_then(Value::as_str);
-    if event_type == Some("text") {
-        if let Some(t) = v.pointer("/part/text").and_then(Value::as_str) {
-            return Some(t.to_string());
-        }
+    if event_type == Some("text")
+        && let Some(t) = v.pointer("/part/text").and_then(Value::as_str)
+    {
+        return Some(t.to_string());
     }
     // Repli : événement sans `type: "text"` mais portant `part.text` (type `part.type == "text"`),
     // ou enveloppe JSON unique (`result` / `text`).
-    if v.pointer("/part/type").and_then(Value::as_str) == Some("text") {
-        if let Some(t) = v.pointer("/part/text").and_then(Value::as_str) {
-            return Some(t.to_string());
-        }
+    if v.pointer("/part/type").and_then(Value::as_str) == Some("text")
+        && let Some(t) = v.pointer("/part/text").and_then(Value::as_str)
+    {
+        return Some(t.to_string());
     }
-    if event_type.is_none() || event_type == Some("result") {
-        if let Some(t) = v
+    if (event_type.is_none() || event_type == Some("result"))
+        && let Some(t) = v
             .get("result")
             .or_else(|| v.get("text"))
             .or_else(|| v.pointer("/part/text"))
             .and_then(Value::as_str)
-        {
-            return Some(t.to_string());
-        }
+    {
+        return Some(t.to_string());
     }
     None
 }

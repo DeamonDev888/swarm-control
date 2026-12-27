@@ -114,17 +114,17 @@ pub fn inspect_in(home: &Path, binary: &Path, profile: Option<&str>) -> HermesAu
     read_auth_into(home, "default", &mut active_provider, &mut by_provider);
 
     let mut env_vars = env_provider_keys(home);
-    if let Some(prof) = profile {
-        if crate::agents::validate_hermes_name(prof).is_ok() {
-            let pdir = home.join("profiles").join(prof);
-            read_auth_into(&pdir, "profile", &mut active_provider, &mut by_provider);
-            for key in env_provider_keys(&pdir) {
-                if !env_vars.iter().any(|existing| existing == &key) {
-                    env_vars.push(key);
-                }
+    if let Some(prof) = profile
+        && crate::agents::validate_hermes_name(prof).is_ok()
+    {
+        let pdir = home.join("profiles").join(prof);
+        read_auth_into(&pdir, "profile", &mut active_provider, &mut by_provider);
+        for key in env_provider_keys(&pdir) {
+            if !env_vars.iter().any(|existing| existing == &key) {
+                env_vars.push(key);
             }
-            env_vars.sort();
         }
+        env_vars.sort();
     }
 
     let providers: Vec<ProviderSummary> = by_provider.into_values().collect();
@@ -305,13 +305,13 @@ fn mask_value(val: &mut Value) {
     match val {
         Value::Object(map) => {
             for (k, v) in map.iter_mut() {
-                if is_secret_key(k) {
-                    if let Value::String(s) = v {
-                        if !s.is_empty() {
-                            *s = "***".to_string();
-                        }
-                        continue;
+                if is_secret_key(k)
+                    && let Value::String(s) = v
+                {
+                    if !s.is_empty() {
+                        *s = "***".to_string();
                     }
+                    continue;
                 }
                 mask_value(v);
             }
@@ -379,11 +379,10 @@ fn probe_version_in(home: &Path, binary: &Path) -> Option<String> {
 
     let stdout = out_handle.join().unwrap_or_default();
     let stderr = err_handle.join().unwrap_or_default();
-    if exited {
-        if let Some(line) = first_non_empty_line(&stdout).or_else(|| first_non_empty_line(&stderr))
-        {
-            return Some(line);
-        }
+    if exited
+        && let Some(line) = first_non_empty_line(&stdout).or_else(|| first_non_empty_line(&stderr))
+    {
+        return Some(line);
     }
     fallback_version_from_disk(home)
 }
@@ -392,16 +391,15 @@ fn probe_version_in(home: &Path, binary: &Path) -> Option<String> {
 /// puis tag git du dépôt `hermes-agent` (même ordre que `hermes_cli/version_info.py`).
 fn fallback_version_from_disk(home: &Path) -> Option<String> {
     let repo = home.join("hermes-agent");
-    if let Some(doc) = read_json(&repo.join("install-stamp.json")) {
-        if let Some(v) = doc
+    if let Some(doc) = read_json(&repo.join("install-stamp.json"))
+        && let Some(v) = doc
             .get("base_version")
             .or_else(|| doc.get("version"))
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|s| !s.is_empty())
-        {
-            return Some(format!("Hermes Agent v{}", v.trim_start_matches('v')));
-        }
+    {
+        return Some(format!("Hermes Agent v{}", v.trim_start_matches('v')));
     }
     if repo.join(".git").exists() {
         let out = crate::process::command(Path::new("git"))

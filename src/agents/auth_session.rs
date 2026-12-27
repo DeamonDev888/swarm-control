@@ -156,10 +156,10 @@ fn spawn_pipe_reader(pipe: Option<impl Read + Send + 'static>, buf: Arc<Mutex<St
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     let text = String::from_utf8_lossy(&chunk[..n]);
-                    if let Ok(mut guard) = buf.lock() {
-                        if guard.len() < MAX_OUTPUT_BYTES {
-                            guard.push_str(&text);
-                        }
+                    if let Ok(mut guard) = buf.lock()
+                        && guard.len() < MAX_OUTPUT_BYTES
+                    {
+                        guard.push_str(&text);
                     }
                 }
             }
@@ -225,16 +225,16 @@ fn build_command(target: &LoginTarget) -> Result<(std::process::Command, String)
 }
 
 fn snapshot_of(id: &str, live: &mut LiveLogin) -> LoginSnapshot {
-    if live.status == "pending" {
-        if let Ok(Some(st)) = live.child.try_wait() {
-            live.exit_code = st.code();
-            live.status = if st.success() { "completed".into() } else { "failed".into() };
-            if !st.success() && live.error.is_none() {
-                live.error = Some(format!(
-                    "processus terminé avec le code {}",
-                    st.code().map_or("?".into(), |c| c.to_string())
-                ));
-            }
+    if live.status == "pending"
+        && let Ok(Some(st)) = live.child.try_wait()
+    {
+        live.exit_code = st.code();
+        live.status = if st.success() { "completed".into() } else { "failed".into() };
+        if !st.success() && live.error.is_none() {
+            live.error = Some(format!(
+                "processus terminé avec le code {}",
+                st.code().map_or("?".into(), |c| c.to_string())
+            ));
         }
     }
     let raw = live.buffer.lock().map(|g| g.clone()).unwrap_or_default();

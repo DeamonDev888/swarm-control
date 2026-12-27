@@ -37,11 +37,10 @@ pub fn from_disk(args: &ControlArgs, workspace: &Path) -> ToolResult {
     };
     let Some((runner, entry)) = registry::disk_entry(workspace, name, args.runner.as_deref())
     else {
-        if args.action == "kill" {
-            if let Some(stopped) = try_stop_residents(workspace, name, args.runner.as_deref(), None)
-            {
-                return Ok(stopped);
-            }
+        if args.action == "kill"
+            && let Some(stopped) = try_stop_residents(workspace, name, args.runner.as_deref(), None)
+        {
+            return Ok(stopped);
         }
         return Err(invalid(format!("aucun run connu pour l'agent '{name}'")));
     };
@@ -123,20 +122,20 @@ fn kill(
     // Si le run visé par `runId` est déjà terminé, on ne touche pas à un éventuel résident actif.
     let stop = if !by_run_id || killable { stop_host(workspace, runner, agent) } else { None };
     if let Some(pid) = pid.filter(|_| killable) {
-        if let Some(outcome) = &stop {
-            if outcome.stopped {
-                wait_disk_stop(workspace, runner, agent, pid);
-                if process::pid_alive(pid) {
-                    process::kill_tree(pid);
-                    registry::mark_killed(workspace, runner, agent);
-                }
-                return json!({
-                    "killed": true,
-                    "pid": pid,
-                    "source": "disk",
-                    "cleared": outcome.cleared,
-                });
+        if let Some(outcome) = &stop
+            && outcome.stopped
+        {
+            wait_disk_stop(workspace, runner, agent, pid);
+            if process::pid_alive(pid) {
+                process::kill_tree(pid);
+                registry::mark_killed(workspace, runner, agent);
             }
+            return json!({
+                "killed": true,
+                "pid": pid,
+                "source": "disk",
+                "cleared": outcome.cleared,
+            });
         }
         process::kill_tree(pid);
         registry::mark_killed(workspace, runner, agent);
@@ -198,16 +197,16 @@ fn try_stop_residents(
         if skip == Some(r) {
             continue;
         }
-        if let Some(outcome) = stop_host(workspace, r, agent) {
-            if outcome.stopped || outcome.cleared > 0 {
-                return Some(json!({
-                    "killed": true,
-                    "source": "resident",
-                    "agentName": agent,
-                    "stopped": outcome.stopped,
-                    "cleared": outcome.cleared,
-                }));
-            }
+        if let Some(outcome) = stop_host(workspace, r, agent)
+            && (outcome.stopped || outcome.cleared > 0)
+        {
+            return Some(json!({
+                "killed": true,
+                "source": "resident",
+                "agentName": agent,
+                "stopped": outcome.stopped,
+                "cleared": outcome.cleared,
+            }));
         }
     }
     None

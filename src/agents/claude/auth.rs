@@ -109,18 +109,18 @@ pub fn parse_status_json(raw: &str) -> Option<CliAuthStatus> {
 
 fn extract_json_object(raw: &str) -> Option<Value> {
     let t = raw.trim();
-    if let Ok(v) = serde_json::from_str::<Value>(t) {
-        if v.is_object() {
-            return Some(v);
-        }
+    if let Ok(v) = serde_json::from_str::<Value>(t)
+        && v.is_object()
+    {
+        return Some(v);
     }
     for (end, _) in t.rmatch_indices('}') {
         let mut cursor = end;
         while let Some(start) = t[..cursor].rfind('{') {
-            if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end]) {
-                if v.is_object() {
-                    return Some(v);
-                }
+            if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end])
+                && v.is_object()
+            {
+                return Some(v);
             }
             cursor = start;
         }

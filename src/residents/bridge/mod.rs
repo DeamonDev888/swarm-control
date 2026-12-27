@@ -89,6 +89,8 @@ fn accept_loop(ctx: &Arc<Ctx>, turns: &Arc<AsyncTurns>, dialect: Dialect, listen
         if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
             active.fetch_sub(1, Ordering::SeqCst);
             http::respond(&mut stream, 503, &json!({"error": "trop de connexions"}));
+            // FIN avant la fermeture : le client lit le 503 même s'il écrivait encore.
+            let _ = stream.shutdown(std::net::Shutdown::Write);
             continue;
         }
         let (ctx, turns, done) = (Arc::clone(ctx), Arc::clone(turns), Arc::clone(&active));
@@ -171,9 +173,13 @@ mod tests {
         // Sur macOS/BSD, `setsockopt(SO_RCVTIMEO)` renvoie `EINVAL` si le pair a déjà
         // fermé la connexion (ex. rejet immédiat 503) alors que les octets restent lisibles.
         let _ = client.set_read_timeout(Some(Duration::from_secs(10)));
-        let mut reponse = String::new();
-        client.read_to_string(&mut reponse).unwrap();
-        reponse
+        // Un refus 503 ferme sans lire la requête : selon l'OS la réponse est
+        // suivie d'un RST. On garde alors les octets déjà reçus.
+        let mut octets = Vec::new();
+        if let Err(e) = client.read_to_end(&mut octets) {
+            assert_eq!(e.kind(), std::io::ErrorKind::ConnectionReset, "lecture : {e}");
+        }
+        String::from_utf8_lossy(&octets).into_owned()
     }
 
     /// (ctx, registre des tours asynchrones, extrémité « serveur » d'une connexion,

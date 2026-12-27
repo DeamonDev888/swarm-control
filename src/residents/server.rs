@@ -163,10 +163,11 @@ mod tests {
 
     #[test]
     fn bind_sans_adresse_ecoute_sur_loopback() {
-        if let Ok(raw) = std::env::var("SWARM_AGENT_PORT") {
-            if !raw.is_empty() && raw.parse::<u16>().is_err() {
-                return;
-            }
+        if let Ok(raw) = std::env::var("SWARM_AGENT_PORT")
+            && !raw.is_empty()
+            && raw.parse::<u16>().is_err()
+        {
+            return;
         }
         let ws = TempWs::new("default");
         let ctx = ctx(&ws, "dana");

@@ -34,10 +34,10 @@ pub fn begin(runner: &str, agent: Option<&str>, workspace: &Path) -> Result<Arc<
     let key = key(runner, &agent.map_or_else(|| format!("_anon_{run_id}"), String::from));
     let mut guard = live();
     let map = guard.get_or_insert_with(HashMap::new);
-    if let Some(existing) = map.get(&key) {
-        if existing.snapshot().status == Status::Running {
-            return Err(busy_here(agent, runner, &existing.run_id));
-        }
+    if let Some(existing) = map.get(&key)
+        && existing.snapshot().status == Status::Running
+    {
+        return Err(busy_here(agent, runner, &existing.run_id));
     }
     let lease = match agent {
         Some(a) => Some(

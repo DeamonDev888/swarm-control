@@ -129,16 +129,13 @@ fn build_invocation(
 
 /// Résout le binaire via `commandEnv` puis `command` (chemin direct ou `PATH`).
 fn resolve_binary(spec: &RunnerSpec, lookup: &EnvLookup<'_>) -> Result<PathBuf, String> {
-    if let Some(env_name) = &spec.command_env {
-        if let Some(val) =
+    if let Some(env_name) = &spec.command_env
+        && let Some(val) =
             (lookup.var)(env_name).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
-        {
-            return verify_or_find(&val, lookup).ok_or_else(|| {
-                format!(
-                    "Runner non disponible : binaire '{val}' introuvable (variable {env_name})."
-                )
-            });
-        }
+    {
+        return verify_or_find(&val, lookup).ok_or_else(|| {
+            format!("Runner non disponible : binaire '{val}' introuvable (variable {env_name}).")
+        });
     }
     verify_or_find(&spec.command, lookup).ok_or_else(|| {
         let hint =
@@ -356,10 +353,11 @@ fn find_json_envelope(stdout: &str, result_path: &str, error_path: Option<&str>)
         return Some(last);
     }
     for line in stdout.lines().rev() {
-        if let Ok(v) = serde_json::from_str::<Value>(line.trim()) {
-            if v.is_object() && has_target(&v) {
-                return Some(v);
-            }
+        if let Ok(v) = serde_json::from_str::<Value>(line.trim())
+            && v.is_object()
+            && has_target(&v)
+        {
+            return Some(v);
         }
     }
     Some(last)

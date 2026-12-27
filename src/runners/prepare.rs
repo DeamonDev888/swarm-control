@@ -27,12 +27,11 @@ pub fn prepare(req: &RunRequest) -> Result<Arc<LiveRun>, RunResult> {
     // c'est le point où les pairs vivants entrent dans la config MCP, après la
     // réservation (une fois par tour, pas à chaque essai du bail). Un échec de
     // refresh ne fait jamais échouer le tour (doc de `agents::peers`).
-    if req.generic.is_none() {
-        if let Some(name) = &req.agent {
-            if let Err(e) = agents::peers::refresh(&req.workspace, req.runner, name) {
-                crate::debug!("run {name} ({}): refresh des pairs ignoré · {e}", req.runner_name());
-            }
-        }
+    if req.generic.is_none()
+        && let Some(name) = &req.agent
+        && let Err(e) = agents::peers::refresh(&req.workspace, req.runner, name)
+    {
+        crate::debug!("run {name} ({}): refresh des pairs ignoré · {e}", req.runner_name());
     }
     Ok(live)
 }

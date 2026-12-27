@@ -296,11 +296,11 @@ mod tests {
                 break;
             }
             brut.extend_from_slice(&tampon[..n]);
-            if corps.is_none() {
-                if let Some(at) = brut.windows(4).position(|w| w == b"\r\n\r\n") {
-                    corps = Some(at + 4);
-                    longueur = content_length(&brut[..at]);
-                }
+            if corps.is_none()
+                && let Some(at) = brut.windows(4).position(|w| w == b"\r\n\r\n")
+            {
+                corps = Some(at + 4);
+                longueur = content_length(&brut[..at]);
             }
             if corps.is_some_and(|at| brut.len() >= at + longueur) {
                 break;

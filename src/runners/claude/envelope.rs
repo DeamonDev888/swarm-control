@@ -117,10 +117,10 @@ pub fn last_object(stdout: &str) -> Option<Value> {
     for (end, _) in t.rmatch_indices('}') {
         let mut cursor = end;
         while let Some(start) = t[..cursor].rfind('{') {
-            if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end]) {
-                if v.is_object() {
-                    return Some(v);
-                }
+            if let Ok(v) = serde_json::from_str::<Value>(&t[start..=end])
+                && v.is_object()
+            {
+                return Some(v);
             }
             cursor = start;
         }

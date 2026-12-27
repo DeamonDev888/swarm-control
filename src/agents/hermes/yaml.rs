@@ -21,12 +21,10 @@ fn yaml_model_field(yaml: &str, key_prefix: &str) -> Option<String> {
             in_model = line.trim_end() == "model:";
             continue;
         }
-        if in_model {
-            if let Some(v) = line.trim().strip_prefix(key_prefix) {
-                let cleaned = v.trim().trim_matches(['"', '\'']).trim();
-                if !cleaned.is_empty() {
-                    return Some(cleaned.to_string());
-                }
+        if in_model && let Some(v) = line.trim().strip_prefix(key_prefix) {
+            let cleaned = v.trim().trim_matches(['"', '\'']).trim();
+            if !cleaned.is_empty() {
+                return Some(cleaned.to_string());
             }
         }
     }
@@ -86,10 +84,10 @@ pub fn mcp_blocks(yaml: &str) -> Vec<(String, Vec<String>)> {
         if indent == 2 && t.ends_with(':') && !t.starts_with('-') {
             out.extend(current.take());
             current = Some((t.trim_end_matches(':').to_string(), Vec::new()));
-        } else if let Some((_, body)) = current.as_mut() {
-            if !t.is_empty() {
-                body.push(line.to_string());
-            }
+        } else if let Some((_, body)) = current.as_mut()
+            && !t.is_empty()
+        {
+            body.push(line.to_string());
         }
     }
     out.extend(current);

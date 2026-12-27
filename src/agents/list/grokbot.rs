@@ -88,12 +88,12 @@ fn describe(ws: &Path, name: String, prompt_bytes: u64) -> AgentInfo {
 }
 
 fn read_mcp_names(ws: &Path, name: &str, settings: Option<&Value>) -> Vec<String> {
-    if let Some(doc) = read_json(&grokbot_mcp_path(ws, name)) {
-        if let Some(map) = doc.get("mcpServers").and_then(Value::as_object) {
-            let mut names: Vec<String> = map.keys().cloned().collect();
-            names.sort();
-            return names;
-        }
+    if let Some(doc) = read_json(&grokbot_mcp_path(ws, name))
+        && let Some(map) = doc.get("mcpServers").and_then(Value::as_object)
+    {
+        let mut names: Vec<String> = map.keys().cloned().collect();
+        names.sort();
+        return names;
     }
     settings
         .and_then(|s| s.get("enabledMcpjsonServers"))

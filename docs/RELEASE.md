@@ -27,7 +27,7 @@ irréversible (on ne peut que `yank`), une release GitHub se corrige.
 | Simuler la publication | `cargo xtask publish X.Y.Z --dry-run` |
 | Préparer une release | `cargo xtask release X.Y.Z` (arbre propre, branche `main`) |
 
-CI (`ci.yml`, sur chaque push et PR) : `lint`, `test` (Linux, macOS, Windows), `msrv` (1.85),
+CI (`ci.yml`, sur chaque push et PR) : `lint`, `test` (Linux, macOS, Windows), `msrv` (1.88),
 `package`, `deny`, `release-scripts`, `attribution` (aucun trailer `Co-Authored-By: Claude`).
 
 ## Mise en place unique

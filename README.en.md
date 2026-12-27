@@ -8,7 +8,7 @@
 [![Crates.io](https://img.shields.io/crates/v/swarm-control.svg?color=F97316)](https://crates.io/crates/swarm-control)
 [![docs.rs](https://img.shields.io/docsrs/swarm-control?color=22D3EE)](https://docs.rs/swarm-control)
 [![LiteMCP](https://img.shields.io/crates/v/litemcp.svg?label=LiteMCP&color=8B5CF6)](https://github.com/DeamonDev888/litemcp)
-[![Rust 1.85+](https://img.shields.io/badge/rust-1.85%2B-F97316.svg?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-F97316.svg?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Binary](https://img.shields.io/badge/binary-~3%20MiB-06B6D4.svg)](#lightweight-measured)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-64748B.svg)](LICENSE-MIT)
 
