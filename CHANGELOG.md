@@ -5,6 +5,29 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.19] - 2026-12-29
+
+### Sécurité
+
+- **Pont HTTP d'un agent (`--bridge`)** : les requêtes venues d'une page web sont refusées (`403`) — présence d'`Origin`, `Sec-Fetch-Site` étranger, ou, sans `SWARM_TOKEN`, `Host` qui ne désigne pas la machine locale. Un site ouvert dans le navigateur pouvait envoyer un message à un agent servi sans jeton.
+- **`SWARM_TOKEN`** : le jeton n'est plus envoyé qu'à une adresse locale ou de réseau privé, jamais vers une adresse publique.
+- **Fichiers JSON (réglages, configurations MCP)** : créés en `0600` sous Unix ; un fichier existant garde ses droits.
+- **Affichage des secrets** : les valeurs YAML sur plusieurs lignes sont masquées.
+
+### Corrigé
+
+- **Configuration MCP mal formée** : elle n'est plus réécrite sans les serveurs de l'utilisateur ; le fichier est laissé tel quel et l'erreur le nomme.
+- **Clients MCP classiques** : l'instance et les agents acceptent `initialize` en plus de la révision `2026-07-28`. Les harnais (Hermes, Claude Code) recevaient un `400` et ne voyaient pas les outils de leurs pairs.
+- **Pairs et `SWARM_TOKEN`** : les pairs injectés dans la configuration d'un agent portent la référence `${SWARM_TOKEN}` ; ils répondaient `401` dès qu'un jeton était posé.
+- **Process jugés morts à tort** : un `tasklist` en échec ne fait plus reprendre le bail d'un agent vivant.
+- **Client HTTP des pairs et `mcp-proxy`** : délai total et réponse bornée à 64 Mio.
+- **`.env`** : `CLE="valeur" # note` est lu sans les guillemets ni la note.
+- **Exemple `sniper-discord`** : l'erreur affichée sur Discord ne contient plus de détail interne ; un échec transitoire est relancé une fois.
+
+### Modifié
+
+- LiteMCP 0.12.8 et dépendances à jour.
+
 ## [0.7.18] - 2026-12-26
 
 ### Sécurité

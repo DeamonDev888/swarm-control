@@ -4,7 +4,7 @@
 use super::{engine, settings};
 use crate::agents::Updates;
 use crate::agents::paths::{autoclaw_data_dir, autoclaw_prompt_path, autoclaw_settings_path};
-use crate::store::{read_json, write_json_atomic};
+use crate::store::{read_existing, read_json, write_json_atomic};
 use serde_json::Value;
 use std::path::Path;
 
@@ -35,7 +35,7 @@ pub fn apply(ws: &Path, name: &str, up: &Updates, changes: &mut Vec<String>) -> 
     }
     if let Some(m) = &up.model {
         let path = autoclaw_settings_path(ws, name);
-        let mut doc = read_json(&path).unwrap_or_else(|| serde_json::json!({}));
+        let mut doc = read_existing(&path)?.unwrap_or_else(|| serde_json::json!({}));
         let old = doc.get("model").and_then(Value::as_str).unwrap_or("-").to_string();
         doc["model"] = Value::String(m.clone());
         write_json_atomic(&path, &doc).map_err(|e| e.to_string())?;
@@ -44,7 +44,7 @@ pub fn apply(ws: &Path, name: &str, up: &Updates, changes: &mut Vec<String>) -> 
     }
     if let Some(p) = &up.provider {
         let path = autoclaw_settings_path(ws, name);
-        let mut doc = read_json(&path).unwrap_or_else(|| serde_json::json!({}));
+        let mut doc = read_existing(&path)?.unwrap_or_else(|| serde_json::json!({}));
         doc["provider"] = Value::String(p.clone());
         write_json_atomic(&path, &doc).map_err(|e| e.to_string())?;
         changes.push(format!("Provider : {p}"));
@@ -55,7 +55,7 @@ pub fn apply(ws: &Path, name: &str, up: &Updates, changes: &mut Vec<String>) -> 
         if !engine::MODES.contains(&m.as_str()) {
             return Err(format!("mode '{m}' inconnu ({})", engine::MODES.join(" | ")));
         }
-        let mut doc = read_json(&path).unwrap_or_else(|| serde_json::json!({}));
+        let mut doc = read_existing(&path)?.unwrap_or_else(|| serde_json::json!({}));
         let old = doc.get("mode").and_then(Value::as_str).unwrap_or("-").to_string();
         doc["mode"] = Value::String(m.clone());
         write_json_atomic(&path, &doc).map_err(|e| e.to_string())?;

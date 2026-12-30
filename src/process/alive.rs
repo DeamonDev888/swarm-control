@@ -72,8 +72,14 @@ pub fn pid_alive(pid: u32) -> bool {
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
+        .ok()
+        .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")))
-        .unwrap_or(false);
+        // Le filtre refuse un PID au-delà de `i32::MAX` : la liste entière, elle, tranche.
+        .or_else(|| tasklist_pids().map(|pids| pids.contains(&pid)));
+    // `tasklist` n'a pas répondu : on ne sait pas. Dire « mort » ferait reprendre le bail
+    // d'un agent qui tourne ; « vivant », sans le mémoriser, laisse la prochaine sonde juger.
+    let Some(alive) = alive else { return true };
     remember(pid, alive);
     alive
 }
@@ -87,23 +93,25 @@ pub fn pids_alive(pids: &[u32]) -> HashSet<u32> {
 }
 
 /// Tous les PID vivants au sens de `tasklist` (un appel, CSV sans en-tête). Un lancement
-/// raté rend un ensemble vide : les PID demandés passent pour morts, au plus une seconde
-/// (TTL du cache).
+/// raté rend `None` : « inconnu », à ne pas confondre avec « mort ».
 #[cfg(windows)]
-fn tasklist_pids() -> HashSet<u32> {
+fn tasklist_pids() -> Option<HashSet<u32>> {
     super::command(Path::new("tasklist"))
         .args(["/FO", "CSV", "/NH"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
+        .ok()
+        .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).lines().filter_map(csv_pid).collect())
-        .unwrap_or_default()
+        // Le système a toujours des process : une liste vide est une lecture ratée.
+        .filter(|pids: &HashSet<u32>| !pids.is_empty())
 }
 
 /// [`pids_alive`] avec la lecture du système injectée : `list` n'est appelée que s'il
 /// reste des PID sans entrée fraîche — les tests comptent ses appels.
 #[cfg(windows)]
-fn pids_alive_with(pids: &[u32], list: impl Fn() -> HashSet<u32>) -> HashSet<u32> {
+fn pids_alive_with(pids: &[u32], list: impl Fn() -> Option<HashSet<u32>>) -> HashSet<u32> {
     let wanted: HashSet<u32> = pids.iter().copied().filter(|p| *p != 0).collect();
     if wanted.is_empty() {
         return HashSet::new();
@@ -126,7 +134,11 @@ fn pids_alive_with(pids: &[u32], list: impl Fn() -> HashSet<u32>) -> HashSet<u32
     if missing.is_empty() {
         return alive;
     }
-    let listed = list();
+    let Some(listed) = list() else {
+        // Inconnu : réputés vivants, sans mémoriser (voir `pid_alive`).
+        alive.extend(missing);
+        return alive;
+    };
     for pid in missing {
         let live = listed.contains(&pid);
         if live {
@@ -180,7 +192,8 @@ pub fn pid_alive(pid: u32) -> bool {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .is_ok_and(|s| s.success())
+        // `kill` introuvable ou non lancé : on ne sait pas, donc réputé vivant.
+        .map_or(true, |s| s.success())
 }
 
 #[cfg(all(test, windows))]
@@ -287,7 +300,7 @@ mod tests {
         let appels = Cell::new(0u32);
         let list = || {
             appels.set(appels.get() + 1);
-            HashSet::new()
+            Some(HashSet::new())
         };
         // Premier passage : rien en cache, une seule lecture pour les cinq.
         assert!(pids_alive_with(&ghosts, list).is_empty());
@@ -307,10 +320,17 @@ mod tests {
             .insert(ghosts[0], (true, ancien));
         let alive = pids_alive_with(&ghosts, || {
             appels.set(appels.get() + 1);
-            HashSet::from([ghosts[0]])
+            Some(HashSet::from([ghosts[0]]))
         });
         assert_eq!(appels.get(), 2, "une lecture pour le seul PID périmé");
         assert_eq!(alive, HashSet::from([ghosts[0]]), "seul le PID relu peut changer d'avis");
+    }
+
+    #[test]
+    fn un_tasklist_rate_ne_declare_personne_mort() {
+        let ghost = 3_000_000_131_u32;
+        assert_eq!(pids_alive_with(&[ghost], || None), HashSet::from([ghost]));
+        assert_eq!(cached(ghost), None, "un doute ne se mémorise pas");
     }
 
     #[test]
@@ -327,7 +347,7 @@ mod tests {
         let appels = Cell::new(0u32);
         let mort = || {
             appels.set(appels.get() + 1);
-            HashSet::new()
+            Some(HashSet::new())
         };
         // Verdict « vivant » encore frais : servi sans sonder.
         remember(ghost, true);
@@ -351,7 +371,7 @@ mod tests {
         let appels = Cell::new(0u32);
         let vide = || {
             appels.set(appels.get() + 1);
-            HashSet::new()
+            Some(HashSet::new())
         };
         remember(frais, true);
         // Seul `absent` manque au cache : tasklist tourne pour lui et ne connaît pas `frais`

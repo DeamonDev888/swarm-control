@@ -37,11 +37,16 @@ pub fn parse(content: &str) -> Vec<(String, String)> {
 }
 
 fn unquote(value: &str) -> &str {
-    let quoted = value.len() >= 2
-        && ((value.starts_with('"') && value.ends_with('"'))
-            || (value.starts_with('\'') && value.ends_with('\'')));
-    if quoted {
-        &value[1..value.len() - 1]
+    // Valeur entre guillemets, éventuellement suivie d'un commentaire (`"a # b" # note`).
+    let quoted = value.chars().next().filter(|c| matches!(c, '"' | '\'')).and_then(|quote| {
+        let end = value.rfind(quote).filter(|end| *end > 0)?;
+        let close =
+            if value[end + 1..].trim().is_empty() { end } else { 1 + value[1..].find(quote)? };
+        let rest = value[close + 1..].trim_start();
+        (rest.is_empty() || rest.starts_with('#')).then(|| &value[1..close])
+    });
+    if let Some(inner) = quoted {
+        inner
     } else if let Some(idx) = value.find(" #") {
         value[..idx].trim_end()
     } else {
@@ -55,7 +60,9 @@ mod tests {
 
     #[test]
     fn parses_comments_quotes_and_export() {
-        let parsed = parse("# c\nA=1\nexport B=\"deux mots\"\nC='x' \nD=v # note\nbad line\n");
+        let parsed = parse(
+            "# c\nA=1\nexport B=\"deux mots\"\nC='x' \nD=v # note\nbad line\nE=\"a # b\" # note\nF=\"x\"y\n",
+        );
         assert_eq!(
             parsed,
             vec![
@@ -63,6 +70,8 @@ mod tests {
                 ("B".into(), "deux mots".into()),
                 ("C".into(), "x".into()),
                 ("D".into(), "v".into()),
+                ("E".into(), "a # b".into()),
+                ("F".into(), "\"x\"y".into()),
             ]
         );
     }

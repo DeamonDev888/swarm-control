@@ -14,10 +14,12 @@ use serde_json::{Map, Value, json};
 /// Serveurs des pairs vivants, triés par nom d'agent, sans `exclude` (l'agent
 /// lui-même) ni les annonces mortes ou dont l'URL est illisible.
 pub fn servers(exclude: &str) -> Map<String, Value> {
-    from_peers(discover(), exclude)
+    from_peers(discover(), exclude, crate::server::token().is_some())
 }
 
-fn from_peers(peers: Vec<Peer>, exclude: &str) -> Map<String, Value> {
+/// `protected` : un jeton partagé est posé, chaque pair l'exige. L'entrée porte alors la
+/// **référence** `${SWARM_TOKEN}`, jamais le jeton : il ne doit pas finir dans un fichier.
+fn from_peers(peers: Vec<Peer>, exclude: &str, protected: bool) -> Map<String, Value> {
     let mut peers = peers;
     peers.sort_by(|a, b| a.agent.cmp(&b.agent));
     let mut out = Map::new();
@@ -28,7 +30,11 @@ fn from_peers(peers: Vec<Peer>, exclude: &str) -> Map<String, Value> {
         if url::parse(&peer.url).is_none() {
             continue;
         }
-        out.insert(peer.agent, json!({ "url": peer.url }));
+        let mut entry = json!({ "url": peer.url });
+        if protected {
+            entry["headers"] = json!({ "Authorization": "Bearer ${SWARM_TOKEN}" });
+        }
+        out.insert(peer.agent, entry);
     }
     out
 }
@@ -53,7 +59,7 @@ mod tests {
             peer("alice", "http://127.0.0.1:23080/mcp", true),
             peer("bob", "http://127.0.0.1:23081/mcp", true),
         ];
-        let servers = from_peers(peers, "alice");
+        let servers = from_peers(peers, "alice", false);
         assert_eq!(names(&servers), ["bob"]);
     }
 
@@ -63,7 +69,7 @@ mod tests {
             peer("bob", "http://127.0.0.1:23081/mcp", false),
             peer("carl", "http://127.0.0.1:23082/mcp", true),
         ];
-        let servers = from_peers(peers, "alice");
+        let servers = from_peers(peers, "alice", false);
         assert_eq!(names(&servers), ["carl"]);
     }
 
@@ -74,7 +80,7 @@ mod tests {
             peer("bob", "http://127.0.0.1:23081/mcp", true),
             peer("alice", "http://127.0.0.1:23080/mcp", true),
         ];
-        let servers = from_peers(peers, "");
+        let servers = from_peers(peers, "", false);
         assert_eq!(names(&servers), ["alice", "bob", "carl"]);
     }
 
@@ -84,7 +90,20 @@ mod tests {
             peer("bob", "pas-une-url", true),
             peer("carl", "http://127.0.0.1:23082/mcp", true),
         ];
-        let servers = from_peers(peers, "alice");
+        let servers = from_peers(peers, "alice", false);
         assert_eq!(names(&servers), ["carl"]);
+    }
+
+    #[test]
+    fn un_pair_protege_porte_la_reference_au_jeton_jamais_sa_valeur() {
+        let bob = Peer {
+            name: "swarm-bob".into(),
+            agent: "bob".into(),
+            url: "http://127.0.0.1:23081/mcp".into(),
+            pid: 1,
+            alive: true,
+        };
+        let servers = from_peers(vec![bob], "alice", true);
+        assert_eq!(servers["bob"]["headers"]["Authorization"], "Bearer ${SWARM_TOKEN}");
     }
 }

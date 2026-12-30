@@ -52,36 +52,58 @@ fn mask_json_value(v: &mut Value, force_mask: bool) {
 
 /// Masque les valeurs secrètes d'un fichier YAML (`config.yaml` Hermes) ; les références `$VAR` restent lisibles.
 pub fn mask_yaml(raw: &str) -> String {
-    raw.lines()
-        .map(|line| {
-            let trimmed = line.trim_start();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                return line.to_string();
+    // Retrait de la clé secrète dont la valeur tient sur les lignes suivantes, plus en
+    // retrait qu'elle : bloc `|` / `>`, ou liste et table imbriquées.
+    let mut hidden: Option<usize> = None;
+    let mut out: Vec<String> = Vec::new();
+    for line in raw.lines() {
+        let trimmed = line.trim_start();
+        let indent = line.len() - trimmed.len();
+        if let Some(parent) = hidden {
+            if trimmed.is_empty() {
+                out.push(line.to_string());
+                continue;
             }
-            let Some((left, right)) = line.split_once(':') else {
-                return line.to_string();
-            };
-            let key =
-                left.trim().trim_start_matches('-').trim().trim_matches(|c| c == '"' || c == '\'');
-            if !is_secret_name(key) {
-                return line.to_string();
+            // YAML admet une liste au même retrait que sa clé.
+            if indent > parent || (indent == parent && trimmed.starts_with("- ")) {
+                out.push(mask_nested(line, indent));
+                continue;
             }
-            let val_trimmed = right.trim();
-            if val_trimmed.is_empty()
-                || val_trimmed.starts_with('#')
-                || val_trimmed.starts_with('|')
-                || val_trimmed.starts_with('>')
-            {
-                return line.to_string();
-            }
-            let unquoted = val_trimmed.trim_matches(|c| c == '"' || c == '\'');
-            if unquoted.is_empty() || unquoted.starts_with('$') {
-                return line.to_string();
-            }
-            format!("{left}: ***")
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+            hidden = None;
+        }
+        let Some((left, right)) =
+            (!trimmed.starts_with('#')).then(|| line.split_once(':')).flatten()
+        else {
+            out.push(line.to_string());
+            continue;
+        };
+        let key =
+            left.trim().trim_start_matches('-').trim().trim_matches(|c| c == '"' || c == '\'');
+        if !is_secret_name(key) {
+            out.push(line.to_string());
+            continue;
+        }
+        let value = right.trim();
+        if value.is_empty() || value.starts_with(['#', '|', '>']) {
+            hidden = Some(indent);
+            out.push(line.to_string());
+            continue;
+        }
+        let unquoted = value.trim_matches(|c| c == '"' || c == '\'');
+        if unquoted.is_empty() || unquoted.starts_with('$') {
+            out.push(line.to_string());
+        } else {
+            out.push(format!("{left}: ***"));
+        }
+    }
+    out.join("\n")
+}
+
+/// Une ligne sous une clé secrète : seule une référence `$VAR` reste lisible.
+fn mask_nested(line: &str, indent: usize) -> String {
+    let body = line[indent..].trim();
+    let value = body.trim_start_matches("- ").trim_matches(|c| c == '"' || c == '\'');
+    if value.starts_with('$') { line.to_string() } else { format!("{}***", &line[..indent]) }
 }
 
 fn is_secret_name(name: &str) -> bool {
@@ -131,6 +153,19 @@ mod tests {
         assert!(masked.contains("api_key: ***"));
         assert!(!masked.contains("sk-secret"));
         assert!(masked.contains("token: ${MY_TOK}"));
+    }
+
+    #[test]
+    fn yaml_secrets_on_several_lines_are_masked() {
+        let masked = mask_yaml(
+            "private_key: |\n  -----BEGIN\n\n  abcdef\nmodel: x\napi_keys:\n- sk-1\n- ${REF}\nnom: y\n",
+        );
+        for secret in ["BEGIN", "abcdef", "sk-1"] {
+            assert!(!masked.contains(secret), "{masked}");
+        }
+        for clair in ["model: x", "${REF}", "nom: y"] {
+            assert!(masked.contains(clair), "{masked}");
+        }
     }
 
     #[test]

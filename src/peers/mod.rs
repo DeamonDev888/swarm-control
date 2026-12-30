@@ -2,7 +2,7 @@
 
 mod call;
 mod discover;
-mod http;
+pub(crate) mod http;
 pub(crate) mod pairs;
 mod url;
 

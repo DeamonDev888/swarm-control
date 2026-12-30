@@ -108,9 +108,25 @@ mod tests {
     use std::time::Duration;
 
     /// Un Ctx sur un workspace temporaire unique (pid + nom du test) : aucun serveur démarré.
-    fn ctx(name: &str) -> Ctx {
+    fn ctx(name: &str) -> Essai {
         let ws = std::env::temp_dir().join(format!("swarm-ctx-{}-{name}", std::process::id()));
-        Ctx::new(name, Runner::Claude, ws, "swarm-control-1".into())
+        Essai(Ctx::new(name, Runner::Claude, ws, "swarm-control-1".into()))
+    }
+
+    /// Retire le workspace temporaire à la fin du test, échec compris.
+    struct Essai(Ctx);
+
+    impl std::ops::Deref for Essai {
+        type Target = Ctx;
+        fn deref(&self) -> &Ctx {
+            &self.0
+        }
+    }
+
+    impl Drop for Essai {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0.workspace);
+        }
     }
 
     #[test]

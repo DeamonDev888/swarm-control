@@ -15,6 +15,27 @@ pub fn read_json(path: &Path) -> Option<Value> {
 /// Écrit `value` de façon atomique : fichier temporaire unique dans le même
 /// dossier, puis renommage (remplace la cible, y compris sous Windows).
 /// En cas d'échec, le temporaire est supprimé — pas de débris `*.tmp.*`.
+/// Comme [`read_json`], mais sépare « rien à lire » (`Ok(None)` : fichier absent ou vide)
+/// de « illisible » (`Err`). À employer avant toute **réécriture** : prendre un fichier mal
+/// formé pour un fichier absent effacerait ce que l'utilisateur y a mis.
+pub fn read_existing(path: &Path) -> Result<Option<Value>, String> {
+    let content = match std::fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{} illisible : {e}", path.display())),
+    };
+    let content = content.trim_start_matches('\u{feff}');
+    if content.trim().is_empty() {
+        return Ok(None);
+    }
+    serde_json::from_str(content).map(Some).map_err(|e| {
+        format!("{} n'est pas un JSON valide ({e}) : fichier laissé tel quel", path.display())
+    })
+}
+
+/// Écrit `value` par fichier temporaire puis renommage. Ces fichiers portent parfois des
+/// jetons (en-têtes MCP, réglages d'agent) : sous Unix, un fichier neuf est créé en `0600` ;
+/// un fichier existant garde ses droits.
 pub fn write_json_atomic(path: &Path, value: &Value) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -22,11 +43,28 @@ pub fn write_json_atomic(path: &Path, value: &Value) -> std::io::Result<()> {
     let n = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp = path.with_extension(format!("json.tmp.{}.{n}", std::process::id()));
     let body = serde_json::to_vec_pretty(value).map_err(std::io::Error::other)?;
-    let result = std::fs::write(&tmp, body).and_then(|()| std::fs::rename(&tmp, path));
+    let result = write_private(&tmp, path, &body).and_then(|()| std::fs::rename(&tmp, path));
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
     result
+}
+
+/// Crée `tmp` avec les droits de `target` s'il existe, sinon `0600` (Unix).
+fn write_private(tmp: &Path, target: &Path, body: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(tmp)?;
+    #[cfg(unix)]
+    if let Ok(meta) = std::fs::metadata(target) {
+        file.set_permissions(meta.permissions())?;
+    }
+    #[cfg(not(unix))]
+    let _ = target;
+    file.write_all(body)
 }
 
 #[cfg(test)]
@@ -191,5 +229,35 @@ mod tests {
         assert!(text.contains("\n  \"accent\": \"é\""), "{text}");
         assert!(text.ends_with('}'), "pas de fin de ligne finale : {text:?}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn un_json_mal_forme_n_est_pas_pris_pour_un_fichier_absent() {
+        let dir = std::env::temp_dir().join(format!("swarm-existant-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("mcp.json");
+        assert_eq!(super::read_existing(&file), Ok(None), "absent");
+        std::fs::write(&file, "  \n").unwrap();
+        assert_eq!(super::read_existing(&file), Ok(None), "vide");
+        std::fs::write(&file, "\u{feff}{\"a\":1}").unwrap();
+        assert_eq!(super::read_existing(&file), Ok(Some(json!({"a": 1}))));
+        std::fs::write(&file, "{\"a\":1,}").unwrap();
+        assert!(super::read_existing(&file).unwrap_err().contains("mcp.json"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn un_fichier_neuf_est_prive_et_un_fichier_existant_garde_ses_droits() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("swarm-droits-{}", std::process::id()));
+        let file = dir.join("reglages.json");
+        let mode = || std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+        write_json_atomic(&file, &json!({"a": 1})).unwrap();
+        assert_eq!(mode(), 0o600);
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_json_atomic(&file, &json!({"a": 2})).unwrap();
+        assert_eq!(mode(), 0o644);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

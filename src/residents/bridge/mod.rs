@@ -131,7 +131,7 @@ mod tests {
     static SEQ: AtomicU32 = AtomicU32::new(0);
 
     /// Une requête `GET /health` complète (corps nul).
-    const SANTE: &[u8] = b"GET /health HTTP/1.1\r\nHost: pont\r\nContent-Length: 0\r\n\r\n";
+    const SANTE: &[u8] = b"GET /health HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n";
 
     /// Un agent résident « factice » de ce process : contexte sur un workspace
     /// temporaire, poignée d'un serveur LiteMCP jamais servi (port éphémère, donc jamais
@@ -195,6 +195,41 @@ mod tests {
             serveur,
             client,
         )
+    }
+
+    #[test]
+    fn une_page_web_ne_peut_pas_commander_l_agent() {
+        let factice = Factice::nouveau("page-web");
+        let adresse = open(Runner::Claude, &factice.nom, "127.0.0.1:0").unwrap();
+        let demande = |route: &str, entetes: &str| {
+            let mut client = TcpStream::connect(adresse).unwrap();
+            let requete =
+                format!("POST {route} HTTP/1.1\r\n{entetes}Content-Length: 2\r\n\r\n{{}}");
+            client.write_all(requete.as_bytes()).unwrap();
+            lire(&mut client)
+        };
+        for route in ["/reset", "/send"] {
+            for entetes in [
+                "Host: localhost\r\nOrigin: https://pirate.example\r\n",
+                "Host: localhost\r\nOrigin: null\r\n",
+                "Host: localhost\r\nSec-Fetch-Site: cross-site\r\n",
+            ] {
+                let reponse = demande(route, entetes);
+                assert!(reponse.starts_with("HTTP/1.1 403"), "{route} {entetes} → {reponse}");
+            }
+            if crate::server::token().is_none() {
+                // DNS rebinding : nom étranger qui résout vers 127.0.0.1.
+                let reponse = demande(route, "Host: pirate.example\r\n");
+                assert!(reponse.starts_with("HTTP/1.1 403"), "{reponse}");
+            }
+        }
+        if crate::server::token().is_none() {
+            for hote in ["localhost:3011", "127.0.0.1", "[::1]:3011"] {
+                let reponse = demande("/reset", &format!("Host: {hote}\r\n"));
+                assert!(reponse.starts_with("HTTP/1.1 200"), "{hote} → {reponse}");
+            }
+        }
+        eteindre(&factice, adresse);
     }
 
     #[test]
@@ -296,14 +331,14 @@ mod tests {
         }
         let (ctx, turns, serveur, mut client) = paire();
         client
-            .write_all(b"GET /inconnue HTTP/1.1\r\nHost: pont\r\nContent-Length: 0\r\n\r\n")
+            .write_all(b"GET /inconnue HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
             .unwrap();
         serve_one(&ctx, &turns, Dialect::Discord, serveur);
         let reponse = lire(&mut client);
         assert!(reponse.starts_with("HTTP/1.1 404"), "{reponse}");
         let (ctx, turns, serveur, mut client) = paire();
         client
-            .write_all(b"POST /health HTTP/1.1\r\nHost: pont\r\nContent-Length: 0\r\n\r\n")
+            .write_all(b"POST /health HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n")
             .unwrap();
         serve_one(&ctx, &turns, Dialect::Discord, serveur);
         let reponse = lire(&mut client);

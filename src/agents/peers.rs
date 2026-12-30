@@ -17,13 +17,13 @@ use super::Runner;
 use super::files::io;
 use super::hermes::mcp::{render_body, write_blocks};
 use super::hermes::yaml::mcp_blocks;
-use super::mcp::global_mcp_servers;
+use super::mcp::{existing_mcp_servers, servers_in};
 use super::paths::{
     claude_mcp_path, claude_settings_path, grokbot_mcp_path, grokbot_settings_path,
     hermes_profile_dir, opencode_mcp_path, opencode_settings_path,
 };
 use crate::peers::pairs;
-use crate::store::{read_json, write_json_atomic};
+use crate::store::{read_existing, read_json, write_json_atomic};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 use std::path::Path;
@@ -84,12 +84,10 @@ fn refresh_mcp_json(
         .and_then(|doc| doc.as_array().cloned())
         .map(|names| names.iter().filter_map(Value::as_str).map(String::from).collect())
         .unwrap_or_default();
-    let existing_mcp: Map<String, Value> = read_json(mcp_path)
-        .and_then(|doc| doc.get("mcpServers").and_then(Value::as_object).cloned())
-        .unwrap_or_default();
+    let existing_mcp: Map<String, Value> = servers_in(mcp_path)?;
 
-    let settings = read_json(settings_path).unwrap_or(Value::Null);
-    let global = global_mcp_servers(ws);
+    let settings = read_existing(settings_path)?.unwrap_or(Value::Null);
+    let global = existing_mcp_servers(ws)?;
     let mut persistent: Map<String, Value> =
         match settings.get("enabledMcpjsonServers").and_then(Value::as_array) {
             Some(names) => names
@@ -150,15 +148,13 @@ fn antigravity(ws: &Path, _agent: &str) -> Result<(), String> {
     let dir = ws.join(".agents");
     let path = dir.join("mcp_config.json");
     let injected = injected(&dir);
-    let mut servers: Map<String, Value> = read_json(&path)
-        .and_then(|doc| doc.get("mcpServers").and_then(Value::as_object).cloned())
-        .unwrap_or_default();
+    let mut servers: Map<String, Value> = servers_in(&path)?;
     servers.retain(|name, _| !injected.contains(name));
     let mut added = Vec::new();
     // Serveurs HTTP du `.mcp.json` avec des `${VAR}` dans `headers` : on génère
     // automatiquement l'entrée stdio vers `swarm-control mcp-proxy` afin que chaque
     // agent Antigravity résolve ses propres variables d'environnement au runtime.
-    for (name, cfg) in global_mcp_servers(ws) {
+    for (name, cfg) in existing_mcp_servers(ws)? {
         if servers.contains_key(&name) {
             continue;
         }
@@ -170,6 +166,8 @@ fn antigravity(ws: &Path, _agent: &str) -> Result<(), String> {
     // Fichier partagé par les agents du workspace : on n'exclut personne, sinon le
     // dernier rafraîchissement retirerait son propre serveur aux autres.
     for (name, cfg) in pairs::servers("") {
+        // Antigravity n'interpole pas `${VAR}` : un pair protégé passe par `mcp-proxy`.
+        let cfg = antigravity_proxy_entry(&cfg).unwrap_or(cfg);
         if servers.contains_key(&name) {
             continue;
         }
@@ -280,6 +278,28 @@ mod tests {
             std::fs::write(&file, &body).unwrap();
         }
         (ws, agent, file)
+    }
+
+    #[test]
+    fn une_configuration_mal_formee_n_est_jamais_reecrite() {
+        let casse = r#"{"mcpServers":{"precieux":{"url":"http://127.0.0.1:4000/mcp"},}}"#;
+        let (ws, agent, file) = announced("casse", std::process::id());
+        let mcp_path = claude_mcp_path(&ws, &agent);
+        std::fs::write(&mcp_path, casse).unwrap();
+        let err = refresh(&ws, Runner::Claude, &agent).unwrap_err();
+        assert!(err.contains("JSON"), "{err}");
+        assert_eq!(std::fs::read_to_string(&mcp_path).unwrap(), casse);
+
+        let settings = crate::agents::paths::antigravity_settings_path(&ws, "alpha");
+        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        std::fs::write(&settings, r#"{"agent":"alpha","runner":"antigravity"}"#).unwrap();
+        let agy = ws.join(".agents").join("mcp_config.json");
+        std::fs::create_dir_all(agy.parent().unwrap()).unwrap();
+        std::fs::write(&agy, casse).unwrap();
+        assert!(refresh(&ws, Runner::Antigravity, "alpha").is_err());
+        assert_eq!(std::fs::read_to_string(&agy).unwrap(), casse);
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir_all(&ws);
     }
 
     #[test]

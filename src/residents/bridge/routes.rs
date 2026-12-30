@@ -38,6 +38,9 @@ pub fn handle(
     // `/health` reste une sonde ouverte ; le reste exige le jeton partagé s'il est configuré.
     if request.path != "/health" {
         let token = crate::server::token();
+        if let Some(why) = foreign_request(request, token.is_some()) {
+            return (403, json!({"error": why}));
+        }
         if !crate::server::authorized(request.header("Authorization"), token.as_deref()) {
             return (401, json!({"error": "jeton requis (Authorization: Bearer)"}));
         }
@@ -60,6 +63,32 @@ pub fn handle(
         }
         _ => (404, json!({"error": "route inconnue"})),
     }
+}
+
+/// Refuse ce qu'un navigateur envoie depuis une page web (CSRF, DNS rebinding) : le pont
+/// s'adresse à des programmes, jamais à une page. `Origin` et `Sec-Fetch-Site` sont posés
+/// par le navigateur lui-même, une page ne peut pas les retirer. Sans jeton, `Host` doit
+/// aussi désigner la machine locale — un nom qui pointe vers 127.0.0.1 ne suffit pas ; avec
+/// un jeton, un mandataire peut légitimement présenter son propre nom.
+fn foreign_request(request: &Request, has_token: bool) -> Option<&'static str> {
+    if request.header("Origin").is_some() {
+        return Some("requête d'une page web refusée (Origin)");
+    }
+    if request.header("Sec-Fetch-Site").is_some_and(|site| !site.eq_ignore_ascii_case("none")) {
+        return Some("requête d'une page web refusée (Sec-Fetch-Site)");
+    }
+    let local = |host: &str| {
+        let name = match host.strip_prefix('[') {
+            Some(v6) => v6.split(']').next().unwrap_or_default(),
+            None => host.split(':').next().unwrap_or_default(),
+        };
+        name.eq_ignore_ascii_case("localhost")
+            || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    };
+    if !has_token && request.header("Host").is_some_and(|host| !local(host)) {
+        return Some("en-tête Host étranger refusé");
+    }
+    None
 }
 
 fn send(

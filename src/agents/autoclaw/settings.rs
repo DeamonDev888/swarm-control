@@ -8,7 +8,7 @@
 use crate::agents::{
     autoclaw_data_dir, autoclaw_prompt_path, autoclaw_secret_path, autoclaw_settings_path,
 };
-use crate::store::{read_json, write_json_atomic};
+use crate::store::{read_existing, read_json, write_json_atomic};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -64,7 +64,7 @@ pub fn write_selection(data_dir: &Path, selection: Selection) -> Result<(), Stri
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let mut doc = read_json(&path).unwrap_or_else(empty_provider_config);
+    let mut doc = read_existing(&path)?.unwrap_or_else(empty_provider_config);
     if !doc.get("config").is_some_and(Value::is_object) {
         doc = empty_provider_config();
     }

@@ -11,6 +11,8 @@ pub fn build(name: &str) -> ServerBuilder {
         // handlers. Chaque outil borne lui-même son exécution (délai du run,
         // `timeoutMs` de wait).
         .no_tool_timeout()
+        // Dual-era : les harnais (Claude Code, Hermes…) ouvrent par `initialize`.
+        .legacy(true)
         .announce()
         .anti_zombie();
     tools::register(builder)

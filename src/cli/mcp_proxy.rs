@@ -14,12 +14,12 @@
 use crate::config;
 use serde_json::{Value, json};
 use std::fs::OpenOptions;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -291,6 +291,7 @@ fn post_plain_http(
     body: &str,
     timeout: Duration,
 ) -> Result<HttpResponse, String> {
+    let deadline = Instant::now() + timeout;
     let connect_timeout = timeout.min(Duration::from_secs(10));
     let mut addrs = (endpoint.host.as_str(), endpoint.port)
         .to_socket_addrs()
@@ -329,8 +330,7 @@ fn post_plain_http(
     stream.write_all(head.as_bytes()).map_err(|e| e.to_string())?;
     stream.flush().map_err(|e| e.to_string())?;
 
-    let mut raw = Vec::new();
-    stream.read_to_end(&mut raw).map_err(|e| e.to_string())?;
+    let raw = crate::peers::http::read_all(&mut stream, deadline)?;
     parse_http_response(&raw)
 }
 

@@ -2,8 +2,11 @@
 
 use super::url::Target;
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
-use std::time::Duration;
+use std::net::{IpAddr, TcpStream, ToSocketAddrs};
+use std::time::{Duration, Instant};
+
+/// Plafond d'une réponse : au-delà, l'échange est abandonné (même borne que LiteMCP).
+const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 
 pub enum PostError {
     /// Connexion impossible : rien n'a été envoyé, l'appelant peut se rabattre sur autre chose.
@@ -18,6 +21,7 @@ pub fn post(
     body: &str,
     wait: Duration,
 ) -> Result<String, PostError> {
+    let deadline = Instant::now() + wait;
     let connect_timeout = wait.min(Duration::from_secs(5));
     let mut addrs = (target.host.as_str(), target.port)
         .to_socket_addrs()
@@ -49,15 +53,16 @@ pub fn post(
     for (name, value) in headers {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
-    if let Some(token) = crate::server::token() {
+    if let Some(token) = crate::server::token()
+        && stream.peer_addr().is_ok_and(|peer| may_receive_token(peer.ip()))
+    {
         head.push_str(&format!("Authorization: Bearer {token}\r\n"));
     }
     head.push_str(&format!("Content-Length: {}\r\nConnection: close\r\n\r\n", body.len()));
     stream.write_all(head.as_bytes()).map_err(failed)?;
     stream.write_all(body.as_bytes()).map_err(failed)?;
 
-    let mut raw = Vec::new();
-    stream.read_to_end(&mut raw).map_err(failed)?;
+    let raw = read_all(&mut stream, deadline).map_err(PostError::Failed)?;
     let Some(split_pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") else {
         return Err(PostError::Failed("réponse HTTP vide".into()));
     };
@@ -81,6 +86,41 @@ pub fn post(
     Ok(body_text)
 }
 
+/// Le jeton partagé part en HTTP clair : jamais au-delà de la machine ou du réseau privé.
+/// L'adresse jugée est celle réellement jointe, pas le nom écrit dans l'URL.
+fn may_receive_token(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => may_receive_token(IpAddr::V4(v4)),
+            None => v6.is_loopback() || v6.is_unique_local() || v6.is_unicast_link_local(),
+        },
+    }
+}
+
+/// Lit jusqu'à la fermeture, sous un délai **total** et un plafond de taille : un serveur
+/// qui goutte un octet de temps en temps ne retient pas l'appelant.
+pub(crate) fn read_all(stream: &mut TcpStream, deadline: Instant) -> Result<Vec<u8>, String> {
+    let mut raw = Vec::new();
+    let mut chunk = [0u8; 16 * 1024];
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err("délai dépassé en lisant la réponse".into());
+        }
+        stream.set_read_timeout(Some(left)).map_err(|e| e.to_string())?;
+        match stream.read(&mut chunk) {
+            Ok(0) => return Ok(raw),
+            Ok(n) => raw.extend_from_slice(&chunk[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e.to_string()),
+        }
+        if raw.len() > MAX_RESPONSE {
+            return Err(format!("réponse de plus de {} Mio", MAX_RESPONSE >> 20));
+        }
+    }
+}
+
 fn dechunk_bytes(mut s: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     while let Some(pos) = s.windows(2).position(|w| w == b"\r\n") {
@@ -102,7 +142,36 @@ fn dechunk_bytes(mut s: &[u8]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::dechunk_bytes;
+    use super::{dechunk_bytes, may_receive_token, read_all};
+    use std::io::Write;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn le_jeton_ne_quitte_pas_le_reseau_prive() {
+        for ip in ["127.0.0.1", "::1", "192.168.1.9", "10.0.0.4", "fd00::1", "::ffff:127.0.0.1"] {
+            assert!(may_receive_token(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in ["8.8.8.8", "2606:4700::1111", "::ffff:8.8.8.8", "172.32.0.1"] {
+            assert!(!may_receive_token(ip.parse().unwrap()), "{ip}");
+        }
+    }
+
+    #[test]
+    fn une_reponse_au_compte_gouttes_respecte_le_delai_total() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let drip = std::thread::spawn(move || {
+            while server.write_all(b"x").is_ok() {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+        let started = Instant::now();
+        assert!(read_all(&mut client, started + Duration::from_millis(400)).is_err());
+        assert!(started.elapsed() < Duration::from_secs(5));
+        drop(client);
+        drip.join().unwrap();
+    }
 
     #[test]
     fn joins_chunks() {

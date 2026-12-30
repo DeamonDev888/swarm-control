@@ -178,10 +178,26 @@ impl DiscordHandler {
             "dispatching command to swarm-control"
         );
 
-        let outcome = self
+        let mut outcome = self
             .swarm
             .run_agent(&route.runner, &route.agent_name, &prompt, auto_resume)
             .await;
+        if let Err(err) = &outcome
+            && err.is_retryable()
+        {
+            warn!(
+                agent = %route.agent_name,
+                error = %err,
+                "échec transitoire — nouvel essai unique dans {}s",
+                RETRY_DELAY.as_secs()
+            );
+            tokio::time::sleep(RETRY_DELAY).await;
+            // Same session: the failed prompt was already persisted by the runner.
+            outcome = self
+                .swarm
+                .run_agent(&route.runner, &route.agent_name, &prompt, auto_resume)
+                .await;
+        }
 
         drop(typing);
         let elapsed_secs = started.elapsed().as_secs();
@@ -205,7 +221,8 @@ impl DiscordHandler {
                     error = %err,
                     "agent turn failed"
                 );
-                let err_embed = build_error_embed(route, &err.to_string(), elapsed_secs);
+                // Only the sanitized message reaches Discord; the raw error stays in the journal.
+                let err_embed = build_error_embed(route, &err.user_message(), elapsed_secs);
                 if let Some(pmsg) = progress_msg.as_mut() {
                     if let Err(edit_err) = pmsg
                         .edit(&ctx.http, EditMessage::new().embed(err_embed))
@@ -325,6 +342,9 @@ impl EventHandler for DiscordHandler {
         }
     }
 }
+
+/// Pause before the single automatic retry of a transient `run_agent` failure.
+const RETRY_DELAY: Duration = Duration::from_secs(3);
 
 /// Maximum size (bytes) for inlining a text/code attachment into the prompt.
 const MAX_INLINE_ATTACHMENT_BYTES: u32 = 16_384;

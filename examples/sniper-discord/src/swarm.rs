@@ -33,6 +33,73 @@ pub enum SwarmError {
     ToolFailed { tool: String, message: String },
 }
 
+impl SwarmError {
+    /// Raw diagnostic text of tool / JSON-RPC failures (empty for transport errors).
+    fn upstream_text(&self) -> &str {
+        match self {
+            Self::ToolFailed { message, .. }
+            | Self::JsonRpc(message)
+            | Self::InvalidJson(message) => message,
+            Self::Http { body, .. } => body,
+            Self::Unreachable { .. } | Self::Timeout { .. } => "",
+        }
+    }
+
+    /// `true` when the model provider refused every credential (quota, balance, invalid key):
+    /// retrying immediately cannot succeed.
+    pub fn is_credential_failure(&self) -> bool {
+        let lower = self.upstream_text().to_ascii_lowercase();
+        [
+            "insufficient balance",
+            "insufficient_balance",
+            "rate_limit",
+            "token plan",
+            "authentication failed",
+            "authentication_error",
+            "invalid api key",
+            "http 401",
+            "http 402",
+            "http 429",
+        ]
+        .iter()
+        .any(|needle| lower.contains(needle))
+    }
+
+    /// `true` when one immediate retry is worth it: swarm-control unreachable (restart in
+    /// progress) or an upstream failure flagged `"retryable":true` that is not a credential
+    /// exhaustion. Timeouts are never retried (the turn may still be running).
+    pub fn is_retryable(&self) -> bool {
+        match self {
+            Self::Unreachable { .. } => true,
+            Self::Timeout { .. } => false,
+            _ => {
+                self.upstream_text().contains("\"retryable\":true") && !self.is_credential_failure()
+            }
+        }
+    }
+
+    /// Short, secret-free message safe to show in a public Discord channel. The raw error
+    /// (which may contain token prefixes or internal paths) stays in the service journal.
+    pub fn user_message(&self) -> String {
+        let lower = self.upstream_text().to_ascii_lowercase();
+        match self {
+            Self::Unreachable { .. } => "swarm-control injoignable (redémarrage en cours ?).".into(),
+            Self::Timeout { secs } => format!("délai dépassé après {secs}s."),
+            _ if self.is_credential_failure() => {
+                "clés du modèle épuisées ou invalides (quota, solde ou clé refusée). Réessaie plus tard."
+                    .into()
+            }
+            _ if lower.contains("context length")
+                || lower.contains("context_length")
+                || lower.contains("prompt is too long") =>
+            {
+                "contexte de session saturé : lance `reset` puis réessaie.".into()
+            }
+            _ => "erreur interne de l'agent (détails dans le journal du service).".into(),
+        }
+    }
+}
+
 /// Summary of an agent returned by `list_agents { details: true }`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -486,6 +553,40 @@ mod tests {
                 "prompt": "ping"
             })
         );
+    }
+
+    #[test]
+    fn user_message_never_leaks_upstream_details() {
+        let err = SwarmError::ToolFailed {
+            tool: "run_agent".to_owned(),
+            message: r#"EXIT_CODE_1: Anthropic 401 — authentication failed. Token prefix: sk-cp-Zj06O5... HTTP 401: invalid api key","retryable":true"#.to_owned(),
+        };
+        let shown = err.user_message();
+        assert!(!shown.contains("sk-"), "préfixe de clé exposé : {shown}");
+        assert!(shown.contains("clés du modèle"));
+        assert!(err.is_credential_failure());
+        assert!(!err.is_retryable(), "une panne de clés ne doit pas être relancée");
+    }
+
+    #[test]
+    fn retries_only_transient_upstream_failures() {
+        let transient = SwarmError::ToolFailed {
+            tool: "run_agent".to_owned(),
+            message: r#"{"error":{"code":"upstream","message":"EXIT_CODE_1: broken pipe","retryable":true}}"#
+                .to_owned(),
+        };
+        assert!(transient.is_retryable());
+        assert_eq!(
+            transient.user_message(),
+            "erreur interne de l'agent (détails dans le journal du service)."
+        );
+
+        let fatal = SwarmError::ToolFailed {
+            tool: "run_agent".to_owned(),
+            message: r#"{"error":{"code":"bad_request","retryable":false}}"#.to_owned(),
+        };
+        assert!(!fatal.is_retryable());
+        assert!(!SwarmError::Timeout { secs: 600 }.is_retryable());
     }
 
     #[tokio::test]

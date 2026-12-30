@@ -15,7 +15,7 @@ use super::mcp::mcp_server_names;
 use super::paths::{antigravity_settings_path, claude_settings_path, hermes_profile_dir};
 use super::runner::Runner;
 use crate::config;
-use crate::store::{read_json, write_json_atomic};
+use crate::store::{read_existing, read_json, write_json_atomic};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -420,7 +420,7 @@ fn update_definition(
     let mut doc = match runner {
         Runner::Hermes => {
             std::fs::create_dir_all(hermes_profile_dir(name)).map_err(io)?;
-            read_json(&path).unwrap_or_else(|| json!({}))
+            read_existing(&path)?.unwrap_or_else(|| json!({}))
         }
         Runner::Claude
         | Runner::Antigravity
