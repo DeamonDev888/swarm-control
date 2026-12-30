@@ -6,9 +6,8 @@
 //! par l'injection automatique des pairs dans la configuration MCP.
 
 use crate::process;
+use litemcp::registry::{Announcement, announcements};
 use serde::Serialize;
-use serde_json::Value;
-use std::path::PathBuf;
 
 /// Un agent résident vu dans le registre.
 #[derive(Clone, Debug, Serialize)]
@@ -35,17 +34,24 @@ pub fn instances() -> Vec<Peer> {
 }
 
 fn all() -> Vec<Peer> {
-    let dir = std::env::temp_dir().join("litemcp-registry");
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let mut peers: Vec<Peer> = entries
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
-        .filter_map(|e| peer(&e.path()))
-        .collect();
-    peers.sort_by(|a, b| a.name.cmp(&b.name));
-    peers
+    from_announcements(announcements())
+}
+
+/// Garde les `swarm-*`. L'adresse est celle que l'annonce publie : un agent qui écoute sur
+/// une adresse précise du réseau n'est pas joignable en `127.0.0.1`.
+fn from_announcements(found: Vec<Announcement>) -> Vec<Peer> {
+    let found: Vec<Announcement> =
+        found.into_iter().filter(|a| a.name.starts_with("swarm-")).collect();
+    found
+        .into_iter()
+        .map(|a| Peer {
+            agent: a.name["swarm-".len()..].to_string(),
+            url: a.url(),
+            pid: a.pid.unwrap_or(0),
+            alive: a.pid.is_some_and(process::pid_alive),
+            name: a.name,
+        })
+        .collect()
 }
 
 /// L'agent résident `agent` (le premier vivant, sinon le premier annoncé).
@@ -56,24 +62,6 @@ pub fn find(agent: &str) -> Option<Peer> {
         Some(i) => Some(matches.swap_remove(i)),
         None => matches.into_iter().next(),
     }
-}
-
-fn peer(file: &PathBuf) -> Option<Peer> {
-    let doc: Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
-    let name = doc.get("name")?.as_str()?.to_string();
-    let agent = name.strip_prefix("swarm-")?.to_string();
-    let port = doc.get("port")?.as_u64()?;
-    let pid = doc.get("pid").and_then(Value::as_u64).unwrap_or(0) as u32;
-    if port == 0 || port > u16::MAX as u64 {
-        return None;
-    }
-    Some(Peer {
-        name,
-        agent,
-        url: format!("http://127.0.0.1:{port}/mcp"),
-        pid,
-        alive: process::pid_alive(pid),
-    })
 }
 
 impl Peer {
@@ -87,66 +75,85 @@ impl Peer {
 
 #[cfg(test)]
 mod tests {
-    use super::peer;
-    use std::path::PathBuf;
+    use super::{Peer, from_announcements};
+    use litemcp::registry::announcements_in;
 
-    fn write(name: &str, body: &str) -> PathBuf {
-        let file =
-            std::env::temp_dir().join(format!("swarm-peer-{name}-{}.json", std::process::id()));
-        std::fs::write(&file, body).unwrap();
-        file
+    /// Lit ces fichiers comme un dossier d'annonces, dans un dossier privé jetable.
+    fn read(tag: &str, files: &[(&str, &str)]) -> Vec<Peer> {
+        let dir = std::env::temp_dir().join(format!("swarm-peer-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        for (name, body) in files {
+            std::fs::write(dir.join(name), body).unwrap();
+        }
+        let peers = from_announcements(announcements_in(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+        peers
     }
 
     #[test]
-    fn reads_a_litemcp_announcement() {
-        let file = write(
-            "alice",
-            r#"{"name":"swarm-alice","addr":"127.0.0.1:23082","port":23082,"pid":2000000000}"#,
+    fn reads_the_announced_address() {
+        let peers = read(
+            "adresse",
+            &[
+                // Un PID impossible (au-delà de `pid_max` Linux) : jamais vivant.
+                ("swarm-alice.json", r#"{"addr":"0.0.0.0:23082","port":23082,"pid":2000000000}"#),
+                ("swarm-bob.json", r#"{"addr":"192.168.1.9:23083","port":23083}"#),
+                ("swarm-carol.json", r#"{"port":23084}"#),
+            ],
         );
-        let p = peer(&file).expect("annonce lisible");
-        assert_eq!((p.agent.as_str(), p.url.as_str()), ("alice", "http://127.0.0.1:23082/mcp"));
-        // Un PID impossible (au-delà de `pid_max` Linux) : jamais vivant, quel que soit le runner.
-        assert!(!p.alive);
-        let _ = std::fs::remove_file(file);
+        let urls: Vec<_> = peers.iter().map(|p| (p.agent.as_str(), p.url.as_str())).collect();
+        assert_eq!(
+            urls,
+            [
+                ("alice", "http://127.0.0.1:23082/mcp"),
+                ("bob", "http://192.168.1.9:23083/mcp"),
+                ("carol", "http://127.0.0.1:23084/mcp"),
+            ]
+        );
+        assert!(peers.iter().all(|p| !p.alive));
     }
 
     #[test]
     fn ignores_other_servers_and_broken_files() {
-        let other = write("other", r#"{"name":"litemcp-test","port":1,"pid":1}"#);
-        assert!(peer(&other).is_none());
-        let broken = write("broken", "pas du json");
-        assert!(peer(&broken).is_none());
-        let _ = std::fs::remove_file(other);
-        let _ = std::fs::remove_file(broken);
+        let peers = read(
+            "autres",
+            &[
+                ("litemcp-test.json", r#"{"port":1,"pid":1}"#),
+                ("swarm-casse.json", "pas du json"),
+                ("swarm-sans-port.json", r#"{"pid":1}"#),
+            ],
+        );
+        assert!(peers.is_empty(), "{peers:?}");
     }
 
     /// Témoins de la 0.1.2 (TODO-TESTS §2) : LiteMCP annonce `{name, addr, port, pid,
-    /// instance, exe, args, cwd, ts, version}` ; `peer` en lit le nom, le port et le PID,
-    /// et ignore le reste (chemins de la machine, arguments…).
+    /// instance, exe, args, cwd, ts, version}` ; les champs en trop sont ignorés.
     #[test]
     fn une_annonce_de_la_0_1_2_est_lue_nom_port_et_pid() {
-        for (fichier, agent, port, pid) in
-            [("swarm-alice.json", "alice", 23081, 28936), ("swarm-bob.json", "bob", 23082, 28936)]
-        {
-            let p = peer(&crate::temoins::path(&format!("litemcp-registry/{fichier}")))
-                .unwrap_or_else(|| panic!("annonce {fichier} lisible"));
+        let names = ["swarm-alice.json", "swarm-bob.json", "swarm-control-1.json"];
+        let bodies = names.map(|name| {
+            std::fs::read_to_string(crate::temoins::path(&format!("litemcp-registry/{name}")))
+                .unwrap()
+        });
+        let files: Vec<(&str, &str)> =
+            names.iter().zip(&bodies).map(|(name, body)| (*name, body.as_str())).collect();
+        let peers = read("temoins", &files);
+        for (p, (agent, port)) in peers.iter().zip([("alice", 23081), ("bob", 23082)]) {
             assert_eq!(p.name, format!("swarm-{agent}"));
             assert_eq!(p.agent, agent);
-            assert_eq!(p.url, format!("http://127.0.0.1:{port}/mcp"), "depuis `port`");
-            assert_eq!(p.pid, pid);
+            assert_eq!(p.url, format!("http://127.0.0.1:{port}/mcp"));
+            assert_eq!(p.pid, 28936);
             assert!(!p.is_instance(), "un agent, pas une instance");
         }
-        // L'instance d'administration, annoncée sous `swarm-control-N`.
-        let instance =
-            peer(&crate::temoins::path("litemcp-registry/swarm-control-1.json")).unwrap();
+        let instance = &peers[2];
         assert_eq!(instance.name, "swarm-control-1");
         assert!(instance.is_instance());
         assert_eq!(instance.url, "http://127.0.0.1:57522/mcp");
-        // Le champ `addr` n'est pas lu : un port nul ou absent rend l'annonce illisible,
-        // même avec une adresse.
-        let sans_port =
-            write("sans-port", r#"{"name":"swarm-alice","addr":"127.0.0.1:23081","pid":1}"#);
-        assert!(peer(&sans_port).is_none());
-        let _ = std::fs::remove_file(sans_port);
     }
 }

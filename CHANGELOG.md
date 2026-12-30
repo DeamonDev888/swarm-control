@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.20] - 2026-12-29
+
+### Modifié
+
+- **LiteMCP 0.13** : les agents et les instances annoncés sont lus avec le lecteur de la bibliothèque (bornes de taille, liens refusés, fichiers d'un autre utilisateur ignorés).
+
+### Corrigé
+
+- **Agent sur une adresse précise** : un pair annoncé sur une adresse du réseau est joint à cette adresse, et non à `127.0.0.1`.
+
 ## [0.7.19] - 2026-12-29
 
 ### Sécurité

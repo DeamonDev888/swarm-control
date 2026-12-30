@@ -327,9 +327,9 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "litemcp"
-version = "0.12.8"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d036f03524d2223d836f48107a5dd62bd73022c67191bb41dac3453c30e7fc8"
+checksum = "68707a3d0628bf152127c0591a9fe2922fa5c8d5168243b2318a96b52991b7e9"
 dependencies = [
  "getrandom",
  "litemcp-macros",
@@ -339,9 +339,9 @@ dependencies = [
 
 [[package]]
 name = "litemcp-macros"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfc398e1447fee539fb8bd8d5ea74f6f8c2ce3c80d144caeb76b188dacdf12f4"
+checksum = "da0b6d996056d8d247095a72a71d56c5e9944386ad5d610b8a884bfd19359195"
 
 [[package]]
 name = "litrs"
@@ -752,7 +752,7 @@ dependencies = [
 
 [[package]]
 name = "swarm-control"
-version = "0.7.19"
+version = "0.7.20"
 dependencies = [
  "getrandom",
  "litemcp",

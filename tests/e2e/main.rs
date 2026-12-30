@@ -16,6 +16,7 @@ mod compiled;
 mod configs;
 mod contracts;
 mod control;
+mod ecosystem;
 mod generic_runner;
 mod golden;
 mod grokbot;
