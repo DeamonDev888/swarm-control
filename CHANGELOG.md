@@ -10,6 +10,7 @@ Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 ### Corrigé
 
 - **Grokbot (paquet npm)** : un agent rendait la page d'aide du programme comme réponse, en succès. swarm-control reconnaît maintenant l'interface installée et appelle `grokbot ask … --json` quand c'est ce paquet. Il ne sait pas reprendre une conversation : la persona est renvoyée à chaque tour et aucune session n'est annoncée.
+- **Agents installés par npm sous Windows** (OpenCode, Grokbot, Gemini, Kilo, Qwen) : un prompt ou une persona de plusieurs lignes échouait avec « batch file arguments are invalid ». Le programme est maintenant lancé directement, sans passer par son lanceur `.cmd`.
 - **Kilo** : une erreur du fournisseur (compte, quota) est affichée par son message, plus par un bloc JSON.
 - **Plusieurs instances** : un run qui vient de démarrer est écrit sur disque avant d'annoncer son PID. Une autre instance pouvait répondre « run introuvable » pendant quelques millisecondes.
 

@@ -189,7 +189,9 @@ mod tests {
         let req = ws.requete(Some(&agent));
         let built = plan::build(&req, Some("ses_7")).expect("plan");
         let cmd = command(&req, &built);
-        assert_eq!(cmd.get_program(), opencode_binary().as_os_str());
+        // Un lanceur npm (`.cmd`) est remplacé par le programme qu'il désigne.
+        let launched = crate::process::command(&opencode_binary());
+        assert_eq!(cmd.get_program(), launched.get_program());
         let vars = envs(&cmd);
         assert_eq!(vars.get("SWARM_RUNNER").map(String::as_str), Some("opencode"));
         assert_eq!(vars.get("SWARM_AGENT_NAME").map(String::as_str), Some(agent.as_str()));

@@ -6,6 +6,8 @@
 mod alive;
 mod command;
 mod kill;
+#[cfg(windows)]
+mod npm_shim;
 mod outcome;
 mod readers;
 mod run;
