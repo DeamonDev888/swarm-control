@@ -166,7 +166,7 @@ jobs:
           echo "path=$FICHIER" >> "$GITHUB_OUTPUT"
 
       - name: Créer la release GitHub
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ github.ref_name }}
           name: swarm-control ${{ github.ref_name }}
@@ -213,14 +213,14 @@ jobs:
       # décrite dans docs/RELEASE.md (section Windows). Sans elle, ces étapes sont ignorées.
       - name: Connexion Azure (identité fédérée OIDC, si signature activée)
         if: runner.os == 'Windows' && vars.WINDOWS_CODE_SIGNING == 'azure-trusted-signing'
-        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Signer swarm-control.exe (Azure Trusted Signing, si signature activée)
         if: runner.os == 'Windows' && vars.WINDOWS_CODE_SIGNING == 'azure-trusted-signing'
-        uses: Azure/trusted-signing-action@1d365fec12862c4aa68fcac418143d73f0cea293 # v0.5.11
+        uses: Azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
           trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
@@ -288,7 +288,7 @@ jobs:
           echo "alias=$ALIAS" >> "$GITHUB_OUTPUT"
 
       - name: Joindre à la release
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ github.ref_name }}
           files: |
