@@ -10,7 +10,6 @@ use serde_json::json;
 impl LiveRun {
     /// Un nouveau process (premier lancement ou retente) démarre.
     pub fn set_pid(&self, pid: u32) {
-        self.state().pid = Some(pid);
         let start = process::start_of(pid);
         self.write_disk(|run| {
             *run = json!({
@@ -26,6 +25,9 @@ impl LiveRun {
                 run["pidStart"] = json!(start);
             }
         });
+        // Après le disque : qui lit ce PID ici doit pouvoir retrouver le run depuis une
+        // autre instance.
+        self.state().pid = Some(pid);
     }
 
     /// Comme [`set_pid`](Self::set_pid), sans rien écrire sur disque : pour les runs de

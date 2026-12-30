@@ -414,3 +414,39 @@ fn grokbot_models_doctor_and_auth_cli_and_mcp() {
     assert_eq!(udoc["dryRun"], true);
     assert_eq!(udoc["ok"], true);
 }
+
+/// Paquet npm `grokbot` : son aide ne doit jamais passer pour la réponse de l'agent.
+#[test]
+fn grokbot_npm_package_is_called_with_ask() {
+    let h = start(&[("FAKE_GROKBOT", "ask")]);
+    ok(
+        &h,
+        "create_agent",
+        json!({
+            "name": "gbnpm",
+            "runner": "grokbot",
+            "prompt": "Tu es GbNpm.",
+            "model": "grok-4"
+        }),
+    );
+    // Chaque tour est indépendant : persona toujours présente, aucune session annoncée.
+    for prompt in ["bonjour", "--encore"] {
+        let run = ok(
+            &h,
+            "run_agent",
+            json!({"runner": "grokbot", "agentName": "gbnpm", "prompt": prompt}),
+        );
+        let text = run["result"].as_str().unwrap();
+        assert!(text.contains("Tu es GbNpm.") && text.contains(prompt), "{text}");
+        assert!(text.ends_with("|args:--json --model grok-4"), "{text}");
+        assert!(run["sessionId"].is_null(), "{run}");
+    }
+    assert!(session_of(&h.ws, "grokbot", "gbnpm").is_none());
+
+    let (err, msg) = call(
+        &h,
+        "run_agent",
+        json!({"runner": "grokbot", "agentName": "gbnpm", "prompt": "GBFAIL"}),
+    );
+    assert!(err && msg.to_string().contains("No accounts available"), "{msg}");
+}

@@ -15,6 +15,7 @@
 mod args;
 mod auth;
 mod autoclaw;
+mod grokbot_ask;
 mod hermes;
 mod mcp;
 mod profile;
@@ -25,6 +26,7 @@ use std::io::Read;
 fn main() {
     let args = args::Args::from_env();
     if autoclaw::handle(&args)
+        || grokbot_ask::handle(&args)
         || profile::handle(&args)
         || hermes::handle(&args)
         || auth::handle(&args)

@@ -379,8 +379,10 @@ fn extract_error_value(v: &Value, ptr: &str) -> Option<String> {
         Value::Null | Value::Bool(false) => None,
         Value::String(s) if s.trim().is_empty() => None,
         Value::String(s) => Some(s.clone()),
+        // `{message}` ou, comme Kilo, `{name, data: {message}}`.
         Value::Object(map) => map
             .get("message")
+            .or_else(|| val.pointer("/data/message"))
             .and_then(Value::as_str)
             .map(String::from)
             .or_else(|| Some(val.to_string())),
@@ -663,6 +665,16 @@ mod tests {
         };
         let r = parse_output(&s, &err_payload, Duration::from_secs(5), None, None);
         assert!(r.error.unwrap().contains("quota atteint"));
+
+        // Forme de Kilo : le message est sous `data`.
+        let kilo = ProcOutput {
+            stdout: r#"{"error":{"name":"APIError","data":{"message":"jeton invalide"}}}"#.into(),
+            stderr: String::new(),
+            code: Some(1),
+            end: End::Exited,
+        };
+        let error = parse_output(&s, &kilo, Duration::from_secs(5), None, None).error.unwrap();
+        assert!(error.contains("jeton invalide") && !error.contains("APIError"), "{error}");
 
         // JSON attendu invalide avec code 0 -> erreur explicite.
         let bad_json = ProcOutput {

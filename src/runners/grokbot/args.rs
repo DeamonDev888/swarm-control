@@ -1,5 +1,6 @@
-//! Arguments de la ligne de commande `grokbot` (`grokbot -p <prompt> --output-format json`).
+//! Arguments de la ligne de commande `grokbot`, selon l'interface du CLI ([`Dialect`]).
 
+use super::dialect::Dialect;
 use crate::runners::RunRequest;
 
 #[derive(Default)]
@@ -12,12 +13,21 @@ pub struct ExtraArgs<'a> {
 
 /// Arguments passés à `grokbot` en mode headless JSON.
 pub fn build(
+    dialect: Dialect,
     req: &RunRequest,
     persona: Option<&str>,
     model: Option<&str>,
     resume: Option<&str>,
     extra: &ExtraArgs<'_>,
 ) -> Vec<String> {
+    if dialect == Dialect::Ask {
+        // Tours indépendants : la persona accompagne chaque prompt. L'espace de tête évite
+        // qu'un prompt commençant par `-` soit lu comme une option (le CLI le retire).
+        let prompt = with_persona_and_skill(persona, extra.skill, &req.prompt, None);
+        let mut args = vec!["ask".into(), format!(" {prompt}"), "--json".into()];
+        push_pair(&mut args, "--model", model);
+        return args;
+    }
     let prompt = with_persona_and_skill(persona, extra.skill, &req.prompt, resume);
     let mut args = vec!["-p".into(), prompt, "--output-format".into(), "json".into()];
     push_pair(&mut args, "--resume", resume);
@@ -54,7 +64,7 @@ fn with_persona_and_skill(
 
 #[cfg(test)]
 mod tests {
-    use super::{ExtraArgs, build, with_persona_and_skill};
+    use super::{Dialect, ExtraArgs, build, with_persona_and_skill};
     use crate::agents::Runner;
     use crate::runners::RunRequest;
     use std::path::PathBuf;
@@ -94,7 +104,14 @@ mod tests {
             mcp_config: Some("/ws/.grokbot/.mcp.grok1.json"),
             json_schema: Some("{\"type\":\"object\"}"),
         };
-        let args = build(&req("ping"), Some("Persona"), Some("grok-4"), Some("s-9"), &extra);
+        let args = build(
+            Dialect::Headless,
+            &req("ping"),
+            Some("Persona"),
+            Some("grok-4"),
+            Some("s-9"),
+            &extra,
+        );
         assert_eq!(args[0], "-p");
         assert_eq!(args[1], "ping");
         assert!(args.windows(2).any(|w| w == ["--output-format", "json"]));
@@ -103,6 +120,22 @@ mod tests {
         assert!(args.windows(2).any(|w| w == ["--mode", "auto"]));
         assert!(args.windows(2).any(|w| w == ["--mcp-config", "/ws/.grokbot/.mcp.grok1.json"]));
         assert!(args.windows(2).any(|w| w == ["--json-schema", "{\"type\":\"object\"}"]));
+    }
+
+    #[test]
+    fn ask_carries_the_persona_every_turn_and_no_unknown_flag() {
+        let extra = ExtraArgs { mode: Some("auto"), mcp_config: Some("x"), ..Default::default() };
+        let args = build(
+            Dialect::Ask,
+            &req("--ping"),
+            Some("Persona"),
+            Some("grok-4"),
+            Some("s-9"),
+            &extra,
+        );
+        assert_eq!(args, ["ask", " Persona\n\n---\n\n--ping", "--json", "--model", "grok-4"]);
+        let bare = build(Dialect::Ask, &req("--ping"), None, None, None, &ExtraArgs::default());
+        assert_eq!(bare, ["ask", " --ping", "--json"]);
     }
 
     #[test]

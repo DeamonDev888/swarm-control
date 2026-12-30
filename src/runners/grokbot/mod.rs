@@ -1,12 +1,15 @@
-//! Runner Grokbot CLI : `grokbot -p <prompt> --output-format json [--resume <id>] [--model <m>]`.
+//! Runner Grokbot CLI : `grokbot -p <prompt> --output-format json [--resume <id>]`, ou
+//! `grokbot ask <prompt> --json` pour le paquet npm (voir [`dialect`]).
 
 mod args;
+mod dialect;
 mod envelope;
 mod plan;
 
 use super::{RunRequest, RunResult};
 use crate::registry::LiveRun;
 use crate::{binaries, config, process};
+use dialect::Dialect;
 use litemcp::cancel::CancelToken;
 use plan::Plan;
 use std::process::Command;
@@ -18,7 +21,8 @@ pub fn run(
     resume: Option<&str>,
     cancel: Option<&CancelToken>,
 ) -> RunResult {
-    let plan = match plan::build(req, resume) {
+    let dialect = dialect::of(&binaries::grokbot_binary());
+    let plan = match plan::build(dialect, req, resume) {
         Ok(plan) => plan,
         Err(result) => return result,
     };
@@ -39,6 +43,11 @@ pub fn run(
                 break;
             }
         }
+    }
+    if dialect == Dialect::Ask {
+        // Identifiant de conversation que ce CLI ne sait pas reprendre : ne pas l'annoncer
+        // comme une session.
+        result.session_id = None;
     }
     result
 }

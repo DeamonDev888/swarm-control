@@ -1,6 +1,7 @@
 //! Plan de lancement d'un run Grokbot : arguments, environnement, fallbackModels, délai.
 
 use super::args::{self, ExtraArgs};
+use super::dialect::Dialect;
 use crate::agents::{
     grokbot_mcp_path, grokbot_prompt_path, grokbot_settings_path, grokbot_skill_path,
 };
@@ -44,7 +45,7 @@ impl Plan {
 }
 
 #[allow(clippy::result_large_err)]
-pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> {
+pub fn build(dialect: Dialect, req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> {
     let (settings, persona, skill) = match &req.agent {
         Some(name) => (
             load_settings(&req.workspace, name)?,
@@ -73,7 +74,7 @@ pub fn build(req: &RunRequest, resume: Option<&str>) -> Result<Plan, RunResult> 
         mcp_config: mcp_config.as_deref(),
         json_schema: json_schema.as_deref(),
     };
-    let args = args::build(req, persona.as_deref(), model.as_deref(), resume, &extra);
+    let args = args::build(dialect, req, persona.as_deref(), model.as_deref(), resume, &extra);
     Ok(Plan { args, env, timeout, model, fallback_models, cwd: req.working_dir() })
 }
 
@@ -174,7 +175,7 @@ fn pick_timeout(env: &Map<String, Value>) -> Option<Duration> {
 
 #[cfg(test)]
 mod tests {
-    use super::build;
+    use super::{Dialect, build};
     use crate::agents::{
         Runner, grokbot_mcp_path, grokbot_prompt_path, grokbot_settings_path, grokbot_skill_path,
     };
@@ -244,7 +245,8 @@ mod tests {
         )
         .unwrap();
 
-        let plan = build(&req(ws.0.clone(), Some(name), None), None).expect("plan valide");
+        let plan = build(Dialect::Headless, &req(ws.0.clone(), Some(name), None), None)
+            .expect("plan valide");
         assert_eq!(plan.model.as_deref(), Some("grok-4"));
         assert_eq!(plan.fallback_models, vec!["grok-4-fast", "grok-3-mini"]);
         assert_eq!(plan.timeout, Duration::from_millis(45_000));
@@ -267,7 +269,8 @@ mod tests {
     #[test]
     fn build_anonymous_and_with_model_appends_flag_when_missing() {
         let ws = TempWs::new("anon");
-        let plan = build(&req(ws.0.clone(), None, None), None).expect("plan anonyme");
+        let plan =
+            build(Dialect::Headless, &req(ws.0.clone(), None, None), None).expect("plan anonyme");
         assert!(plan.model.is_none());
         assert!(!plan.args.iter().any(|a| a == "--model"));
 
@@ -279,15 +282,17 @@ mod tests {
     #[test]
     fn build_rejects_missing_or_invalid_settings() {
         let ws = TempWs::new("err");
-        let missing =
-            build(&req(ws.0.clone(), Some("absent"), None), None).err().expect("agent absent");
+        let missing = build(Dialect::Headless, &req(ws.0.clone(), Some("absent"), None), None)
+            .err()
+            .expect("agent absent");
         assert!(missing.error.unwrap().contains("introuvable"));
 
         let bad_path = grokbot_settings_path(&ws.0, "broken");
         std::fs::create_dir_all(bad_path.parent().unwrap()).unwrap();
         std::fs::write(&bad_path, "{pas du json").unwrap();
-        let invalid =
-            build(&req(ws.0.clone(), Some("broken"), None), None).err().expect("settings invalide");
+        let invalid = build(Dialect::Headless, &req(ws.0.clone(), Some("broken"), None), None)
+            .err()
+            .expect("settings invalide");
         assert!(invalid.error.unwrap().contains("invalide"));
     }
 }

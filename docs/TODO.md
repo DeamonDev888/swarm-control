@@ -141,9 +141,9 @@ test e2e, mémoire sans panneau TUI) ; **§4.8 fait** (reste un test automatisé
       (`assets/runners/*.json`).
 - [x] Tests : faux CLI décrit en JSON, reprise de session, session morte, mode texte, erreur de
       commande, modèle requis, lot mixte (`tests/e2e/generic_runner.rs`, unitaires de `generic/`).
-- [ ] **Confronter les 7 définitions aux vrais CLI** (drapeaux, reprise, chemins JSON de la
-      réponse) : testées avec un faux CLI seulement ; corriger `assets/runners/*.json` selon les
-      versions réellement installées, un runner à la fois.
+- [ ] **Confronter les définitions aux vrais CLI** : opencode conforme, grokbot corrigé ; kilo,
+      gemini et grokbot attendent un compte valide, qwen une version récente, cline et openclaw une
+      installation (état dans `docs/RUNNERS.md`).
 - [ ] `list_agents` / MCP Control : afficher les runners génériques disponibles (aujourd'hui seul le
       champ `runner` de `run_agent` les accepte, sans liste à découvrir).
 

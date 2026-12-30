@@ -23,11 +23,23 @@ run_agent(runner:"gemini", agentName:"veille", prompt:"résume ce dépôt", mode
 s'il n'est pas dans le `PATH` (`GEMINI_BIN`, `CLINE_BIN`…). (`opencode` et `grokbot` sont désormais
 des runners natifs complets avec profils dédiés, MCP et pairs.)
 
-> **Non validés sur les vrais CLI.** Ces sept définitions ont été écrites d'après la documentation
-> publique de chaque outil et testées avec un faux CLI (reprise de session, erreurs, modèle requis,
-> lot mixte). Aucune n'a été confrontée au vrai programme : les drapeaux et les chemins JSON de la
-> réponse peuvent différer selon la version installée. En cas d'écart, **surchargez** la définition
-> dans le workspace (ci-dessous) au lieu d'attendre une nouvelle version.
+### État face aux vrais CLI
+
+Un tour minimal lancé sur chaque programme installé, le 30 décembre 2026 :
+
+| CLI | Version | Constat |
+|---|---|---|
+| `opencode` | 1.19.6 | conforme : réponse et session lues |
+| `kilo` | 7.5.6 | drapeaux acceptés, erreur de compte lue ; réponse réussie non vérifiée |
+| `gemini` | 0.65.0 | drapeaux acceptés ; réponse réussie non vérifiée (compte non éligible) |
+| `qwen` | 0.0.10 | **trop ancien** : `--output-format` et `--resume` inconnus, mettre à jour |
+| `grokbot` | 1.3.3 (npm) | appelé avec `ask … --json` ; réponse réussie non vérifiée (aucun compte) |
+| `cline`, `openclaw` | – | non testés : écrits d'après leur documentation |
+
+Le paquet npm `grokbot` n'a ni reprise de session, ni serveurs MCP, ni mode, ni schéma de sortie :
+ces réglages d'un agent n'ont pas d'effet avec lui, et sa persona est renvoyée à chaque tour.
+
+Si votre version diffère, **surchargez** la définition dans le workspace (ci-dessous).
 
 ## Ajouter ou surcharger un runner
 

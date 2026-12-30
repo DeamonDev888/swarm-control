@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [Unreleased]
+
+### Corrigé
+
+- **Grokbot (paquet npm)** : un agent rendait la page d'aide du programme comme réponse, en succès. swarm-control reconnaît maintenant l'interface installée et appelle `grokbot ask … --json` quand c'est ce paquet. Il ne sait pas reprendre une conversation : la persona est renvoyée à chaque tour et aucune session n'est annoncée.
+- **Kilo** : une erreur du fournisseur (compte, quota) est affichée par son message, plus par un bloc JSON.
+- **Plusieurs instances** : un run qui vient de démarrer est écrit sur disque avant d'annoncer son PID. Une autre instance pouvait répondre « run introuvable » pendant quelques millisecondes.
+
+### Modifié
+
+- **Documentation des runners** : l'état de chaque CLI face au vrai programme remplace l'avertissement général.
+
 ## [0.7.21] - 2026-12-30
 
 ### Corrigé
