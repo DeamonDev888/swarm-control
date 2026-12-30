@@ -9,13 +9,13 @@
 [![docs.rs](https://img.shields.io/docsrs/swarm-control?color=22D3EE)](https://docs.rs/swarm-control)
 [![LiteMCP](https://img.shields.io/crates/v/litemcp.svg?label=LiteMCP&color=8B5CF6)](https://github.com/DeamonDev888/litemcp)
 [![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-F97316.svg?logo=rust&logoColor=white)](https://www.rust-lang.org)
-[![Binary](https://img.shields.io/badge/binary-~3%20MiB-06B6D4.svg)](#lightweight-measured)
+[![Binary](https://img.shields.io/badge/binary-~5%20MiB-06B6D4.svg)](#lightweight-measured)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-64748B.svg)](LICENSE-MIT)
 
 <br />
 
 **AI agents that remember, run continuously, and talk to each other.**
-A single ~3 MiB executable, nothing else to install — powered by [LiteMCP](https://github.com/DeamonDev888/litemcp).
+A single ~5 MiB executable, nothing else to install — powered by [LiteMCP](https://github.com/DeamonDev888/litemcp).
 
 [Graphical Interface](#graphical-interface-mcp-control) · [Install](#1-install) · [Getting Started](#2-getting-started) · [One Agent = One Executable](#3-one-agent--one-executable) · [Commands](#commands) · [MCP Tools](#the-8-mcp-tools) · [Troubleshooting](#troubleshooting) · [Architecture](docs/ARCHITECTURE.md)
 
@@ -33,7 +33,7 @@ Supported runners: **Claude Code** (`claude`), **Hermes** (`hermes`), **Antigrav
 
 If you prefer controlling your swarm visually, [**MCP Control**](https://github.com/DeamonDev888/mcp-control) automatically detects your `swarm-control` instances (`23080–23099`) and resident agents, and provides a dedicated **Swarm** dashboard:
 
-![MCP Control — Swarm view: KPI indicators, orchestrators, resident agents, and AI Engines & Accounts](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
+![MCP Control — Swarm view: KPI indicators, orchestrators, resident agents, and the AI Engines tab](https://raw.githubusercontent.com/DeamonDev888/swarm-control/main/assets/readme-mcp-control.png)
 
 - **Live topology (`LIVE`)**: orchestrators, resident MCP agents, KPI counters, and animated logos by agent class:
 
@@ -462,7 +462,7 @@ Still stuck? `swarm-control --debug …` logs everything happening, and `swarm-c
 
 ```toml
 [dependencies]
-swarm-control = { version = "0.5", default-features = false }   # without the terminal UI
+swarm-control = { version = "0.7", default-features = false }   # without the terminal UI
 ```
 
 ```rust
@@ -476,11 +476,11 @@ Documentation: [docs.rs/swarm-control](https://docs.rs/swarm-control).
 
 ### Lightweight (measured)
 
-`--release` build, Windows 11, memory = process *working set* (details in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)):
+Memory and task figures measured with 0.3.0 on Windows 11, memory = process *working set* (details in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)):
 
 | | |
 |---|---|
-| Binary | **≈ 3.6 MiB** with terminal UI, **≈ 2.7 MiB** without |
+| Published binary (0.7.20) | **≈ 5.2 MiB** on Windows, **≈ 4.1 MiB** on Linux |
 | Idle memory | **≈ 6.6 MiB**, 5 threads |
 | 24 idle resident agents | **≈ 6.4 MiB** total (≈ 8.7 MiB active, 0 leaks after stop) |
 | 10 parallel tasks | **10/10** succeeded in ≈ 3 s · clean `kill` (**0** orphan processes) |
