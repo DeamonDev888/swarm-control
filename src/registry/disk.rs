@@ -1,8 +1,9 @@
 //! Dernier run de chaque agent, dans son fichier d'état (`bridge/state/…`).
 
 use super::debris;
+use crate::process::{self, Liveness};
 use crate::store::now_ms;
-use crate::{owners, process, state};
+use crate::{owners, state};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::path::Path;
@@ -90,15 +91,22 @@ pub fn sweep_workspace(ws: &Path, active_pids: &HashSet<u32>, now: u64) {
     }
 }
 
-/// Un run « running » dont le PID est mort (et que ce process ne suit pas).
+/// Process du run `run` (objet `lastRun`) : son PID, son heure de démarrage (absente si une
+/// version antérieure l'a écrit) et son état. `None` sans PID.
+pub fn run_process(run: &Value) -> Option<(u32, Option<&str>, Liveness)> {
+    let pid = run.get("pid").and_then(Value::as_u64)? as u32;
+    let start = run.get("pidStart").and_then(Value::as_str);
+    Some((pid, start, process::liveness(pid, start)))
+}
+
+/// Un run « running » dont le process est mort, établi (et que ce process ne suit pas).
 fn is_orphan(last_run: Option<&Value>, active_pids: &HashSet<u32>) -> bool {
     let Some(run) = last_run else { return false };
-    let running = run.get("status").and_then(Value::as_str) == Some("running");
-    let pid = run.get("pid").and_then(Value::as_u64).map(|p| p as u32);
-    match (running, pid) {
-        (true, Some(pid)) => !active_pids.contains(&pid) && !process::pid_alive(pid),
-        _ => false,
+    if run.get("status").and_then(Value::as_str) != Some("running") {
+        return false;
     }
+    run_process(run)
+        .is_some_and(|(pid, _, state)| state == Liveness::Dead && !active_pids.contains(&pid))
 }
 
 #[cfg(test)]
@@ -115,6 +123,20 @@ mod tests {
         // Terminé ou sans run : rien à faire.
         assert!(!is_orphan(Some(&json!({"status": "done", "pid": u32::MAX})), &none));
         assert!(!is_orphan(None, &none));
+    }
+
+    #[test]
+    fn un_doute_ne_fait_pas_d_orphelin_un_pid_recycle_si() {
+        let none = HashSet::new();
+        let run = |pid: u32| json!({"status": "running", "pid": pid});
+        assert!(!is_orphan(Some(&run(process::PID_INCONNU)), &none), "inconnu n'est pas mort");
+        // Sans heure (version antérieure) : le PID seul fait foi.
+        let mut vivant = run(std::process::id());
+        assert!(!is_orphan(Some(&vivant), &none));
+        vivant["pidStart"] = json!(process::start_of(std::process::id()));
+        assert!(!is_orphan(Some(&vivant), &none));
+        vivant["pidStart"] = json!("autre process");
+        assert!(is_orphan(Some(&vivant), &none), "le PID a changé de main");
     }
 
     #[test]

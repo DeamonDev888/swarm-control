@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [Unreleased]
+
+### Corrigé
+
+- **« Inconnu » n'est plus confondu avec « mort » ni avec « vivant »** : quand le système ne permet pas de connaître l'état d'un process, son bail n'est pas repris, son run n'est pas classé orphelin et rien n'est tué. `run_control` rend alors `alive: null`, et `kill` répond `killed: false` en le disant.
+- **PID recyclé** : l'heure de démarrage du process est écrite à côté de son PID, dans les baux (`pid_start`) et dans le dernier run d'un agent (`pidStart`). Un autre process qui reprend le numéro ne fait plus passer un bail ou un run pour vivant, et `run_control kill` ne le tue plus. Les fichiers des versions antérieures, sans cette heure, sont lus comme avant, sur le PID seul.
+- **Arrêt d'une fenêtre AutoClaw et d'un arbre de process (Unix)** : le process suivi pendant le délai de grâce est identifié par son heure de démarrage, pas seulement par son PID.
+- **Process d'un autre utilisateur (Unix)** : il n'est plus jugé mort.
+
+### Modifié
+
+- **Détection des process** : appels système directs (`winsafe` sous Windows, `rustix` sous Unix) à la place de `tasklist` (50 à 100 ms par appel) et de `kill -0`. Le cache d'une seconde disparaît : la fin d'un process se voit aussitôt.
+
 ## [0.7.20] - 2026-12-29
 
 ### Modifié

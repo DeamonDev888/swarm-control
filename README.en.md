@@ -484,7 +484,7 @@ Memory and task figures measured with 0.3.0 on Windows 11, memory = process *wor
 | Idle memory | **≈ 6.6 MiB**, 5 threads |
 | 24 idle resident agents | **≈ 6.4 MiB** total (≈ 8.7 MiB active, 0 leaks after stop) |
 | 10 parallel tasks | **10/10** succeeded in ≈ 3 s · clean `kill` (**0** orphan processes) |
-| Direct dependencies | [`litemcp`](https://crates.io/crates/litemcp), `serde`, `serde_json` (+ `ratatui` for TUI) — no async runtime |
+| Direct dependencies | [`litemcp`](https://crates.io/crates/litemcp), `serde`, `serde_json` (+ `ratatui` for TUI, `winsafe` on Windows or `rustix` on Unix for process state) — no async runtime |
 
 ### Built on LiteMCP
 

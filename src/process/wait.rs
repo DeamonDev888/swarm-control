@@ -285,7 +285,7 @@ mod tests {
         let live = live();
         let (_, end) = until_done(&mut child, &live, Duration::from_millis(500), None);
         assert_eq!(end, End::TimedOut);
-        // Recherche bornée : le « vivant » de tout à l'heure peut venir du cache (une seconde).
+        // Recherche bornée : la mort du petit-fils peut suivre de peu celle du parent.
         let deadline = Instant::now() + Duration::from_secs(10);
         while pid_alive(petit_fils) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(50));

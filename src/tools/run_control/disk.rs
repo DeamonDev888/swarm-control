@@ -5,8 +5,9 @@
 
 use super::args::ControlArgs;
 use crate::agents::Runner;
+use crate::process::{self, Liveness};
 use crate::tools::errors::invalid;
-use crate::{owners, peers, process, registry, residents};
+use crate::{owners, peers, registry, residents};
 use litemcp::prelude::{ToolError, ToolResult};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -55,9 +56,7 @@ pub fn kill_if_active(args: &ControlArgs, workspace: &Path) -> Result<Option<Val
     };
     let mut skip_runner = None;
     if let Some((runner, entry)) = registry::disk_entry(workspace, name, args.runner.as_deref()) {
-        let (pid, alive, recorded, status) = inspect(&entry);
-        let out =
-            kill(workspace, &runner, name, pid, alive && recorded == "running", status, false);
+        let out = kill(workspace, &runner, name, &inspect(&entry), false);
         if out.get("killed").and_then(Value::as_bool) == Some(true) {
             return Ok(Some(out));
         }
@@ -66,12 +65,30 @@ pub fn kill_if_active(args: &ControlArgs, workspace: &Path) -> Result<Option<Val
     Ok(try_stop_residents(workspace, name, args.runner.as_deref(), skip_runner.as_deref()))
 }
 
-fn inspect(entry: &Value) -> (Option<u32>, bool, &str, &str) {
-    let pid = entry.get("pid").and_then(Value::as_u64).map(|p| p as u32);
-    let alive = pid.is_some_and(process::pid_alive);
+/// Un run relu sur disque et l'état de son process.
+struct DiskRun<'a> {
+    pid: Option<u32>,
+    /// Heure de démarrage écrite avec le PID (absente d'une version antérieure).
+    start: Option<&'a str>,
+    process: Liveness,
+    /// Statut écrit, ou « orphaned » si le process d'un run « running » est mort.
+    status: &'a str,
+}
+
+impl DiskRun<'_> {
+    fn now(&self) -> Liveness {
+        self.pid.map_or(Liveness::Dead, |pid| process::liveness(pid, self.start))
+    }
+}
+
+fn inspect(entry: &Value) -> DiskRun<'_> {
+    let (pid, start, process) = match registry::run_process(entry) {
+        Some((pid, start, process)) => (Some(pid), start, process),
+        None => (None, None, Liveness::Dead),
+    };
     let recorded = entry.get("status").and_then(Value::as_str).unwrap_or("unknown");
-    let status = if recorded == "running" && !alive { "orphaned" } else { recorded };
-    (pid, alive, recorded, status)
+    let orphaned = recorded == "running" && process == Liveness::Dead;
+    DiskRun { pid, start, process, status: if orphaned { "orphaned" } else { recorded } }
 }
 
 fn apply(
@@ -82,51 +99,44 @@ fn apply(
     entry: &Value,
     by_run_id: bool,
 ) -> ToolResult {
-    let (pid, alive, recorded, status) = inspect(entry);
+    let run = inspect(entry);
     match args.action.as_str() {
-        "status" | "stream" | "wait" => Ok(describe(name, pid, status, alive, entry)),
-        "kill" => Ok(kill(
-            workspace,
-            runner,
-            name,
-            pid,
-            alive && recorded == "running",
-            status,
-            by_run_id,
-        )),
+        "status" | "stream" | "wait" => Ok(describe(name, &run, entry)),
+        "kill" => Ok(kill(workspace, runner, name, &run, by_run_id)),
         other => Err(ToolError::invalid_input(format!("action inconnue '{other}'"))),
     }
 }
 
-fn describe(name: &str, pid: Option<u32>, status: &str, alive: bool, entry: &Value) -> Value {
+fn describe(name: &str, run: &DiskRun, entry: &Value) -> Value {
+    // `null` : le système n'a pas permis de trancher.
+    let alive = match run.process {
+        Liveness::Alive => Some(true),
+        Liveness::Dead => Some(false),
+        Liveness::Unknown => None,
+    };
     json!({
         "source": "disk",
         "agentName": name,
-        "pid": pid,
-        "status": status,
+        "pid": run.pid,
+        "status": run.status,
         "alive": alive,
         "sessionId": entry.get("id"),
         "note": "run hors de ce process (autre instance ou serveur redémarré) : pas de sortie en direct disponible",
     })
 }
 
-fn kill(
-    workspace: &Path,
-    runner: &str,
-    agent: &str,
-    pid: Option<u32>,
-    killable: bool,
-    status: &str,
-    by_run_id: bool,
-) -> Value {
+fn kill(workspace: &Path, runner: &str, agent: &str, run: &DiskRun, by_run_id: bool) -> Value {
+    let running = run.status == "running";
+    // Un état inconnu ne suffit pas pour tuer.
+    let killable = running && run.process == Liveness::Alive;
     // Si le run visé par `runId` est déjà terminé, on ne touche pas à un éventuel résident actif.
     let stop = if !by_run_id || killable { stop_host(workspace, runner, agent) } else { None };
-    if let Some(pid) = pid.filter(|_| killable) {
+    if let Some(pid) = run.pid.filter(|_| killable) {
         if let Some(outcome) = &stop
             && outcome.stopped
         {
-            wait_disk_stop(workspace, runner, agent, pid);
-            if process::pid_alive(pid) {
+            wait_disk_stop(workspace, runner, agent, run);
+            if run.now() == Liveness::Alive {
                 process::kill_tree(pid);
                 registry::mark_killed(workspace, runner, agent);
             }
@@ -137,13 +147,16 @@ fn kill(
                 "cleared": outcome.cleared,
             });
         }
-        process::kill_tree(pid);
-        registry::mark_killed(workspace, runner, agent);
-        let mut out = json!({ "killed": true, "pid": pid, "source": "disk" });
-        if let Some(outcome) = stop {
-            out["cleared"] = json!(outcome.cleared);
+        // Rejugé juste avant : l'appel à l'hôte a pu durer, et le PID changer de main.
+        if run.now() == Liveness::Alive {
+            process::kill_tree(pid);
+            registry::mark_killed(workspace, runner, agent);
+            let mut out = json!({ "killed": true, "pid": pid, "source": "disk" });
+            if let Some(outcome) = stop {
+                out["cleared"] = json!(outcome.cleared);
+            }
+            return out;
         }
-        return out;
     }
     if let Some(outcome) = stop.filter(|o| o.stopped || o.cleared > 0) {
         return json!({
@@ -154,7 +167,12 @@ fn kill(
             "cleared": outcome.cleared,
         });
     }
-    json!({ "killed": false, "reason": "aucun process vivant", "status": status })
+    let reason = if running && run.now() == Liveness::Unknown {
+        "état du process inconnu : rien n'a été tué, réessaie"
+    } else {
+        "aucun process vivant"
+    };
+    json!({ "killed": false, "reason": reason, "status": run.status })
 }
 
 fn stop_host(workspace: &Path, runner: &str, agent: &str) -> Option<StopOutcome> {
@@ -171,17 +189,17 @@ fn stop_host(workspace: &Path, runner: &str, agent: &str) -> Option<StopOutcome>
     Some(StopOutcome { stopped, cleared })
 }
 
-fn wait_disk_stop(workspace: &Path, runner: &str, agent: &str, pid: u32) {
+fn wait_disk_stop(workspace: &Path, runner: &str, agent: &str, run: &DiskRun) {
     let deadline = Instant::now() + GRACE;
     while Instant::now() < deadline {
         let still_running = registry::disk_entry(workspace, agent, Some(runner))
             .is_some_and(|(_, e)| e.get("status").and_then(Value::as_str) == Some("running"));
-        if !still_running && !process::pid_alive(pid) {
+        if !still_running && run.now() == Liveness::Dead {
             return;
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    if !process::pid_alive(pid) {
+    if run.now() == Liveness::Dead {
         registry::mark_killed(workspace, runner, agent);
     }
 }
@@ -380,6 +398,44 @@ mod tests {
         assert_eq!(entree["status"], "failed", "sur disque, tué se dit failed");
         assert!(entree["exitCode"].is_null());
         assert!(entree["lastOutputAt"].as_u64().is_some());
+    }
+
+    /// Le PID du run a été repris par un autre process : rien à tuer, surtout pas lui.
+    #[test]
+    fn un_pid_recycle_n_est_jamais_tue() {
+        let ws = TempWs::new("recycle");
+        let mut enfant = dort().spawn().unwrap();
+        let pid = enfant.id();
+        let run =
+            |start: &str| json!({ "pid": pid, "pidStart": start, "status": "running", "ts": 1 });
+        dernier_run(&ws.0, "claude", "hal", run("autre process"));
+        let corps = from_disk(&args("status", Some("hal")), &ws.0).unwrap();
+        let refus = from_disk(&args("kill", Some("hal")), &ws.0).unwrap();
+        let indemne = enfant.try_wait().unwrap().is_none();
+        // Avec la bonne heure, le même process est bien celui du run.
+        dernier_run(&ws.0, "claude", "hal", run(&process::start_of(pid).unwrap()));
+        let tue = from_disk(&args("kill", Some("hal")), &ws.0).unwrap();
+        let _ = enfant.kill();
+        enfant.wait().unwrap();
+        assert_eq!((&corps["status"], &corps["alive"]), (&json!("orphaned"), &json!(false)));
+        assert_eq!(refus["killed"], false);
+        assert_eq!(refus["reason"], "aucun process vivant");
+        assert!(indemne, "le process qui a repris le PID a été tué");
+        assert_eq!(tue["killed"], true);
+    }
+
+    #[test]
+    fn un_etat_inconnu_n_est_ni_orphelin_ni_tue() {
+        let ws = TempWs::new("inconnu");
+        let run = json!({ "pid": process::PID_INCONNU, "status": "running", "ts": 1 });
+        dernier_run(&ws.0, "claude", "ivy", run);
+        let corps = from_disk(&args("status", Some("ivy")), &ws.0).unwrap();
+        assert_eq!((&corps["status"], &corps["alive"]), (&json!("running"), &Value::Null));
+        let refus = from_disk(&args("kill", Some("ivy")), &ws.0).unwrap();
+        assert_eq!(refus["killed"], false);
+        assert!(refus["reason"].as_str().unwrap().contains("inconnu"), "{refus}");
+        let (_, entree) = registry::disk_entry(&ws.0, "ivy", None).unwrap();
+        assert_eq!(entree["status"], "running", "rien n'a été réécrit");
     }
 
     #[test]

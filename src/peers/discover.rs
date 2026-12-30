@@ -48,6 +48,8 @@ fn from_announcements(found: Vec<Announcement>) -> Vec<Peer> {
             agent: a.name["swarm-".len()..].to_string(),
             url: a.url(),
             pid: a.pid.unwrap_or(0),
+            // Un PID à la fois, au doute réputé vivant : l'annonce (format LiteMCP) ne porte pas
+            // d'heure de démarrage à comparer, et la connexion tranchera.
             alive: a.pid.is_some_and(process::pid_alive),
             name: a.name,
         })

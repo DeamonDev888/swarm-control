@@ -11,7 +11,6 @@
 use super::acquire::try_create;
 use super::holder::{self, Holder};
 use crate::store::now_ms;
-use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::time::Duration;
@@ -22,7 +21,7 @@ const RETRY_PAUSE: Duration = Duration::from_millis(50);
 
 /// Le bail est-il reprenable ? Détenu vivant : non. Absent : oui, sauf s'il vient
 /// d'être (re)créé et que son contenu n'est pas encore écrit.
-fn reprenable(file: &Path) -> bool {
+pub(super) fn reprenable(file: &Path) -> bool {
     match holder::read(file) {
         Some(h) => h.is_stale(now_ms()),
         None => !holder::is_young(file),
@@ -33,25 +32,6 @@ fn reprenable(file: &Path) -> bool {
 pub fn remove_if_stale(file: &Path) {
     let _ = under_guard(file, || {
         if reprenable(file) {
-            let _ = std::fs::remove_file(file);
-        }
-        Ok(false)
-    });
-}
-
-/// Variante groupée : les PID de ce passage ont déjà été vérifiés en un seul `tasklist`.
-/// Si le fichier a changé de détenteur entre-temps, on revérifie ce nouveau détenteur.
-pub fn remove_if_dead(file: &Path, seen: &Holder, alive: &HashSet<u32>) {
-    let _ = under_guard(file, || {
-        let reprenable = match holder::read(file) {
-            Some(h) if h.run_id == seen.run_id && h.pid == seen.pid => {
-                let now = now_ms();
-                now.saturating_sub(h.ts) > holder::STALE_MS || !alive.contains(&h.pid)
-            }
-            Some(h) => h.is_stale(now_ms()),
-            None => !holder::is_young(file),
-        };
-        if reprenable {
             let _ = std::fs::remove_file(file);
         }
         Ok(false)
@@ -110,12 +90,10 @@ fn drop_old_guard(guard: &Path) {
 #[cfg(test)]
 mod tests {
     use super::{
-        GUARD_MAX_AGE, drop_old_guard, remove_if_dead, remove_if_stale, reprenable, take_over,
-        under_guard,
+        GUARD_MAX_AGE, drop_old_guard, remove_if_stale, reprenable, take_over, under_guard,
     };
     use crate::owners::holder::{self, Holder, STALE_MS};
     use crate::store::now_ms;
-    use std::collections::HashSet;
     use std::io;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -407,41 +385,28 @@ mod tests {
         assert!(!garde(&bail).exists());
     }
 
+    /// Le balayeur et la reprise, face à un détenteur dont l'état est inconnu, recyclé, ou
+    /// écrit par une version antérieure (sans heure de démarrage).
     #[test]
-    fn remove_if_dead_verifie_le_detenteur_l_age_et_le_pid() {
-        let ws = Ws::nouveau("morts");
+    fn seul_un_mort_etabli_perd_son_bail() {
+        let ws = Ws::nouveau("inconnu");
         let bail = ws.bail();
-        // Même détenteur que celui lu par le balayeur, frais, PID vivant : gardé.
-        let vu = vif();
-        ecrire(&bail, &vu);
-        remove_if_dead(&bail, &vu, &HashSet::from([vu.pid]));
-        assert!(bail.exists(), "vivant : gardé");
-        // Même détenteur, PID mort au passage : retiré.
-        remove_if_dead(&bail, &vu, &HashSet::new());
-        assert!(!bail.exists(), "mort : retiré");
-        // Même détenteur, périmé par l'âge même si son PID vit : retiré.
-        let muet = silencieux();
-        ecrire(&bail, &muet);
-        remove_if_dead(&bail, &muet, &HashSet::from([muet.pid]));
-        assert!(!bail.exists(), "silencieux : retiré malgré un PID vivant");
-        // Le détenteur a changé depuis la lecture du balayeur : c'est le nouveau qu'on juge.
-        ecrire(&bail, &vif());
-        remove_if_dead(&bail, &muet, &HashSet::new());
-        assert!(bail.exists(), "nouveau détenteur vivant : gardé");
-        assert_eq!(lire(&bail).run_id, "run-vif");
-        // Nouveau détenteur mort : retiré, même si l'ancien PID était « vu vivant ».
-        let morte = Holder {
-            instance: "x".into(),
-            pid: u32::MAX,
-            run_id: "run-x".into(),
-            ts: now_ms(),
-            ..Default::default()
-        };
-        ecrire(&bail, &morte);
-        remove_if_dead(&bail, &muet, &HashSet::from([u32::MAX]));
-        assert!(!bail.exists(), "nouveau détenteur mort : retiré");
-        // Fichier disparu entre-temps : rien à faire.
-        remove_if_dead(&bail, &muet, &HashSet::new());
+        let moi = Holder::current("run-moi");
+        for (cas, garde_son_bail) in [
+            (Holder { pid: crate::process::PID_INCONNU, ..vif() }, true),
+            (vif(), true), // sans heure : ancien format
+            (Holder { pid_start: moi.pid_start.clone(), ..vif() }, true),
+            (Holder { pid_start: Some("autre process".into()), ..vif() }, false),
+            (mort(), false),
+            (silencieux(), false),
+        ] {
+            ecrire(&bail, &cas);
+            crate::owners::sweep(&ws.0);
+            assert_eq!(bail.exists(), garde_son_bail, "balayeur : {cas:?}");
+            ecrire(&bail, &cas);
+            assert_eq!(take_over(&bail, &moi).unwrap(), !garde_son_bail, "reprise : {cas:?}");
+            assert_eq!(lire(&bail) == cas, garde_son_bail, "{cas:?}");
+        }
         assert!(!garde(&bail).exists());
     }
 }

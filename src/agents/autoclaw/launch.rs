@@ -3,7 +3,7 @@
 //! harnais multi-profils ; un dossier inexistant est créé au premier lancement.
 
 use super::instances;
-use crate::process;
+use crate::process::{self, Liveness};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::process::Stdio;
@@ -56,19 +56,23 @@ pub fn stop(profile_dir: &Path, force: bool) -> Stopped {
         return Stopped::NotRunning;
     };
     let pid = instance.pid;
+    // Pendant la grâce, le PID peut changer de main : on suit ce process-là, pas son numéro.
+    let start = process::start_of(pid);
+    let state = || process::liveness(pid, start.as_deref());
     graceful(pid);
     let deadline = Instant::now() + GRACE;
-    while process::pid_alive(pid) && Instant::now() < deadline {
+    while state() != Liveness::Dead && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(200));
     }
-    if !process::pid_alive(pid) {
-        return Stopped::Closed(pid);
+    match state() {
+        Liveness::Dead => Stopped::Closed(pid),
+        Liveness::Alive if force => {
+            process::kill_tree(pid);
+            Stopped::Killed(pid)
+        }
+        // État inconnu : ni annoncé fermé, ni tué.
+        Liveness::Alive | Liveness::Unknown => Stopped::StillRunning(pid),
     }
-    if !force {
-        return Stopped::StillRunning(pid);
-    }
-    process::kill_tree(pid);
-    Stopped::Killed(pid)
 }
 
 /// Demande de fermeture des fenêtres du processus (WM_CLOSE sous Windows, SIGTERM sous Unix).

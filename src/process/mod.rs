@@ -13,7 +13,9 @@ mod stdin;
 mod utf8;
 mod wait;
 
-pub use alive::{pid_alive, pids_alive};
+#[cfg(test)]
+pub use alive::PID_INCONNU;
+pub use alive::{Liveness, liveness, pid_alive, start_of};
 pub use command::command;
 pub use kill::kill_tree;
 pub use outcome::{End, ProcOutput};

@@ -3,6 +3,7 @@
 //! Seuls les agents nommés sont écrits sur disque (fichier d'état de l'agent).
 
 use super::{LiveRun, Outcome, Status, disk};
+use crate::process;
 use crate::store::now_ms;
 use serde_json::json;
 
@@ -10,6 +11,7 @@ impl LiveRun {
     /// Un nouveau process (premier lancement ou retente) démarre.
     pub fn set_pid(&self, pid: u32) {
         self.state().pid = Some(pid);
+        let start = process::start_of(pid);
         self.write_disk(|run| {
             *run = json!({
                 "runId": self.run_id,
@@ -18,6 +20,11 @@ impl LiveRun {
                 "exitCode": null,
                 "ts": now_ms(),
             });
+            // Sans elle, une autre instance ne saurait pas distinguer ce process d'un autre
+            // qui aurait repris son PID.
+            if let Some(start) = start {
+                run["pidStart"] = json!(start);
+            }
         });
     }
 
@@ -113,6 +120,14 @@ mod tests {
         assert_eq!(doc["lastRun"]["status"], "running");
         assert!(doc["lastRun"]["exitCode"].is_null());
         assert!(doc["lastRun"]["ts"].as_u64().is_some());
+
+        nomme.set_pid(std::process::id());
+        let doc = state::read(&ws.0, "claude", &agent);
+        assert_eq!(
+            doc["lastRun"]["pidStart"].as_str().map(String::from),
+            crate::process::start_of(std::process::id()),
+            "le PID est écrit avec l'heure de démarrage de son process"
+        );
 
         let ws_anon = TempWs::new("pid-anon");
         let anonyme = LiveRun::new("run-2".into(), "claude", None, &ws_anon.0, 100);

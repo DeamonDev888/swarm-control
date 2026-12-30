@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 /// Cadence du statut et de la surveillance du journal.
 pub const STATUS_EVERY: Duration = Duration::from_millis(200);
-/// Cadence de la découverte des pairs (un `tasklist` par PID inconnu sous Windows).
+/// Cadence de la découverte des pairs (lecture du registre, un appel système par PID).
 pub const PEERS_EVERY: Duration = Duration::from_secs(5);
 /// Tours demandés au journal à chaque relecture.
 pub const HISTORY_LIMIT: usize = 120;

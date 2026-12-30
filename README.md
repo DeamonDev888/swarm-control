@@ -484,7 +484,7 @@ Mémoire et tâches mesurées avec la 0.3.0 sur Windows 11, mémoire = *working 
 | Mémoire au repos | **≈ 6,6 Mio**, 5 threads |
 | 24 agents résidents au repos | **≈ 6,4 Mio** au total (≈ 8,7 Mio actifs, 0 fuite après arrêt) |
 | 10 tâches parallèles | **10/10** réussies en ≈ 3 s · `kill` propre (**0** processus orphelin) |
-| Dépendances directes | [`litemcp`](https://crates.io/crates/litemcp), `serde`, `serde_json` (+ `ratatui` pour l'interface) — aucun runtime async |
+| Dépendances directes | [`litemcp`](https://crates.io/crates/litemcp), `serde`, `serde_json` (+ `ratatui` pour l'interface, `winsafe` sous Windows ou `rustix` sous Unix pour l'état des process) — aucun runtime async |
 
 ### Construit sur LiteMCP
 

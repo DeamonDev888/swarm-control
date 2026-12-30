@@ -79,7 +79,7 @@ struct AgentHost {            // une entrée par agent résident, dans l'instanc
    l'annonce d'un même nom : sans numéro, la 2ᵉ instance masquerait la 1ʳᵉ.
 2. **Propriété d'un agent** *(✅ construit : bail de **run** pris par chaque tour, bail
    d'**hébergement** pris par chaque agent résident)* : une seule instance fait tourner / héberge un agent. Bail créé de façon exclusive
-   (`create_new`) : `<ws>/bridge/owners/<runner>-<agent>.json` (`{instance, pid, run_id, ts}`),
+   (`create_new`) : `<ws>/bridge/owners/<runner>-<agent>.json` (`{instance, pid, pid_start, run_id, ts}`),
    renouvelé toutes les 30 s, périmé après 2 min sans battement. Verrou périmé = PID mort (test déjà utilisé par le
    balayeur : `process::pid_alive`) ou URL qui ne répond plus.
 3. **État par agent, plus de fichier global partagé** *(✅ construit — étape 1)* : `agents.json` et `process-registry.json`

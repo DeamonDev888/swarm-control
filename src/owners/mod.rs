@@ -7,9 +7,10 @@
 //!   résident pour toute sa vie, avec l'URL de son serveur.
 //!
 //! Un bail est un fichier créé de façon **exclusive** (`create_new`, atomique) portant
-//! `{instance, pid, run_id, ts}` ; son détenteur rafraîchit `ts` toutes les 30 s. Il est
-//! **périmé** si son PID est mort ou si son `ts` a plus de 2 minutes (un PID recyclé ne
-//! bat pas du cœur). La reprise d'un bail périmé est sérialisée par un dossier de garde
+//! `{instance, pid, pid_start, run_id, ts}` ; son détenteur rafraîchit `ts` toutes les 30 s.
+//! Il est **périmé** si son process est mort — établi : PID libre, ou repris par un process
+//! démarré à une autre heure que `pid_start` — ou si son `ts` a plus de 2 minutes. Un état
+//! inconnu ne périme rien. La reprise d'un bail périmé est sérialisée par un dossier de garde
 //! qui couvre aussi la création du remplacement : un seul repreneur gagne, l'autre voit
 //! « déjà pris ».
 

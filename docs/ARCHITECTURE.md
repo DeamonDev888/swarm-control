@@ -50,7 +50,7 @@ tools/run_agent ──▶ routing::forward   agent hébergé (ici ou ailleurs) ?
 ```
 
 Le balayeur (toutes les 30 s) renouvelle le bail des runs vivants : un bail sans battement
-depuis 2 min, ou dont le PID est mort, est périmé et repris par le prochain demandeur.
+depuis 2 min, ou dont le process est mort (PID libre, ou repris par un process démarré à une autre heure), est périmé et repris par le prochain demandeur.
 ```
 
 ## Flux d'un `ask` sur un agent résident
@@ -81,7 +81,7 @@ attendent (`.claude/`, profils Hermes).
 | `<ws>/.claude/agents/<n>.md` | persona de l'agent Claude |
 | `<ws>/.claude/settings_<n>.json`, `.mcp.<n>.json` | config et serveurs MCP de l'agent Claude |
 | `<ws>/bridge/state/<runner>-<agent>.json` | **état de l'agent** : `session {id, ts}` (TTL 30 j) et `lastRun {runId, pid, status, …}` |
-| `<ws>/bridge/owners/<runner>-<agent>.json` | **bail de run** de l'agent pendant un run : `{instance, pid, run_id, ts}` |
+| `<ws>/bridge/owners/<runner>-<agent>.json` | **bail de run** de l'agent pendant un run : `{instance, pid, pid_start, run_id, ts}` |
 | `<ws>/bridge/hosts/<runner>-<agent>.json` | **bail d'hébergement** d'un agent résident : idem + `url`, `runner`, `agent` |
 | `%TEMP%/swarm-control-instances/<N>.json` | **bail de numéro d'instance** (`swarm-control-N`) |
 | `%TEMP%/litemcp-registry/swarm-control-<N>.json` | annonce LiteMCP du serveur d'administration de l'instance |

@@ -136,6 +136,7 @@ mod tests {
         let mort = Holder {
             instance: "mort".into(),
             pid: u32::MAX,
+            pid_start: None,
             run_id: "host-mort".into(),
             ts: now_ms(),
             runner: Some("claude".into()),

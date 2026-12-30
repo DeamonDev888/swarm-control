@@ -16,6 +16,7 @@ pub fn kill_tree(pid: u32) {
 /// Tue un groupe de processus : SIGTERM, puis SIGKILL après 2 s de grâce.
 #[cfg(unix)]
 pub fn kill_tree(pid: u32) {
+    use super::Liveness;
     use std::time::{Duration, Instant};
     // 1 = init : jamais un process d'agent ; 0 et > i32::MAX : voir `valid_unix_pid`.
     if pid == 1 || !super::alive::valid_unix_pid(pid) {
@@ -29,12 +30,15 @@ pub fn kill_tree(pid: u32) {
             .stderr(Stdio::null())
             .status();
     };
+    // Relevée avant le premier signal : pendant la grâce, le PID peut changer de main.
+    let start = super::start_of(pid);
+    let same = || super::liveness(pid, start.as_deref());
     signal("-TERM");
     let deadline = Instant::now() + Duration::from_secs(2);
-    while super::pid_alive(pid) && Instant::now() < deadline {
+    while same() != Liveness::Dead && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(100));
     }
-    if super::pid_alive(pid) {
+    if same() == Liveness::Alive {
         signal("-KILL");
     }
 }

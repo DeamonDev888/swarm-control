@@ -1,6 +1,6 @@
 //! Le détenteur d'un bail, tel qu'écrit dans le fichier.
 
-use crate::process;
+use crate::process::{self, Liveness};
 use crate::store::now_ms;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -16,6 +16,10 @@ const YOUNG: Duration = Duration::from_secs(5);
 pub struct Holder {
     pub instance: String,
     pub pid: u32,
+    /// Heure de démarrage du process `pid`, qui le distingue d'un autre ayant repris son
+    /// numéro. Absente des baux écrits par une version antérieure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid_start: Option<String>,
     /// Identifiant du run (bail de run) ou jeton d'hébergement (bail d'hébergement).
     pub run_id: String,
     pub ts: u64,
@@ -34,6 +38,7 @@ impl Holder {
         Holder {
             instance: instance_name(),
             pid: std::process::id(),
+            pid_start: process::start_of(std::process::id()),
             run_id: run_id.to_string(),
             ts: now_ms(),
             ..Default::default()
@@ -50,9 +55,10 @@ impl Holder {
     }
 
     pub fn is_stale(&self, now: u64) -> bool {
-        // L'âge d'abord : un bail silencieux est périmé sans qu'on interroge le système
-        // (sous Windows, chaque `pid_alive` lance `tasklist`).
-        now.saturating_sub(self.ts) > STALE_MS || !process::pid_alive(self.pid)
+        // L'âge d'abord : un bail silencieux est périmé sans qu'on interroge le système.
+        // Ensuite, seule une mort établie le périme : dans le doute, il tient.
+        now.saturating_sub(self.ts) > STALE_MS
+            || process::liveness(self.pid, self.pid_start.as_deref()) == Liveness::Dead
     }
 }
 
@@ -98,6 +104,29 @@ mod tests {
     #[test]
     fn a_dead_pid_is_stale() {
         assert!(holder(u32::MAX, now_ms()).is_stale(now_ms()));
+    }
+
+    #[test]
+    fn an_unknown_pid_is_not_stale_until_it_goes_silent() {
+        let h = holder(process::PID_INCONNU, now_ms());
+        assert!(!h.is_stale(now_ms()), "inconnu n'est pas mort");
+        assert!(h.is_stale(now_ms() + STALE_MS + 1_000), "l'âge, lui, tranche");
+    }
+
+    #[test]
+    fn a_reused_pid_is_stale_but_a_lease_without_start_time_is_not() {
+        let mut h = Holder::current("r");
+        assert!(h.pid_start.is_some(), "un bail neuf porte l'heure de son process");
+        assert!(!h.is_stale(now_ms()));
+        h.pid_start = Some("un autre process".into());
+        assert!(h.is_stale(now_ms()), "même PID, autre process");
+        // Bail d'une version antérieure : lu, réécrit sans le champ, jugé sur le PID seul.
+        let ancien =
+            format!(r#"{{"instance":"x","pid":{},"run_id":"r","ts":{}}}"#, h.pid, now_ms());
+        let h: Holder = serde_json::from_str(&ancien).unwrap();
+        assert_eq!(h.pid_start, None);
+        assert!(!h.is_stale(now_ms()));
+        assert_eq!(serde_json::to_string(&h).unwrap(), ancien);
     }
 
     #[test]
