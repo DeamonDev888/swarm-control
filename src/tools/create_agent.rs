@@ -206,6 +206,11 @@ fn handle(a: Args) -> ToolResult {
     // est une autre vague : elle lira templates::bridge_port_of.
     let effective_class = a.class.as_deref().or_else(|| loaded.as_ref().and_then(|l| l.class()));
     if let (Some(name), Some(l)) = (a.template.as_deref(), loaded.as_ref()) {
+        match templates::add_default_servers(&ws, &l.template) {
+            Ok(added) if added.is_empty() => {}
+            Ok(added) => out["addedMcpServers"] = json!(added),
+            Err(e) => out["mcpError"] = json!(e),
+        }
         match templates::stamp_with_port(
             &ws,
             &a.name,

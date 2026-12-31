@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage
 Le workflow de release extrait la section `## [X.Y.Z]` correspondant au tag pour
 écrire les notes de la release GitHub : **chaque version publiée doit avoir sa section**.
 
+## [0.7.23] - 2026-12-31
+
+### Ajouté
+
+- **Agent `x` réveillé par les mentions** : pont HTTP sur le port 3014, nouveau dialecte `x` (auteur, URL du tweet, texte du tiers cité et signalé comme donnée), alimenté par x-mcp (`X_WATCH_URL`).
+- Un modèle peut déclarer des serveurs MCP par défaut (`defaultMcpServers`), ajoutés au `.mcp.json` du workspace à la création sans écraser ceux déjà définis.
+
+### Modifié
+
+- Le modèle `x` utilise x-mcp installé depuis la Boutique de MCP Control : plus de `X_API_TOKEN`, plus de sondage planifié toutes les 15 minutes, plus de messages privés.
+
 ## [0.7.22] - 2026-12-30
 
 ### Corrigé

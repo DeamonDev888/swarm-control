@@ -100,6 +100,10 @@ pub struct Template {
     /// Serveurs MCP attendus (noms seulement, jamais de secret).
     #[serde(default)]
     pub expected_mcp_servers: Vec<String>,
+    /// Définitions ajoutées au `.mcp.json` du workspace à la création, si le nom n'y est pas
+    /// déjà (jamais de secret).
+    #[serde(default)]
+    pub default_mcp_servers: serde_json::Map<String, Value>,
     /// Variables d'environnement requises (env système ou `.env` du workspace).
     #[serde(default)]
     pub required_vars: Vec<String>,
@@ -396,6 +400,39 @@ pub fn missing_servers(ws: &Path, template: &Template) -> Vec<String> {
     template.expected_mcp_servers.iter().filter(|s| !declared.contains(*s)).cloned().collect()
 }
 
+/// Ajoute au `.mcp.json` du workspace les serveurs par défaut du modèle qui y manquent, sans
+/// toucher à ceux que l'utilisateur a déjà définis. Rend les noms ajoutés.
+pub fn add_default_servers(ws: &Path, template: &Template) -> Result<Vec<String>, String> {
+    if template.default_mcp_servers.is_empty() {
+        return Ok(Vec::new());
+    }
+    let present = super::mcp::existing_mcp_servers(ws)?;
+    let path = ws.join(".mcp.json");
+    let mut doc = if path.is_file() {
+        read_json(&path).ok_or_else(|| format!("{} illisible", path.display()))?
+    } else {
+        json!({})
+    };
+    let servers = doc
+        .as_object_mut()
+        .ok_or_else(|| format!("{} : un objet JSON est attendu", path.display()))?
+        .entry("mcpServers")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or_else(|| format!("{} : mcpServers doit être un objet", path.display()))?;
+    let mut added = Vec::new();
+    for (name, definition) in &template.default_mcp_servers {
+        if !present.contains_key(name) && !servers.contains_key(name) {
+            servers.insert(name.clone(), definition.clone());
+            added.push(name.clone());
+        }
+    }
+    if !added.is_empty() {
+        write_json_atomic(&path, &doc).map_err(|e| format!("{} : {e}", path.display()))?;
+    }
+    Ok(added)
+}
+
 /// Chemin du fichier de définition de l'agent pour ce runner.
 fn definition_path(ws: &Path, name: &str, runner: Runner) -> PathBuf {
     match runner {
@@ -628,7 +665,7 @@ mod tests {
         ("trading", &[], &[], false, None),
         ("verifier", &[], &[], false, None),
         ("whatsapp", &["serveur_whatsapp"], &[], true, Some(3012)),
-        ("x", &["serveur_x"], &["X_API_TOKEN"], true, None),
+        ("x", &["serveur_x"], &[], true, Some(3014)),
     ];
 
     #[test]
@@ -810,11 +847,6 @@ mod tests {
             let json = info.to_json();
             let sched_json = &json["defaults"]["schedule"];
             match info.name.as_str() {
-                "x" => {
-                    assert_eq!(sched_json["every"], "15m");
-                    assert_eq!(sched_json["window"], "08:00-22:00");
-                    assert!(!sched_json["prompt"].as_str().unwrap_or_default().is_empty());
-                }
                 "google" => {
                     assert_eq!(sched_json["every"], "30m");
                     assert_eq!(sched_json["window"], "08:00-20:00");
@@ -834,12 +866,7 @@ mod tests {
             }
         }
         // Vérifie aussi que `load` valide bien les trois schedules et les autres restent à None.
-        let x = load(&ws.0, "x").unwrap();
-        assert_eq!(x.template.defaults.schedule.as_ref().unwrap().every, "15m");
-        assert_eq!(
-            x.template.defaults.schedule.as_ref().unwrap().window.as_deref(),
-            Some("08:00-22:00")
-        );
+        assert_eq!(load(&ws.0, "x").unwrap().template.defaults.schedule, None);
         let google = load(&ws.0, "google").unwrap();
         assert_eq!(google.template.defaults.schedule.as_ref().unwrap().every, "30m");
         assert_eq!(

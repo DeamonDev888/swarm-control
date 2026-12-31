@@ -180,16 +180,18 @@ Architecture : `webhook WhatsApp → passerelle externe → POST /send` sur le p
 
 #### Agents `x` et `google` (MCP externes, OAuth, brouillon)
 
-Ces deux modèles intégrés n'ouvrent pas de pont HTTP : ils travaillent par sondage planifié
-(`schedule` / `--every`) via leurs serveurs MCP externes respectifs :
+`x` est réveillé par son pont HTTP (port 3014, dialecte `x`), alimenté par les mentions que poste
+[x-mcp](https://github.com/DeamonDev888/x-mcp) (`X_WATCH_URL`, `X_WATCH_ALLOW`). Son serveur
+`serveur_x` est ajouté au `.mcp.json` du workspace à la création : x-mcp installé depuis la Boutique
+de MCP Control. `google` travaille par sondage planifié (`schedule` / `--every`).
 
 | Modèle | Serveur MCP attendu | Variables requises | Rôle |
 |---|---|---|---|
-| `x` | `serveur_x` | `X_API_TOKEN` | veille mentions et messages directs, préparation de réponses |
+| `x` | `serveur_x` | aucune (session tenue par x-mcp) | réveil sur mention, préparation de réponses |
 | `google` | `serveur_google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | tri Gmail et préparation d'agenda Calendar |
 
 - **OAuth et jetons hors binaire** : aucun secret n'est embarqué dans le binaire ni écrit dans la
-  définition de l'agent. Les jetons et identifiants OAuth (`X_API_TOKEN`, `GOOGLE_CLIENT_ID`,
+  définition de l'agent. Les jetons et identifiants OAuth (`GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`, etc.) vivent dans l'environnement du process ou dans le `.env` du
   workspace / `SWARM_EXTERNAL_ENV_PATH`, **relus à chaud** quand leur date ou taille change au début
   de chaque tour (et via l'outil MCP `reload` ou `swarm-control reload`).
