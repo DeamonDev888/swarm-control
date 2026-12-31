@@ -752,7 +752,7 @@ dependencies = [
 
 [[package]]
 name = "swarm-control"
-version = "0.7.22"
+version = "0.7.23"
 dependencies = [
  "getrandom",
  "litemcp",
